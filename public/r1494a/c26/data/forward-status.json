@@ -1,8 +1,8 @@
 {
   "lock_id": "C26-EVENT-CORR-LOCK-20261112",
   "archive_as_of": "2026-10-27",
-  "checked_at": "2026-11-29T10:44:52.158Z",
-  "requested_through": "2026-11-28",
+  "checked_at": "2026-11-29T17:24:32.581Z",
+  "requested_through": "2026-11-29",
   "next_exchange_trade_date": "2026-11-30",
   "full_market_last_verified": "2026-11-27",
   "staged_trade_dates": 23,
@@ -160,12 +160,9 @@
     },
     {
       "date": "2026-11-24",
-      "state": "available",
+      "state": "cached",
       "price_valid": 233,
-      "missing_count": 0,
-      "invalid_count": 0,
-      "institutional_codes": 233,
-      "source_errors": []
+      "missing_count": 0
     },
     {
       "date": "2026-11-25",
@@ -196,8 +193,8 @@
     }
   ],
   "universe_count": 233,
-  "sha256_gzip": "5c41584788ec6bd6d677c87919ee7d58fe88ecc58bf1de249854b40cb51e0069",
-  "bytes_gzip": 2204687,
+  "sha256_gzip": "e638aec7f938e49fcb5f51027f1c164fcfdfbfb4172d62ef2e9a35d04d3b89be",
+  "bytes_gzip": 2204684,
   "source": "FinMind TaiwanStockPrice + Institutional + Margin + SecuritiesLending",
   "secret_exposed": false,
   "public_raw_data": false,
