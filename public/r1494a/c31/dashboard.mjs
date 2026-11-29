@@ -91,6 +91,18 @@ function perf(){
  for(const d of daily)withoutSide*=1+d.daily_return-(sideContribution[d.date]??0);
  const end=daily.at(-1),gap=(end.nav-withoutSide)*100;
  txt('sideSummary','截至 '+end.date+'，含反轉累積報酬 '+pct(end.nav-1)+'，扣除反轉貢獻後 '+pct(withoutSide-1)+'，相差 '+gap.toFixed(2)+' 個百分點。');
+ const month = end.date.slice(0, 7);
+ let monthlyWith = 1, monthlyWithout = 1, contributionDays = 0;
+ for (const row of daily.filter(row => row.date.startsWith(month))) {
+  const contribution = sideContribution[row.date] ?? 0;
+  monthlyWith *= 1 + row.daily_return;
+  monthlyWithout *= 1 + row.daily_return - contribution;
+  contributionDays += Number(contribution !== 0);
+ }
+ const monthSummary = month + ' 截至 ' + end.date + '｜反轉貢獻日 ' + contributionDays +
+  ' 天，對當月組合報酬的影響 ' + ((monthlyWith - monthlyWithout) * 100).toFixed(2) + ' 個百分點。';
+ txt('sideMonth', monthSummary + ' 含反轉 ' + pct(monthlyWith - 1) + '，扣除反轉貢獻後 ' + pct(monthlyWithout - 1) + '。');
+ txt('orderSideMonth', monthSummary + ' ');
  const annualSide = new Map();
  for (const day of daily) {
   const year = day.date.slice(0, 4);
