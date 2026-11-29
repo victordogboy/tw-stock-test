@@ -91,6 +91,18 @@ function perf(){
  for(const d of daily)withoutSide*=1+d.daily_return-(sideContribution[d.date]??0);
  const end=daily.at(-1),gap=(end.nav-withoutSide)*100;
  txt('sideSummary','截至 '+end.date+'，含反轉累積報酬 '+pct(end.nav-1)+'，扣除反轉貢獻後 '+pct(withoutSide-1)+'，相差 '+gap.toFixed(2)+' 個百分點。');
+ const annualSide = new Map();
+ for (const day of daily) {
+  const year = day.date.slice(0, 4);
+  if (!annualSide.has(year)) annualSide.set(year, {withSide: 1, withoutSide: 1, days: 0});
+  const result = annualSide.get(year), contribution = sideContribution[day.date] ?? 0;
+  result.withSide *= 1 + day.daily_return;
+  result.withoutSide *= 1 + day.daily_return - contribution;
+  result.days += Number(contribution !== 0);
+ }
+ table('sideYears', ['年度','含反轉組合報酬','扣除反轉後','差額（百分點）','有貢獻日數'],
+  [...annualSide].reverse().filter(([, result]) => result.days > 0).map(([year, result]) =>
+   [year, pct(result.withSide-1), pct(result.withoutSide-1), ((result.withSide-result.withoutSide)*100).toFixed(2), result.days]));
  const sideRows=daily.filter(d=>d.side_names>0||sideContribution[d.date]).reverse().map(d=>[d.date,d.side_names,pct(sideContribution[d.date]??0)]);
  table('sideDays',['日期','收盤反轉持股檔數','當日組合報酬貢獻'],sideRows);
  table('returns',['期間','C31 淨報酬','收盤最大回撤','市場代理報酬'],[...periods(4),...periods(7)]);
@@ -115,7 +127,7 @@ function render(){
  const last=p?.breadth.at(-1);
  const closed=verifiedFlat(p);
  const day=el('date').value, continued=day>latest&&closed;
- txt('perfBasis',continued?day+' 已核對交易開關關閉，股票曝險與反轉貢獻均為零。以下淨值與資金配置取自 '+latest+' 完整帳本。':'完整績效帳本日期 '+d.date);
+ txt('perfBasis',continued?day+' 已核對交易開關關閉，股票曝險與反轉貢獻均為零。下方歷史績效統計截至 '+latest+'。':'完整績效帳本日期 '+d.date);
  txt('orderDay',continued?day+' 核對結果：核心與反轉委託均為零。下表列出截至當日的歷史紀錄。':'');
  txt('planSide',closed?p.trade_date+' 反轉部位維持空手，反轉買單 0 筆、賣單 0 筆。'+p.anchor+' 之後至 '+p.signal_date+' 的已核對交易日，反轉對組合報酬貢獻為 0%。':'反轉委託與績效待重播核對。');
  const without=data.daily.reduce((v,row)=>v*(1+row.daily_return-(sideContribution[row.date]??0)),1);
@@ -128,9 +140,9 @@ function render(){
  txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'），低於 20% 開啟門檻。':p?'廣度條件需由完整選股引擎接續核對。':'尚未取得 C31 計畫。');
  if(p)table('gateDays',['訊號日期','高於 120 日指數均線','合格檔數','市場廣度'],p.breadth.map(r=>[r.date,r.above,r.eligible,pct(r.above/r.eligible)]));
  else el('gateDays').replaceChildren();
- txt('hold',d.date+' 底層核心 '+d.core_names+' 檔、反轉 '+d.side_names+' 檔。當日調整 '+pct(d.transfer)+'，開盤前配置 '+pct(d.weight_start)+'，收盤配置 '+pct(d.weight_end)+'。');
+ txt('hold',continued?day+' 核心與反轉均空手。':d.date+' 底層核心 '+d.core_names+' 檔、反轉 '+d.side_names+' 檔。當日調整 '+pct(d.transfer)+'，開盤前配置 '+pct(d.weight_start)+'，收盤配置 '+pct(d.weight_end)+'。');
  const capital=Number(el('capital').value);
- const metrics=[['試算收盤淨資產',capital>0?money(d.nav*capital)+' 元':'—'],['外層目標配置',pct(d.target)],['外層收盤配置',pct(d.weight_end)],['當日交易開關',d.prior?'開':'關']];
+ const metrics=continued?[['股票曝險','0.00%'],['反轉貢獻','0.00%'],['核心與反轉委託','0 筆'],['當日交易開關','關']]:[['試算收盤淨資產',capital>0?money(d.nav*capital)+' 元':'—'],['外層目標配置',pct(d.target)],['外層收盤配置',pct(d.weight_end)],['當日交易開關',d.prior?'開':'關']];
  el('metrics').replaceChildren(...metrics.map(([name,value])=>{const box=document.createElement('div');box.className='metric';const label=document.createElement('label'),val=document.createElement('div');val.className='value';label.textContent=name;val.textContent=value;box.append(label,val);return box}));
  perf();orders();
 }
