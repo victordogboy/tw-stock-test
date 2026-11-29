@@ -112,19 +112,26 @@ async function loadTradeDetails(){
  txt('reversalLoad', '');
 }
 function tradeRows(){
- const day=el('date').value, query=el('stock').value.trim(), filter=el('filter').value;
+ const day=el('date').value, query=el('stock').value.trim(), filter=el('filter').value, month=el('tradeMonth').value;
  const capital=Number(el('capital').value);
  const nav=referenceSnapshots.findLast(snapshot=>snapshot.date<=day)?.nav;
  const referenceScale=capital>0&&nav>0?capital/nav:null;
+ const shadowNav=data.daily.findLast(row=>row.date<=day&&row.shadow_nav>0)?.shadow_nav;
+ const coreScale=capital>0&&shadowNav>0?capital/shadowNav:null;
+ const tradingGate=new Map(data.daily.map(row=>[row.date,row.prior]));
  const stockLabel=code=>stockNames[code]?stockNames[code]+' '+code:code;
- const matches=o=>o.date<=day&&stockLabel(o.code).includes(query);
+ const matches=o=>o.date<=day&&(!month||o.date.startsWith(month))&&stockLabel(o.code).includes(query);
  const status=o=>o.filled?'模型成交':'未成交';
  const rows=[];
  if (filter!=='limit' && filter!=='reversal') {
   for (const o of data.orders.filter(matches)) {
    if (filter && (filter==='yes')!==o.filled) continue;
-   rows.push([o.date,o.type==='MARKET_OPEN'?'開盤':null,o.signal_date,stockLabel(o.code),'C31 核心',
-    o.action==='BUY'?'買入':'賣出',status(o),reasonNames[o.reason]??'待核對',o.level,o.price,null,null,null,null]);
+   rows.push([o.date,o.type==='MARKET_OPEN'?'開盤':null,o.signal_date,stockLabel(o.code),'C31 底層核心',
+    o.action==='BUY'?'買入':'賣出',status(o),reasonNames[o.reason]??'待核對',o.level,o.price,
+    o.filled&&coreScale&&Number.isFinite(o.notional)?money(o.notional*coreScale):null,
+    o.filled&&coreScale&&Number.isFinite(o.shares)?(o.shares*coreScale).toLocaleString('zh-TW',{maximumFractionDigits:3}):null,
+    o.filled&&o.action==='SELL'&&Number.isFinite(o.realized)?pct(o.realized/100):null,null,
+    tradingGate.get(o.date)===1?'開':tradingGate.get(o.date)===0?'關':null]);
   }
  }
  if (filter==='reversal'||filter===''||filter==='yes'||filter==='no') {
@@ -135,26 +142,30 @@ function tradeRows(){
    rows.push([o.date,time,o.signal,stockLabel(o.code),'反轉（C30 原引擎）',o.side==='BUY'?'買入':'賣出',
     status(o),reversalReasons[o.reason]??'待核對',null,o.price,
     referenceScale?money(o.notional*referenceScale):null,referenceScale?money(o.quantity*referenceScale):null,
-    Number.isFinite(o.returnRate)?pct(o.returnRate):null,referenceScale&&Number.isFinite(o.net)?money(o.net*referenceScale):null]);
+    Number.isFinite(o.returnRate)?pct(o.returnRate):null,referenceScale&&Number.isFinite(o.net)?money(o.net*referenceScale):null,null]);
   }
  }
  if (!filter||filter==='limit') {
-  for (const e of data.events.filter(matches)) rows.push([e.date,null,null,stockLabel(e.code),'C31 漲跌停處理',null,eventNames[e.event],null,null,e.price,null,null,null,null]);
+  for (const e of data.events.filter(matches)) rows.push([e.date,null,null,stockLabel(e.code),'C31 漲跌停處理',null,eventNames[e.event],null,null,e.price,null,null,null,null,null]);
  }
  return rows.sort((a,b)=>b[0].localeCompare(a[0])||String(b[1]??'').localeCompare(String(a[1]??'')));
 }
-const labels=['成交或委託日','時間','訊號日','標的','部位與來源','動作','狀態','原因','觸發價','模型價格','原引擎試算金額（元）','原引擎試算股數','原引擎賣出淨報酬','原引擎賣出淨損益（元）'];
+const labels=['成交或委託日','時間','訊號日','標的','部位與來源','動作','狀態','原因','觸發價','模型價格','原引擎試算金額（元）','原引擎試算股數','底層原始／反轉含費稅賣出報酬','反轉原引擎賣出淨損益（元）','C31 外層開關'];
 function orders(){
+ const select=el('tradeMonth'), selected=select.value;
+ const months=[...new Set(data.daily.filter(row=>row.date<=el('date').value).map(row=>row.date.slice(0,7)))].reverse();
+ select.replaceChildren(new Option('全部月份',''),...months.map(month=>new Option(month,month)));
+ if (months.includes(selected)) select.value=selected;
  const rows=tradeRows();
  if (rows.length) {
   const detail=(...lines)=>lines.filter(Boolean).join('\n');
-  const displayRows=rows.slice(0,visible).map(([date,time,signal,stock,source,action,status,reason,level,price,amount,shares,rate,net])=>[
+  const displayRows=rows.slice(0,visible).map(([date,time,signal,stock,source,action,status,reason,level,price,amount,shares,rate,net,gate])=>[
    detail(date+(time?' '+time:''),signal&&'訊號日 '+signal), detail(stock,source),
-   detail(action,status,reason), level, price,
+   detail(action,status,reason,gate&&'外層開關：'+gate), level, price,
    detail(amount&&amount+' 元',shares&&shares+' 股')||null,
    detail(rate,net&&net+' 元')||null
   ]);
-  table('trades',['成交或委託日／時間','標的／部位','動作／原因','觸發價','模型價格','原引擎試算金額／股數','原引擎賣出淨損益'],displayRows);
+  table('trades',['成交或委託日／時間','標的／部位','動作／原因','觸發價','模型價格','原引擎試算金額／股數','底層賣出報酬／反轉淨損益'],displayRows);
  }
  else txt('trades', '此條件下沒有已公開的交易紀錄。');
  el('more').hidden=visible>=rows.length;
@@ -162,10 +173,10 @@ function orders(){
 function perf(){
  const daily=data.daily.slice(0,index+1), chosen=el('year').value;
  const years=[...new Set(daily.map(d=>d.date.slice(0,4)))].reverse();options('year',years);if(years.includes(chosen))el('year').value=chosen;
- function periods(n){const periods=new Map();let prev={nav:1,market:1};
- for(const d of daily){const k=d.date.slice(0,n);if(!periods.has(k))periods.set(k,{start:prev,peak:prev.nav,dd:0});
- const p=periods.get(k);p.peak=Math.max(p.peak,d.nav);p.dd=Math.min(p.dd,d.nav/p.peak-1);p.end=d;prev=d}
- return [...periods].reverse().filter(([k])=>k.startsWith(el('year').value)).map(([k,p])=>[k,pct(p.end.nav/p.start.nav-1),pct(p.dd),p.end.market&&p.start.market?pct(p.end.market/p.start.market-1):null])}
+ function periods(n){const periods=new Map();let prev={nav:1,market:1,shadow_nav:1};
+ for(const d of daily){const k=d.date.slice(0,n);if(!periods.has(k))periods.set(k,{start:prev,peak:prev.nav,dd:0,openDays:0,days:0});
+ const p=periods.get(k);p.peak=Math.max(p.peak,d.nav);p.dd=Math.min(p.dd,d.nav/p.peak-1);p.openDays+=Number(d.prior===1);p.days++;p.end=d;prev=d}
+ return [...periods].reverse().filter(([k])=>k.startsWith(el('year').value)).map(([k,p])=>[k,pct(p.end.nav/p.start.nav-1),pct(p.dd),p.end.shadow_nav&&p.start.shadow_nav?pct(p.end.shadow_nav/p.start.shadow_nav-1):null,p.openDays+'／'+p.days,p.end.market&&p.start.market?pct(p.end.market/p.start.market-1):null])}
  let withoutSide=1;
  for(const d of daily)withoutSide*=1+d.daily_return-(sideContribution[d.date]??0);
  const end=daily.at(-1),gap=(end.nav-withoutSide)*100;
@@ -196,7 +207,7 @@ function perf(){
    [year, pct(result.withSide-1), pct(result.withoutSide-1), ((result.withSide-result.withoutSide)*100).toFixed(2), result.days]));
  const sideRows=daily.filter(d=>d.side_names>0||sideContribution[d.date]).reverse().map(d=>[d.date,d.side_names,pct(sideContribution[d.date]??0)]);
  table('sideDays',['日期','收盤反轉持股檔數','當日組合報酬貢獻'],sideRows);
- table('returns',['期間','C31 淨報酬','收盤最大回撤','市場代理報酬'],[...periods(4),...periods(7)]);
+ table('returns',['期間','C31 淨報酬','收盤最大回撤','底層模擬報酬','外層開啟日／交易日','市場代理報酬'],[...periods(4),...periods(7)]);
  let peak=1,dd=0;for(const d of daily){peak=Math.max(peak,d.nav);dd=Math.min(dd,d.nav/peak-1)}
  txt('totals','截至 '+daily.at(-1).date+'　累積淨報酬 '+pct(daily.at(-1).nav-1)+'　收盤最大回撤 '+pct(dd));
  const canvas=el('curve'),ctx=canvas.getContext('2d'),logs=daily.flatMap(d=>d.market?[Math.log(d.nav),Math.log(d.market)]:[Math.log(d.nav)]),lo=Math.min(...logs),hi=Math.max(...logs);
@@ -312,7 +323,7 @@ el('refresh').onclick=refresh;el('date').onchange=()=>{index=selectedIndex();vis
 el('capital').value=localStorage.getItem('c31-capital')||'3000000';
 el('capital').onchange=()=>{if(el('capital').valueAsNumber>0)localStorage.setItem('c31-capital',el('capital').value);if(data)render()};
 el('year').onchange=perf;el('more').onclick=()=>{visible+=200;orders()};
-el('stock').oninput=el('filter').onchange=()=>{visible=100;if(data)orders()};
+el('stock').oninput=el('filter').onchange=el('tradeMonth').onchange=()=>{visible=100;if(data)orders()};
 el('csv').onclick=()=>{if(!data)return;const rows=[labels,...tradeRows()];const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(c=>'"'+String(c??'').replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));link.download='C31_'+el('date').value+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)};
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('active'));el('historyControls').hidden=!['orders','performance'].includes(b.dataset.tab);b.classList.add('active');el(b.dataset.tab).classList.add('active')};
 refresh();setInterval(()=>{if(!document.hidden&&!el('refresh').disabled)refresh()},600000);
