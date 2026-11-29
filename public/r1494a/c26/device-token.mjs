@@ -76,7 +76,7 @@ export function mountTokenPanel(doc=document){
  const pacing=doc.createElement('div');pacing.id='c30-free-pacing-panel';
  pacing.style.cssText='margin-top:12px;padding:11px 12px;background:#e9f3ee;border:1px solid #b6cfbe;border-radius:9px';
  pacing.innerHTML='<div style="display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-bottom:8px"><label for="c30-source-tier" style="font-weight:600">FinMind 會員資料模式</label><select id="c30-source-tier" style="padding:8px;color:#173b2d;background:white;border:1px solid #92b6a2;border-radius:7px"><option value="free">Free：逐檔補齊</option><option value="sponsor">Sponsor（S）：整日籌碼＋現股1分K</option></select></div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:9px"><label for="c30-free-interval" style="font-weight:600">每次 API 請求間隔</label><input id="c30-free-interval" type="number" min="1" max="30" step="0.5" value="1" aria-describedby="c30-free-interval-hint" style="width:90px;padding:7px;border:1px solid #92b6a2;border-radius:7px;color:#173b2d;background:white"><span>秒／次</span><span id="c30-free-interval-current" style="font-size:13px;color:#176247">Free 預設 1.0 秒</span></div><p id="c30-free-interval-hint" style="margin:6px 0 0;font-size:12px;color:#516c5c">Free 最快 1 秒、Sponsor S 預設 0.1 秒且可降至 0.05 秒。Sponsor 官方每小時上限 6,000 次，本網站安全額度為 5,600 次；高速只適合短時間補檔，達額度會自動暫停。實際請求也受 API 回應時間與其他裝置流量影響。</p>';
- pacing.hidden=!['C30','A56'].includes(doc.getElementById('strategy')?.value);
+ pacing.hidden=!['C30','A56','C31'].includes(doc.getElementById('strategy')?.value);
  panel.append(pacing);
  const pacingInput=pacing.querySelector('#c30-free-interval'),pacingCurrent=pacing.querySelector('#c30-free-interval-current'),tierSelect=pacing.querySelector('#c30-source-tier');
  tierSelect.value=globalThis.localStorage?.getItem('c30-a56-source-tier-v1')==='sponsor'?'sponsor':'free';
@@ -97,12 +97,12 @@ export function mountTokenPanel(doc=document){
   catch(e){message.textContent='設定失敗：'+e.message;applyTierPacing()}
  };
  const backupOptions=doc.createElement('div');backupOptions.id='c30-backup-options';backupOptions.style.cssText='margin-top:9px;padding:10px;background:#f4faf6;border:1px solid #b8ccbf;border-radius:9px';
- backupOptions.hidden=!['C30','A56'].includes(doc.getElementById('strategy')?.value);
+ backupOptions.hidden=!['C30','A56','C31'].includes(doc.getElementById('strategy')?.value);
  backupOptions.innerHTML='<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><label><input type="checkbox" id="c30-backup-minutes" checked> ZIP 包含所有雲端現股 1 分 K</label><label><input type="checkbox" id="c30-backup-sync-local" checked> 匯出前同步本機舊分 K（不重下載）</label><label>可選擇原本十年歷史 ZIP／CSV 一併打包：<input type="file" id="c30-backup-legacy" multiple accept=".zip,.csv,.gz,.npz,.json,.parquet" style="max-width:250px"></label></div><p style="font-size:12px;margin:5px 0;color:#5b7261">包含雲端日K、籌碼、已保存分K、233檔股票池、缺漏清單和凍結模型快照；以前未上傳的原始十年資料需自行選取，系統不會虛構。</p>';
  panel.append(backupOptions);
  const backupCancel=doc.createElement('button');backupCancel.id='c30-backup-cancel';backupCancel.type='button';backupCancel.textContent='取消 ZIP 匯出';backupCancel.hidden=true;let backupAbort=null;backupCancel.onclick=()=>backupAbort?.abort();panel.append(backupCancel);
  const diagnosePanel=doc.createElement('section');diagnosePanel.id='c30-diagnostic-panel';
- diagnosePanel.hidden=!['C30','A56'].includes(doc.getElementById('strategy')?.value);
+ diagnosePanel.hidden=!['C30','A56','C31'].includes(doc.getElementById('strategy')?.value);
  diagnosePanel.style.cssText='margin-top:10px;padding:12px;border:1px solid #deb885;border-radius:9px;background:#fffaf1';
  diagnosePanel.innerHTML='<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px"><button id="c30-sponsor-test" type="button" style="border-color:#9d7b47;background:#fff4d7;color:#624714;font-weight:600">測試 Sponsor 日K＋分K（最多2筆）</button><span style="font-size:12px;color:#7a694e">先驗證 FinMind 回傳格式與權限，再大量下載；不會刪除雲端資料</span></div><pre id="c30-diagnostic-output" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font-size:12px;max-height:220px;overflow:auto;color:#523d2b">尚未診斷。若上次下載失敗，這裡會顯示保留的錯誤原因。</pre>';
  panel.append(diagnosePanel);
@@ -140,7 +140,7 @@ export function mountTokenPanel(doc=document){
  };
  const download=doc.createElement('button');
  download.type='button';download.id='c26-archive-download';
- download.textContent=['C30','A56'].includes(doc.getElementById('strategy')?.value)?'下載全部已封存的 233 檔資料（ZIP）':'下載已存回測資料（ZIP）';
+ download.textContent=['C30','A56','C31'].includes(doc.getElementById('strategy')?.value)?'下載全部已封存的 233 檔資料（ZIP）':'下載已存回測資料（ZIP）';
  panel.querySelector('div').append(download);
  const jobs=doc.createElement('a');
  jobs.href='/stock-futures-download.html';jobs.textContent='股期下載器已存任務';
@@ -148,7 +148,7 @@ export function mountTokenPanel(doc=document){
  download.onclick=async()=>{
   download.disabled=true;
   try{
-   if(['C30','A56'].includes(doc.getElementById('strategy')?.value)){
+   if(['C30','A56','C31'].includes(doc.getElementById('strategy')?.value)){
     backupAbort=new AbortController();backupCancel.hidden=false;
     const {exportC30A56AllArchived}=await import('../c30/export-all-zip.mjs?v=20261125-sponsor-diagnose-v5');
     await exportC30A56AllArchived({token:readToken(),progress:say,includeMinutes:doc.getElementById('c30-backup-minutes').checked,
@@ -184,13 +184,13 @@ export function mountTokenPanel(doc=document){
  input.value=readToken();if(input.value)watchBackground(input.value).catch(()=>{});say(input.value?'已記住此瀏覽器的 Token。':'尚未設定 Token。');
  doc.getElementById('c26-token-save').onclick=()=>{try{input.value=saveToken(input.value);say('已儲存在此瀏覽器。')}catch(e){say(e.message)}};
  doc.getElementById('c26-token-clear').onclick=()=>{clearToken();try{globalThis.TWFinMindTokens?.write({tokens:['',''],active:0})}catch{}input.value='';say('已清除這個瀏覽器的 Token。')};
- doc.getElementById('c26-token-update').textContent=['C30','A56'].includes(doc.getElementById('strategy')?.value)?'更新 233 檔（Free／Sponsor S）':'使用 Token 更新 C26 資料';
+ doc.getElementById('c26-token-update').textContent=['C30','A56','C31'].includes(doc.getElementById('strategy')?.value)?'更新 233 檔（Free／Sponsor S）':'使用 Token 更新 C26 資料';
  doc.getElementById('c26-token-update').onclick=async()=>{
   const buttons=panel.querySelectorAll('button');
   try{
    const token=saveToken(input.value);for(const b of buttons)b.disabled=true;
    const selected=doc.getElementById('strategy')?.value;
-   if(selected==='C30'||selected==='A56'){
+   if(selected==='C30'||selected==='A56'||selected==='C31'){
     const free=await import('../c30/free-sync.mjs?v=20261125-background3');
     const job=await backgroundCall('start',token,{tier:free.getC30SourceTier(),interval:free.getC30FreeIntervalMs()});
     await watchBackground(token,job);
