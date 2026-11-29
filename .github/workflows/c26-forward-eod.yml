@@ -51,7 +51,9 @@ jobs:
           const coverage=readJson('public/r1494a/c26/data/forward-status.json');
           const c30Plan=readJson('public/r1494a/c30/verified-forward.json');
           const c30={signalDate:c30Plan.signal_date,sourceDate:coverage.full_market_last_verified};
-          const decision=refreshDecision({event:process.env.EVENT_NAME,cron:process.env.CRON,queue,status,c30});
+          const c31Plan=readJson('public/r1494a/c31/forward.json');
+          const c31={signalDate:c31Plan.signal_date,sourceDate:coverage.full_market_last_verified};
+          const decision=refreshDecision({event:process.env.EVENT_NAME,cron:process.env.CRON,queue,status,c30,c31});
           console.log('A56_REFRESH_DECISION',JSON.stringify(decision));
           fs.appendFileSync(process.env.GITHUB_OUTPUT,'proceed='+decision.proceed+'\n');
           JS
@@ -146,6 +148,18 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
+          if node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const read=path=>JSON.parse(fs.readFileSync(path));
+          const plan=read('public/r1494a/c31/forward.json');
+          const coverage=read('public/r1494a/c26/data/forward-status.json');
+          process.exit(process.env.GITHUB_EVENT_NAME==='schedule' && plan.signal_date===coverage.full_market_last_verified &&
+            plan.trade_date===coverage.next_exchange_trade_date ? 0 : 1);
+          JS
+          then
+            echo 'C31 already checked through this closing session'
+            exit 0
+          fi
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
           node research/c30-live/restore-runtime.mjs "$work/runtime.tgz"
@@ -198,7 +212,7 @@ jobs:
           JS
               git add public/r1494a/c30/verified-forward.json
             fi
-            if [ "${{ steps.c31.outcome }}" = success ]; then
+            if [ "${{ steps.c31.outcome }}" = success ] && [ -f .c26-private/c31-forward.json ]; then
               node --input-type=module <<'JS'
           import fs from 'node:fs';
           const dest='public/r1494a/c31/forward.json';
