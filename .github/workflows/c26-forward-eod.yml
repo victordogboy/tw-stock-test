@@ -11,6 +11,7 @@ on:
       - 'research/c26-lock/forward/**'
       - 'research/a56-live/**'
       - 'research/c30-live/**'
+      - 'research/c31-live/**'
       - 'public/r1494a/c30/runtime-manifest.json'
       - 'tests/c26-forward-stage.test.mjs'
       - 'tests/a56-refresh*.test.mjs'
@@ -140,6 +141,16 @@ jobs:
           else
             bash research/c30-live/run-forward.sh
           fi
+      - name: Evaluate C31 next-session gate using verified shared market data
+        id: c31
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          node research/c30-live/restore-runtime.mjs "$work/runtime.tgz"
+          tar -xOzf "$work/runtime.tgz" ./market/history.csv.gz > "$work/history.csv.gz"
+          python research/c31-live/forward_gate.py "$work/history.csv.gz" .c26-private/forward-eod.json.gz public/r1494a/c26/data/forward-status.json .c26-private/c31-forward.json
       - name: Persist and verify private source cache
         id: persist
         continue-on-error: true
@@ -186,6 +197,15 @@ jobs:
           if(!current||pending.signal_date>current.signal_date)fs.copyFileSync('.c26-private/c30-verified-forward.json',destination);
           JS
               git add public/r1494a/c30/verified-forward.json
+            fi
+            if [ "${{ steps.c31.outcome }}" = success ]; then
+              node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const dest='public/r1494a/c31/forward.json';
+          const src='.c26-private/c31-forward.json';
+          if(JSON.parse(fs.readFileSync(src)).signal_date>=JSON.parse(fs.readFileSync(dest)).signal_date)fs.copyFileSync(src,dest);
+          JS
+              git add public/r1494a/c31/forward.json
             fi
             if git diff --cached --quiet; then exit 0; fi
             git commit -m "Update C26 source and audited model (replay: $MODEL_OUTCOME)"

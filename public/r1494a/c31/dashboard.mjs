@@ -62,11 +62,17 @@ function perf(){
  ctx.clearRect(0,0,canvas.width,canvas.height);
  for(const [key,color] of [['market','#83938a'],['nav','#146344']]){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();daily.forEach((d,i)=>{const x=5+990*i/Math.max(1,daily.length-1),y=234-228*(Math.log(d[key])-lo)/(hi-lo||1);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
 }
+let forwardPlan=null;
 function render(){
  const d=data.daily[index],latest=data.daily.at(-1).date;
- txt('status','官方行情日：'+(quoteDate||'尚未取得')+'　｜　C31 帳本核對日：'+latest+'　｜　最新盤前計畫：尚待引擎重播');
+ txt('status','官方行情日：'+(quoteDate||'尚未取得')+'　｜　C31 帳本核對日：'+latest+'　｜　盤前計畫：'+(forwardPlan?.trade_date||'待核對'));
  txt('flash',sourceMessage);
  txt('plan',d.date+' 的訊號與資金配置已封存。尚無經 C31 完整引擎核對的隔日逐檔委託。');
+ if(d.date===latest&&forwardPlan){
+  const p=forwardPlan, last=p.breadth.at(-1);
+  const closed=p.status==='verified_no_orders'&&p.orders?.length===0&&p.breadth.every(r=>r.eligible>0&&r.above>=0&&r.above/r.eligible<.2);
+  txt('plan',closed?p.trade_date+' 盤前計畫｜買入 0 筆、賣出 0 筆，維持空手。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'），低於交易開關的 20% 門檻。':p.trade_date+' 盤前計畫待完整選股引擎重播。');
+ }
  txt('hold','底層核心 '+d.core_names+' 檔、反轉 '+d.side_names+' 檔。當日調整 '+pct(d.transfer)+'，開盤前配置 '+pct(d.weight_start)+'，收盤配置 '+pct(d.weight_end)+'。');
  const capital=Number(el('capital').value);
  const metrics=[['試算收盤淨資產',capital>0?money(d.nav*capital)+' 元':'—'],['目標配置',pct(d.target)],['收盤配置',pct(d.weight_end)],['當日交易開關',d.prior?'開':'關']];
@@ -79,6 +85,14 @@ async function refresh(){
  const r=await fetch('./history.bin',{cache:'no-cache'});if(!r.ok)throw Error('歷史帳本 HTTP '+r.status);
  const h=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
  if(h.model!=='C31'||h.daily.length!==2437||Math.abs(h.daily.at(-1).nav-61.82832602697845)>1e-10)throw Error('C31 帳本校驗失敗');
+ forwardPlan=null;
+ try{
+  const response=await fetch('./forward.json',{cache:'no-store'});
+  if(response.ok){
+   const p=await response.json();
+   if(p.model==='C31'&&p.anchor===h.daily.at(-1).date&&p.breadth?.at(-1)?.date===p.signal_date&&p.trade_date>p.signal_date)forwardPlan=p;
+  }
+ }catch{}
  const prev=el('date').value;data=h;const dates=h.daily.map(d=>d.date);options('date',[...dates].reverse());if(dates.includes(prev))el('date').value=prev;index=dates.indexOf(el('date').value);render();
  table('rulesTable',['組別','指標','反號','連續天數','啟動門檻','解除門檻','配置'],h.rules.map((r,i)=>[i<2?'85%':'15%',r.feature,r.sign?'是':'否',r.confirm,r.enter,r.recover,pct(r.weight)]));
  const [official]=await Promise.allSettled([fetch('/api/c30/latest',{cache:'no-store',signal:AbortSignal.timeout(65000)}).then(r=>r.json()),refreshSharedData()]);
