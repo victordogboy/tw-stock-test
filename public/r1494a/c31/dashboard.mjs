@@ -1,3 +1,4 @@
+import {loadC30ReversalReference} from '../c30/inline-adapter.mjs?v=reference-nav7';
 import {c30FreeToken,c30FreeStatus,updateC30A56Free,stopC30FreeSync} from '../c30/free-sync.mjs';
 import {exportC30A56AllArchived} from '../c30/export-all-zip.mjs';
 const el=id=>document.getElementById(id);
@@ -71,7 +72,7 @@ const sideContribution = {
 };
 const reasonNames={new_position:'建立新部位',risk_exit:'風控出場',portfolio_reduce:'組合減碼',no_touch_no_buy:'未觸及買價',a67_small_topup:'小額補倉',no_offer_no_fill:'無賣盤，未成交',target_exposure_full:'已達目標配置',cap16:'單檔配置上限調整',fc17_confirmed_reentry:'重新進場條件確認',topup:'補足部位',protective_stop:'保護停損',no_bid_no_fill:'無買盤，未成交',deferred_locked_exit:'跌停延後出場'};
 const featureNames={median1_avg1:'單日報酬中位數',account_drawdown40:'帳戶四十日回撤',positive_share5_avg1:'五日報酬為正的股票占比'};
-let reversalOrders = [], stockNames = {};
+let reversalOrders = [], referenceSnapshots = [], stockNames = {};
 const reversalReasons = {
  reversal_entry:'反轉進場', dynamic_weak:'反轉轉弱出場', a62_weak:'反轉轉弱出場',
  cycle_expiry:'反轉週期到期', a87_intraday_stop:'反轉盤中停損'
@@ -83,13 +84,14 @@ async function loadTradeDetails(){
   if (!response.ok) throw Error(response.status);
   return response.json();
  };
- const [archive, names] = await Promise.allSettled([read('reversal-history.json'), read('stock-names.json')]);
+ const [archive, names] = await Promise.allSettled([loadC30ReversalReference(), read('stock-names.json')]);
  if (names.status === 'fulfilled') stockNames = names.value;
- const ledger = archive.value;
+ const ledger = archive.value?.ledger;
  if (!Array.isArray(ledger?.orders) || ledger.orders.length !== ledger.order_count) {
   txt('reversalLoad', reversalOrders.length ? '反轉明細更新失敗，顯示上次讀取的封存資料。' : '尚未讀到反轉原引擎封存。');
   return;
  }
+ referenceSnapshots = archive.value.snapshots;
  const positions = new Map();
  reversalOrders = ledger.orders.map(order => {
   const lot = positions.get(order.code);
@@ -110,6 +112,8 @@ async function loadTradeDetails(){
 function tradeRows(){
  const day=el('date').value, query=el('stock').value.trim(), filter=el('filter').value;
  const capital=Number(el('capital').value);
+ const nav=referenceSnapshots.findLast(snapshot=>snapshot.date<=day)?.nav;
+ const referenceScale=capital>0&&nav>0?capital/nav:null;
  const stockLabel=code=>stockNames[code]?stockNames[code]+' '+code:code;
  const matches=o=>o.date<=day&&stockLabel(o.code).includes(query);
  const status=o=>o.filled?'模型成交':'未成交';
@@ -128,8 +132,8 @@ function tradeRows(){
     ? String(9+Math.floor(o.minute/60)).padStart(2,'0')+':'+String(o.minute%60).padStart(2,'0') : null;
    rows.push([o.date,time,o.signal,stockLabel(o.code),'反轉（C30 原引擎）',o.side==='BUY'?'買入':'賣出',
     status(o),reversalReasons[o.reason]??'待核對',null,o.price,
-    capital>0?money(o.notional*capital):null,capital>0?money(o.quantity*capital):null,
-    Number.isFinite(o.returnRate)?pct(o.returnRate):null,capital>0&&Number.isFinite(o.net)?money(o.net*capital):null]);
+    referenceScale?money(o.notional*referenceScale):null,referenceScale?money(o.quantity*referenceScale):null,
+    Number.isFinite(o.returnRate)?pct(o.returnRate):null,referenceScale&&Number.isFinite(o.net)?money(o.net*referenceScale):null]);
   }
  }
  if (!filter||filter==='limit') {

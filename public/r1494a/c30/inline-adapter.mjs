@@ -70,14 +70,24 @@ async function checkOfficial(){
  }catch(e){lastOfficial={ok:false,error:String(e?.message||e),as_of:null,at:new Date().toISOString()}}
  return lastOfficial;
 }
-export async function loadC30MonitorSnapshot(_shared,{refresh=false}={}){
- const [history,names]=await Promise.all([original(),loadStockNames()]);
- const sideRequest=loadReversalLedger(history);
+async function loadVerifiedForward(history){
  let forward=null;
  try{
   const response=await fetch(ROOT+'verified-forward.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});
   if(response.ok){const report=await response.json();if(verifiedC30Forward(report,history))forward=report;}
  }catch{}
+ return forward;
+}
+export async function loadC30ReversalReference(){
+ const history=await original();
+ const [ledger,forward]=await Promise.all([loadReversalLedger(history),loadVerifiedForward(history)]);
+ const snapshots=[...history.snapshots,...(forward?.snapshots??[])];
+ return {ledger,snapshots};
+}
+export async function loadC30MonitorSnapshot(_shared,{refresh=false}={}){
+ const [history,names]=await Promise.all([original(),loadStockNames()]);
+ const sideRequest=loadReversalLedger(history);
+ const forward=await loadVerifiedForward(history);
  const hist=forward?{...history,as_of:forward.signal_date,dates:[...history.dates,...forward.replayed_dates],
   snapshots:[...history.snapshots,...forward.snapshots],orders:[...history.orders,...forward.orders],
   benchmark:[...history.benchmark,...forward.snapshots.map(row=>row.benchmark)]}:history;
