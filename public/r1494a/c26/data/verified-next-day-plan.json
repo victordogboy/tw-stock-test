@@ -141,7 +141,7 @@
     "overlay_risk": true
   },
   "model_not_broker_account": true,
-  "created_at": "2026-11-27T22:22:25.383734+00:00",
+  "created_at": "2026-11-29T10:45:46.762218+00:00",
   "no_future_execution_prices": true,
-  "forward_asset_sha256": "5bc77a67639b61209811a694aa6285cf4c6e206f6081777180f729f7905ecc59"
+  "forward_asset_sha256": "2190ddc66183eb18e5e71336ce26458697e06435be88cd48d0564a49ea4bcd3f"
 }
