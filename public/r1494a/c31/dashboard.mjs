@@ -87,12 +87,12 @@ function render(){
 async function refresh(){
  el('refresh').disabled=true;txt('loadError','');
  try{
- const r=await fetch('./history.bin',{cache:'no-cache'});if(!r.ok)throw Error('歷史帳本 HTTP '+r.status);
+ const r=await fetch(new URL('./history.bin',import.meta.url),{cache:'no-cache'});if(!r.ok)throw Error('歷史帳本 HTTP '+r.status);
  const h=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
  if(h.model!=='C31'||h.daily.length!==2437||Math.abs(h.daily.at(-1).nav-61.82832602697845)>1e-10)throw Error('C31 帳本校驗失敗');
  forwardPlan=null;
  try{
-  const response=await fetch('./forward.json',{cache:'no-store'});
+  const response=await fetch(new URL('./forward.json',import.meta.url),{cache:'no-store'});
   if(response.ok){
    const p=await response.json();
    if(p.model==='C31'&&p.anchor===h.daily.at(-1).date&&p.breadth?.at(-1)?.date===p.signal_date&&p.trade_date>p.signal_date)forwardPlan=p;
@@ -114,7 +114,10 @@ for(const id of ['sync','download'])el(id).onclick=async()=>{el(id).disabled=tru
 el('stop').onclick=stopC30FreeSync;
 el('strategy').onchange=()=>{
  const selected=el('strategy').value;
- if(selected!=='C31')location.assign('../?'+new URLSearchParams({strategy:selected}));
+ const url=new URL(location.href);
+ url.searchParams.set('strategy',selected);
+ localStorage.setItem('r1494a-strategy',selected);
+ location.assign(url);
 };
 for(const id of ['c26-token-save','c26-token-clear'])el(id)?.addEventListener('click',refreshSharedData);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSharedData()});
