@@ -71,15 +71,88 @@ const sideContribution = {
 };
 const reasonNames={new_position:'建立新部位',risk_exit:'風控出場',portfolio_reduce:'組合減碼',no_touch_no_buy:'未觸及買價',a67_small_topup:'小額補倉',no_offer_no_fill:'無賣盤，未成交',target_exposure_full:'已達目標配置',cap16:'單檔配置上限調整',fc17_confirmed_reentry:'重新進場條件確認',topup:'補足部位',protective_stop:'保護停損',no_bid_no_fill:'無買盤，未成交',deferred_locked_exit:'跌停延後出場'};
 const featureNames={median1_avg1:'單日報酬中位數',account_drawdown40:'帳戶四十日回撤',positive_share5_avg1:'五日報酬為正的股票占比'};
-function tradeRows(){
- const day=el('date').value, code=el('stock').value.trim(), filter=el('filter').value;
- const rows=filter==='limit'?[]:data.orders.filter(o=>filter===''||(filter==='yes')===o.filled)
- .map(o=>[o.date,o.signal_date,o.code,o.action==='BUY'?'底層買入':'底層賣出',o.filled?'成交':'未成交',o.level,o.price,reasonNames[o.reason]??'待核對']);
- if(!filter||filter==='limit')for(const e of data.events)rows.push([e.date,null,e.code,'漲跌停處理',eventNames[e.event],null,e.price,null]);
- return rows.filter(r=>r[0]<=day&&r[2].includes(code)).sort((a,b)=>b[0].localeCompare(a[0]));
+let reversalOrders = [], stockNames = {};
+const reversalReasons = {
+ reversal_entry:'反轉進場', dynamic_weak:'反轉轉弱出場', a62_weak:'反轉轉弱出場',
+ cycle_expiry:'反轉週期到期', a87_intraday_stop:'反轉盤中停損'
+};
+const buyFee = 0.0014275, sellFee = 0.0044275;
+async function loadTradeDetails(){
+ const read = async name => {
+  const response = await fetch(new URL('../c30/'+name, import.meta.url), {signal:AbortSignal.timeout(8000)});
+  if (!response.ok) throw Error(response.status);
+  return response.json();
+ };
+ const [archive, names] = await Promise.allSettled([read('reversal-history.json'), read('stock-names.json')]);
+ if (names.status === 'fulfilled') stockNames = names.value;
+ const ledger = archive.value;
+ if (!Array.isArray(ledger?.orders) || ledger.orders.length !== ledger.order_count) {
+  txt('reversalLoad', reversalOrders.length ? '反轉明細更新失敗，顯示上次讀取的封存資料。' : '尚未讀到反轉原引擎封存。');
+  return;
+ }
+ const positions = new Map();
+ reversalOrders = ledger.orders.map(order => {
+  const lot = positions.get(order.code);
+  if (!order.filled) return order;
+  if (order.side === 'BUY') {
+   positions.set(order.code, {quantity:(lot?.quantity??0)+order.quantity, cost:(lot?.cost??0)+order.notional*(1+buyFee)});
+  } else if (lot && order.quantity <= lot.quantity+1e-12) {
+   const basis = lot.cost*order.quantity/lot.quantity;
+   const net = order.notional*(1-sellFee)-basis;
+   if (lot.quantity-order.quantity <= 1e-12) positions.delete(order.code);
+   else positions.set(order.code, {quantity:lot.quantity-order.quantity,cost:lot.cost-basis});
+   return {...order, net, returnRate:net/basis};
+  }
+  return order;
+ });
+ txt('reversalLoad', '');
 }
-const labels=['日期','訊號日','股票','類別','狀態','觸發價','模型價格','引擎原因'];
-function orders(){const rows=tradeRows();table('trades',labels,rows.slice(0,visible));el('more').hidden=visible>=rows.length}
+function tradeRows(){
+ const day=el('date').value, query=el('stock').value.trim(), filter=el('filter').value;
+ const capital=Number(el('capital').value);
+ const stockLabel=code=>stockNames[code]?stockNames[code]+' '+code:code;
+ const matches=o=>o.date<=day&&stockLabel(o.code).includes(query);
+ const status=o=>o.filled?'模型成交':'未成交';
+ const rows=[];
+ if (filter!=='limit' && filter!=='reversal') {
+  for (const o of data.orders.filter(matches)) {
+   if (filter && (filter==='yes')!==o.filled) continue;
+   rows.push([o.date,o.type==='MARKET_OPEN'?'開盤':null,o.signal_date,stockLabel(o.code),'C31 核心',
+    o.action==='BUY'?'買入':'賣出',status(o),reasonNames[o.reason]??'待核對',o.level,o.price,null,null,null,null]);
+  }
+ }
+ if (filter==='reversal'||filter===''||filter==='yes'||filter==='no') {
+  for (const o of reversalOrders.filter(matches)) {
+   if ((filter==='yes'&&!o.filled)||(filter==='no'&&o.filled)) continue;
+   const time=Number.isInteger(o.minute)&&o.minute>=0
+    ? String(9+Math.floor(o.minute/60)).padStart(2,'0')+':'+String(o.minute%60).padStart(2,'0') : null;
+   rows.push([o.date,time,o.signal,stockLabel(o.code),'反轉（C30 原引擎）',o.side==='BUY'?'買入':'賣出',
+    status(o),reversalReasons[o.reason]??'待核對',null,o.price,
+    capital>0?money(o.notional*capital):null,capital>0?money(o.quantity*capital):null,
+    Number.isFinite(o.returnRate)?pct(o.returnRate):null,capital>0&&Number.isFinite(o.net)?money(o.net*capital):null]);
+  }
+ }
+ if (!filter||filter==='limit') {
+  for (const e of data.events.filter(matches)) rows.push([e.date,null,null,stockLabel(e.code),'C31 漲跌停處理',null,eventNames[e.event],null,null,e.price,null,null,null,null]);
+ }
+ return rows.sort((a,b)=>b[0].localeCompare(a[0])||String(b[1]??'').localeCompare(String(a[1]??'')));
+}
+const labels=['成交或委託日','時間','訊號日','標的','部位與來源','動作','狀態','原因','觸發價','模型價格','原引擎試算金額（元）','原引擎試算股數','原引擎賣出淨報酬','原引擎賣出淨損益（元）'];
+function orders(){
+ const rows=tradeRows();
+ if (rows.length) {
+  const detail=(...lines)=>lines.filter(Boolean).join('\n');
+  const displayRows=rows.slice(0,visible).map(([date,time,signal,stock,source,action,status,reason,level,price,amount,shares,rate,net])=>[
+   detail(date+(time?' '+time:''),signal&&'訊號日 '+signal), detail(stock,source),
+   detail(action,status,reason), level, price,
+   detail(amount&&amount+' 元',shares&&shares+' 股')||null,
+   detail(rate,net&&net+' 元')||null
+  ]);
+  table('trades',['成交或委託日／時間','標的／部位','動作／原因','觸發價','模型價格','原引擎試算金額／股數','原引擎賣出淨損益'],displayRows);
+ }
+ else txt('trades', '此條件下沒有已公開的交易紀錄。');
+ el('more').hidden=visible>=rows.length;
+}
 function perf(){
  const daily=data.daily.slice(0,index+1), chosen=el('year').value;
  const years=[...new Set(daily.map(d=>d.date.slice(0,4)))].reverse();options('year',years);if(years.includes(chosen))el('year').value=chosen;
@@ -174,7 +247,7 @@ async function refresh(){
  }catch{}
  const prev=el('date').value;data=h;const dates=h.daily.map(d=>d.date);if(verifiedFlat(forwardPlan))dates.push(...forwardPlan.breadth.filter(r=>r.date>forwardPlan.anchor).map(r=>r.date));options('date',[...dates].reverse());if(dates.includes(prev))el('date').value=prev;index=selectedIndex();render();
  table('rulesTable',['組別','指標','反號','連續天數','啟動門檻','解除門檻','配置'],h.rules.map((r,i)=>[i<2?'85%':'15%',featureNames[r.feature],r.sign?'是':'否',r.confirm,r.enter,r.recover,pct(r.weight)]));
- const [official]=await Promise.allSettled([fetch('/api/c30/latest',{cache:'no-store',signal:AbortSignal.timeout(65000)}).then(r=>r.json()),refreshSharedData()]);
+ const [official]=await Promise.allSettled([fetch('/api/c30/latest',{cache:'no-store',signal:AbortSignal.timeout(65000)}).then(r=>r.json()),refreshSharedData(),loadTradeDetails().then(orders)]);
  const m=official.value;quoteDate=m?.as_of;
  const otcError=m?.errors?.find(error=>error.market==='TPEx')?.error;
  const otcDate=m?.markets?.tpex?.date;
