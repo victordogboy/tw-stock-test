@@ -19,6 +19,8 @@ async function refreshSharedData(){
    const complete=(status.days||[]).filter(day=>day.price?.state==='available'&&
     chipDatasets.every(dataset=>day.chips?.[dataset]?.saved_codes?.length===233))
     .map(day=>day.date).sort().at(-1);
+   const priceDay=status.days?.find(day=>day.date===status.latest_price_date);
+   const count=priceDay?.price?.stock_count;
    message='共用 FinMind 資料庫｜日 K 更新至 '+(status.latest_price_date||'尚無')+
     '｜日 K 與三類籌碼最後完整日 '+(complete||'尚無')+'｜已保存 '+(status.stored_days||0)+' 日';
   }
@@ -62,25 +64,28 @@ function perf(){
  ctx.clearRect(0,0,canvas.width,canvas.height);
  for(const [key,color] of [['market','#83938a'],['nav','#146344']]){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();daily.forEach((d,i)=>{const x=5+990*i/Math.max(1,daily.length-1),y=234-228*(Math.log(d[key])-lo)/(hi-lo||1);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
 }
+el('tokenSettings').append(...document.querySelectorAll('#c26-device-token-panel'));
 let forwardPlan=null;
 function render(){
  const d=data.daily[index],latest=data.daily.at(-1).date;
- txt('status','官方行情日：'+(quoteDate||'尚未取得')+'　｜　C31 帳本核對日：'+latest+'　｜　盤前計畫：'+(forwardPlan?.trade_date||'待核對'));
+ const p=forwardPlan;
+ const last=p?.breadth.at(-1);
+ const closed=p?.status==='verified_no_orders'&&Array.isArray(p.orders)&&p.orders.length===0&&p.breadth.every(r=>Number.isInteger(r.eligible)&&r.eligible>0&&Number.isInteger(r.above)&&r.above>=0&&r.above/r.eligible<.2);
+ const today=new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
+ const expired=p&&p.trade_date<today;
+ txt('status',p?'訊號日 '+p.signal_date+' ｜ '+(expired?'歷史計畫日 ':'計畫交易日 ')+p.trade_date:'尚無可核對的盤前計畫');
  txt('flash',sourceMessage);
- txt('plan',d.date+' 的訊號與資金配置已封存。尚無經 C31 完整引擎核對的隔日逐檔委託。');
- if(d.date===latest&&forwardPlan){
-  const p=forwardPlan, last=p.breadth.at(-1);
-  const closed=p.status==='verified_no_orders'&&p.orders?.length===0&&p.breadth.every(r=>r.eligible>0&&r.above>=0&&r.above/r.eligible<.2);
-  txt('plan',closed?p.trade_date+' 盤前計畫｜買入 0 筆、賣出 0 筆，維持空手。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'），低於交易開關的 20% 門檻。':p.trade_date+' 盤前計畫待完整選股引擎重播。');
- }
- txt('hold','底層核心 '+d.core_names+' 檔、反轉 '+d.side_names+' 檔。當日調整 '+pct(d.transfer)+'，開盤前配置 '+pct(d.weight_start)+'，收盤配置 '+pct(d.weight_end)+'。');
+ txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'），低於 20% 開啟門檻。':p?'廣度條件需由完整選股引擎接續核對。':'尚未取得 C31 計畫。');
+ if(p)table('gateDays',['訊號日期','高於 120 日指數均線','合格檔數','市場廣度'],p.breadth.map(r=>[r.date,r.above,r.eligible,pct(r.above/r.eligible)]));
+ else el('gateDays').replaceChildren();
+ txt('hold',d.date+' 底層核心 '+d.core_names+' 檔、反轉 '+d.side_names+' 檔。當日調整 '+pct(d.transfer)+'，開盤前配置 '+pct(d.weight_start)+'，收盤配置 '+pct(d.weight_end)+'。');
  const capital=Number(el('capital').value);
- const metrics=[['試算收盤淨資產',capital>0?money(d.nav*capital)+' 元':'—'],['目標配置',pct(d.target)],['收盤配置',pct(d.weight_end)],['當日交易開關',d.prior?'開':'關']];
+ const metrics=[['試算收盤淨資產',capital>0?money(d.nav*capital)+' 元':'—'],['外層目標配置',pct(d.target)],['外層收盤配置',pct(d.weight_end)],['當日交易開關',d.prior?'開':'關']];
  el('metrics').replaceChildren(...metrics.map(([name,value])=>{const box=document.createElement('div');box.className='metric';const label=document.createElement('label'),val=document.createElement('div');val.className='value';label.textContent=name;val.textContent=value;box.append(label,val);return box}));
  perf();orders();
 }
 async function refresh(){
- el('refresh').disabled=true;
+ el('refresh').disabled=true;txt('loadError','');
  try{
  const r=await fetch('./history.bin',{cache:'no-cache'});if(!r.ok)throw Error('歷史帳本 HTTP '+r.status);
  const h=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
@@ -99,10 +104,10 @@ async function refresh(){
  const m=official.value;quoteDate=m?.as_of;
  const otcError=m?.errors?.find(error=>error.market==='TPEx')?.error;
  const otcDate=m?.markets?.tpex?.date;
- sourceMessage='官方上市行情 '+(m?.markets?.twse?.date||'暫未取得')+' ｜ 官方上櫃行情 '+
+ sourceMessage='交易所直連｜上市 '+(m?.markets?.twse?.date||'暫未取得')+' ｜ 上櫃 '+
   (otcDate||'暫未取得'+(otcError?'（'+otcError+'）':''));
  render();
- }catch(e){txt('flash','更新失敗：'+e.message)}finally{el('refresh').disabled=false}
+ }catch(e){txt('loadError','更新失敗：'+e.message)}finally{el('refresh').disabled=false}
 }
 const progress=msg=>txt('progress',msg);
 for(const id of ['sync','download'])el(id).onclick=async()=>{el(id).disabled=true;try{if(id==='sync'){await updateC30A56Free(c30FreeToken(),progress);await refresh()}else await exportC30A56AllArchived({progress})}catch(e){progress(e.message)}finally{el(id).disabled=false}};
@@ -119,5 +124,5 @@ el('capital').onchange=()=>{if(el('capital').valueAsNumber>0)localStorage.setIte
 el('year').onchange=perf;el('more').onclick=()=>{visible+=200;orders()};
 el('stock').oninput=el('filter').onchange=()=>{visible=100;if(data)orders()};
 el('csv').onclick=()=>{if(!data)return;const rows=[labels,...tradeRows()];const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(c=>'"'+String(c??'').replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));link.download='C31_'+data.daily[index].date+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)};
-for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');el(b.dataset.tab).classList.add('active')};
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('active'));el('historyControls').hidden=!['orders','performance'].includes(b.dataset.tab);b.classList.add('active');el(b.dataset.tab).classList.add('active')};
 refresh();setInterval(()=>{if(!document.hidden&&!el('refresh').disabled)refresh()},600000);
