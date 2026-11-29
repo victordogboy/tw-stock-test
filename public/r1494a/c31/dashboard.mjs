@@ -41,10 +41,40 @@ function table(id,head,rows){
 }
 function options(id,list){el(id).replaceChildren(...list.map(v=>new Option(v,v)))}
 const eventNames={sell_deferred:'跌停售單延後',deferred_sell_filled:'延後賣單成交',buy_cancelled:'漲停買單取消'};
+// R18 逐日反轉歸因已與 2,437 筆封存帳本逐日核對，省略零值。
+const sideContribution = {
+ "2021-05-18": 0.013898366322889447,
+ "2021-05-19": 0.029096109817416654,
+ "2021-05-20": 0.00496633177646973,
+ "2021-05-21": 0.03224590429293219,
+ "2021-05-24": 0.0056340013804307715,
+ "2021-05-25": 0.0128956218625285,
+ "2024-08-06": -0.009819315449702447,
+ "2024-08-07": 0.02125057549338733,
+ "2024-08-08": -0.0016411430723318084,
+ "2024-08-09": 0.0030827446433995746,
+ "2024-08-12": 0.0022645830692423984,
+ "2024-08-13": -0.00022309451679848111,
+ "2026-07-20": -0.0003588908464245,
+ "2026-07-21": 0.0004432147189754,
+ "2026-07-22": 0.0012772306160825,
+ "2026-07-23": -0.00013331200531454407,
+ "2026-07-24": -0.00038253162889291173,
+ "2026-11-06": 0.007203962224716508,
+ "2026-11-09": 0.012772731456636776,
+ "2026-11-10": 0.010903597443414256,
+ "2026-11-11": 0.016116113939290293,
+ "2026-11-12": -0.00037243862047977964,
+ "2026-11-13": 0.005682454082226302,
+ "2026-11-17": -0.00012258226419007727,
+ "2026-11-18": -0.0001385081399941675
+};
+const reasonNames={new_position:'建立新部位',risk_exit:'風控出場',portfolio_reduce:'組合減碼',no_touch_no_buy:'未觸及買價',a67_small_topup:'小額補倉',no_offer_no_fill:'無賣盤，未成交',target_exposure_full:'已達目標配置',cap16:'單檔配置上限調整',fc17_confirmed_reentry:'重新進場條件確認',topup:'補足部位',protective_stop:'保護停損',no_bid_no_fill:'無買盤，未成交',deferred_locked_exit:'跌停延後出場'};
+const featureNames={median1_avg1:'單日報酬中位數',account_drawdown40:'帳戶四十日回撤',positive_share5_avg1:'五日報酬為正的股票占比'};
 function tradeRows(){
  const day=data.daily[index].date, code=el('stock').value.trim(), filter=el('filter').value;
  const rows=filter==='limit'?[]:data.orders.filter(o=>filter===''||(filter==='yes')===o.filled)
- .map(o=>[o.date,o.signal_date,o.code,o.action==='BUY'?'底層買入':'底層賣出',o.filled?'成交':'未成交',o.level,o.price,o.reason]);
+ .map(o=>[o.date,o.signal_date,o.code,o.action==='BUY'?'底層買入':'底層賣出',o.filled?'成交':'未成交',o.level,o.price,reasonNames[o.reason]??'待核對']);
  if(!filter||filter==='limit')for(const e of data.events)rows.push([e.date,null,e.code,'漲跌停處理',eventNames[e.event],null,e.price,null]);
  return rows.filter(r=>r[0]<=day&&r[2].includes(code)).sort((a,b)=>b[0].localeCompare(a[0]));
 }
@@ -57,6 +87,12 @@ function perf(){
  for(const d of daily){const k=d.date.slice(0,n);if(!periods.has(k))periods.set(k,{start:prev,peak:prev.nav,dd:0});
  const p=periods.get(k);p.peak=Math.max(p.peak,d.nav);p.dd=Math.min(p.dd,d.nav/p.peak-1);p.end=d;prev=d}
  return [...periods].reverse().filter(([k])=>k.startsWith(el('year').value)).map(([k,p])=>[k,pct(p.end.nav/p.start.nav-1),pct(p.dd),pct(p.end.market/p.start.market-1)])}
+ let withoutSide=1;
+ for(const d of daily)withoutSide*=1+d.daily_return-(sideContribution[d.date]??0);
+ const end=daily.at(-1),gap=(end.nav-withoutSide)*100;
+ txt('sideSummary','截至 '+end.date+'，含反轉累積報酬 '+pct(end.nav-1)+'，扣除反轉貢獻後 '+pct(withoutSide-1)+'，相差 '+gap.toFixed(2)+' 個百分點。');
+ const sideRows=daily.filter(d=>d.side_names>0||sideContribution[d.date]).reverse().map(d=>[d.date,d.side_names,pct(sideContribution[d.date]??0)]);
+ table('sideDays',['日期','收盤反轉持股檔數','當日組合報酬貢獻'],sideRows);
  table('returns',['期間','C31 淨報酬','收盤最大回撤','市場代理報酬'],[...periods(4),...periods(7)]);
  let peak=1,dd=0;for(const d of daily){peak=Math.max(peak,d.nav);dd=Math.min(dd,d.nav/peak-1)}
  txt('totals','截至 '+daily.at(-1).date+'　累積淨報酬 '+pct(daily.at(-1).nav-1)+'　收盤最大回撤 '+pct(dd));
@@ -99,7 +135,7 @@ async function refresh(){
   }
  }catch{}
  const prev=el('date').value;data=h;const dates=h.daily.map(d=>d.date);options('date',[...dates].reverse());if(dates.includes(prev))el('date').value=prev;index=dates.indexOf(el('date').value);render();
- table('rulesTable',['組別','指標','反號','連續天數','啟動門檻','解除門檻','配置'],h.rules.map((r,i)=>[i<2?'85%':'15%',r.feature,r.sign?'是':'否',r.confirm,r.enter,r.recover,pct(r.weight)]));
+ table('rulesTable',['組別','指標','反號','連續天數','啟動門檻','解除門檻','配置'],h.rules.map((r,i)=>[i<2?'85%':'15%',featureNames[r.feature],r.sign?'是':'否',r.confirm,r.enter,r.recover,pct(r.weight)]));
  const [official]=await Promise.allSettled([fetch('/api/c30/latest',{cache:'no-store',signal:AbortSignal.timeout(65000)}).then(r=>r.json()),refreshSharedData()]);
  const m=official.value;quoteDate=m?.as_of;
  const otcError=m?.errors?.find(error=>error.market==='TPEx')?.error;
