@@ -1,10 +1,35 @@
-import {c30FreeToken,c30FreeStatus,c30FreeSummary,updateC30A56Free,stopC30FreeSync} from '../c30/free-sync.mjs';
+import {c30FreeToken,c30FreeStatus,updateC30A56Free,stopC30FreeSync} from '../c30/free-sync.mjs';
 import {exportC30A56AllArchived} from '../c30/export-all-zip.mjs';
 const el=id=>document.getElementById(id);
 const pct=n=>(100*n).toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
 const money=n=>Math.round(n).toLocaleString('zh-TW');
 const txt=(id,value)=>{el(id).textContent=value};
 let data, index,visible=100,quoteDate,sourceMessage='';
+let sourceRequest=0;
+const chipDatasets=['TaiwanStockInstitutionalInvestorsBuySell','TaiwanStockMarginPurchaseShortSale','TaiwanStockSecuritiesLending'];
+
+async function refreshSharedData(){
+ const request=++sourceRequest;
+ let message;
+ try{
+  const status=await c30FreeStatus();
+  if(status.needs_token){
+   message='共用 FinMind 資料庫｜請使用原監控台已儲存的 FinMind Token';
+  }else{
+   const complete=(status.days||[]).filter(day=>day.price?.state==='available'&&
+    chipDatasets.every(dataset=>day.chips?.[dataset]?.saved_codes?.length===233))
+    .map(day=>day.date).sort().at(-1);
+   message='共用 FinMind 資料庫｜日 K 更新至 '+(status.latest_price_date||'尚無')+
+    '｜日 K 與三類籌碼最後完整日 '+(complete||'尚無')+'｜已保存 '+(status.stored_days||0)+' 日';
+  }
+ }catch{
+  message='共用 FinMind 資料庫｜狀態讀取失敗，請重新讀取';
+ }
+ if(request===sourceRequest){
+  txt('sharedDataStatus',message);
+  txt('coverage',message);
+ }
+}
 function table(id,head,rows){
  const t=document.createElement('table'),tr=t.createTHead().insertRow();
  for(const title of head){const h=document.createElement('th');h.textContent=title;tr.append(h)}
@@ -39,7 +64,7 @@ function perf(){
 }
 function render(){
  const d=data.daily[index],latest=data.daily.at(-1).date;
- txt('status','行情資料日：'+(quoteDate||'尚未取得')+'　｜　C31 帳本核對日：'+latest+'　｜　最新盤前計畫：尚待引擎重播');
+ txt('status','官方行情日：'+(quoteDate||'尚未取得')+'　｜　C31 帳本核對日：'+latest+'　｜　最新盤前計畫：尚待引擎重播');
  txt('flash',sourceMessage);
  txt('plan',d.date+' 的訊號與資金配置已封存。尚無經 C31 完整引擎核對的隔日逐檔委託。');
  txt('hold','底層核心 '+d.core_names+' 檔、反轉 '+d.side_names+' 檔。當日調整 '+pct(d.transfer)+'，開盤前配置 '+pct(d.weight_start)+'，收盤配置 '+pct(d.weight_end)+'。');
@@ -56,14 +81,20 @@ async function refresh(){
  if(h.model!=='C31'||h.daily.length!==2437||Math.abs(h.daily.at(-1).nav-61.82832602697845)>1e-10)throw Error('C31 帳本校驗失敗');
  const prev=el('date').value;data=h;const dates=h.daily.map(d=>d.date);options('date',[...dates].reverse());if(dates.includes(prev))el('date').value=prev;index=dates.indexOf(el('date').value);render();
  table('rulesTable',['組別','指標','反號','連續天數','啟動門檻','解除門檻','配置'],h.rules.map((r,i)=>[i<2?'85%':'15%',r.feature,r.sign?'是':'否',r.confirm,r.enter,r.recover,pct(r.weight)]));
- const [official,stored]=await Promise.allSettled([fetch('/api/c30/latest',{cache:'no-store',signal:AbortSignal.timeout(65000)}).then(r=>r.json()),c30FreeStatus()]);
- const m=official.value, s=stored.value;quoteDate=[m?.as_of,s?.latest_price_date].filter(Boolean).sort().at(-1);
- sourceMessage='上市行情 '+(m?.markets?.twse?.date||'尚缺')+' ｜ 上櫃行情 '+(m?.markets?.tpex?.date||'尚缺');txt('coverage',s?c30FreeSummary(s):'共用行情資料讀取失敗');render();
+ const [official]=await Promise.allSettled([fetch('/api/c30/latest',{cache:'no-store',signal:AbortSignal.timeout(65000)}).then(r=>r.json()),refreshSharedData()]);
+ const m=official.value;quoteDate=m?.as_of;
+ sourceMessage='上市行情 '+(m?.markets?.twse?.date||'尚缺')+' ｜ 上櫃行情 '+(m?.markets?.tpex?.date||'尚缺');render();
  }catch(e){txt('flash','更新失敗：'+e.message)}finally{el('refresh').disabled=false}
 }
 const progress=msg=>txt('progress',msg);
 for(const id of ['sync','download'])el(id).onclick=async()=>{el(id).disabled=true;try{if(id==='sync'){await updateC30A56Free(c30FreeToken(),progress);await refresh()}else await exportC30A56AllArchived({progress})}catch(e){progress(e.message)}finally{el(id).disabled=false}};
 el('stop').onclick=stopC30FreeSync;
+el('strategy').onchange=()=>{
+ const selected=el('strategy').value;
+ if(selected!=='C31')location.assign('../?'+new URLSearchParams({strategy:selected}));
+};
+for(const id of ['c26-token-save','c26-token-clear'])el(id)?.addEventListener('click',refreshSharedData);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSharedData()});
 el('refresh').onclick=refresh;el('date').onchange=()=>{index=data.daily.findIndex(d=>d.date===el('date').value);visible=100;render()};
 el('capital').value=localStorage.getItem('c31-capital')||'3000000';
 el('capital').onchange=()=>{if(el('capital').valueAsNumber>0)localStorage.setItem('c31-capital',el('capital').value);if(data)render()};
