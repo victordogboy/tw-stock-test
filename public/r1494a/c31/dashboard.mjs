@@ -1,3 +1,4 @@
+import {sizeC31Orders} from './order-sizing.mjs';
 import {loadC30ReversalReference} from '../c30/inline-adapter.mjs?v=reference-nav7';
 import {c30FreeToken,c30FreeStatus,updateC30A56Free,stopC30FreeSync} from '../c30/free-sync.mjs';
 import {exportC30A56AllArchived} from '../c30/export-all-zip.mjs';
@@ -206,6 +207,26 @@ function verifiedFlat(p){
  return p?.status==='verified_no_orders'&&Array.isArray(p.orders)&&p.orders.length===0&&p.breadth.every(r=>Number.isInteger(r.eligible)&&r.eligible>0&&Number.isInteger(r.above)&&r.above>=0&&r.above/r.eligible<.2);
 }
 let forwardPlan=null;
+function renderSizedOrders(plan, closed, expired){
+ el('sizedOrders').replaceChildren();
+ if (closed) {
+  txt('orderSizingStatus','核心買入 0 股、賣出 0 股。反轉買入 0 股、賣出 0 股。');
+  return;
+ }
+ if (expired || plan?.status !== 'verified_sizing_inputs') {
+  txt('orderSizingStatus','尚缺當期已核對的 C31 買賣候選、逐檔價格及帳戶快照，股數待確認。');
+  return;
+ }
+ try {
+  const rows=sizeC31Orders(plan);
+  txt('orderSizingStatus','帳戶快照 '+plan.account.as_of+'｜淨值 '+money(plan.account.navCents/100)+' 元，可用現金 '+money(plan.account.cashCents/100)+' 元。買單按現有現金計算，成交仍依實際盤況。');
+  table('sizedOrders',['部位','代號','方向','計算價格（元）','預計股數','含費用試算（元）','備註'],
+   rows.map(o=>[o.sleeve==='core'?'核心':'反轉',o.code,o.side==='BUY'?'買入':'賣出',
+    o.limitCents/100,o.shares,(o.netCents/100).toFixed(2),o.note]));
+ } catch (error) {
+  txt('orderSizingStatus','股數待確認｜'+error.message);
+ }
+}
 function selectedIndex(){
  const i=data.daily.findIndex(d=>d.date===el('date').value);
  return i<0?data.daily.length-1:i;
@@ -225,8 +246,9 @@ function render(){
  const today=new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
  const expired=p&&p.trade_date<today;
  txt('status',p?'訊號日 '+p.signal_date+' ｜ '+(expired?'歷史計畫日 ':'計畫交易日 ')+p.trade_date:'尚無可核對的盤前計畫');
+ renderSizedOrders(p,closed,expired);
  txt('flash',sourceMessage);
- txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'），低於 20% 開啟門檻。':p?'廣度條件需由完整選股引擎接續核對。':'尚未取得 C31 計畫。');
+ txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'），低於 20% 開啟門檻。':p?.status==='verified_sizing_inputs'&&!expired?'盤前委託試算 '+p.trade_date+'，請查看下方股數。':p?'廣度條件需由完整選股引擎接續核對。':'尚未取得 C31 計畫。');
  if(p)table('gateDays',['訊號日期','高於 120 日指數均線','合格檔數','市場廣度'],p.breadth.map(r=>[r.date,r.above,r.eligible,pct(r.above/r.eligible)]));
  else el('gateDays').replaceChildren();
  txt('hold',continued?day+' 核心與反轉均空手。':d.date+' 底層核心 '+d.core_names+' 檔、反轉 '+d.side_names+' 檔。當日調整 '+pct(d.transfer)+'，開盤前配置 '+pct(d.weight_start)+'，收盤配置 '+pct(d.weight_end)+'。');
