@@ -10,8 +10,41 @@ async function get(u){const r=await fetch(u,{headers:{accept:'application/json',
 function twseParse(j,d){if(!Array.isArray(j?.tables))throw Error('TWSE JSON 無 tables');const actual=iso(j.date||j.Date);if(actual&&actual!==d)throw Error('TWSE 日期不一致 '+actual);let tab=null,k;for(const t of j.tables){const f=t.fields||[],find=s=>f.findIndex(x=>String(x).replace(/\s/g,'').includes(s));const z={code:find('證券代號'),name:find('證券名稱'),open:find('開盤價'),high:find('最高價'),low:find('最低價'),close:find('收盤價'),volume:find('成交股數')};if(Object.values(z).every(i=>i>=0)&&t.data?.length>250){tab=t;k=z;break}}if(!tab)throw Error('TWSE 欄位或列數不足');const rows=[];for(const x of tab.data){if(!Array.isArray(x))continue;const code=String(x[k.code]??'').trim();if(!/^\d{4}$/.test(code))continue;const row={date:d,market:'TWSE',code,name:String(x[k.name]??'').trim(),open:n(x[k.open]),high:n(x[k.high]),low:n(x[k.low]),close:n(x[k.close]),volume_shares:n(x[k.volume]),source:'TWSE MI_INDEX'};if(good(row))rows.push(row)}if(rows.length<400)throw Error('TWSE 價量不足 '+rows.length);return {date:d,rows}}
 async function twse(){const failures=[];for(const d of sessions()){const u='https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date='+d.replace(/-/g,'')+'&type=ALLBUT0999&response=json';try{return {...twseParse(await get(u),d),url:u}}catch(e){failures.push(d+' '+String(e?.message||e).slice(0,100))}}throw Error('TWSE 最近交易日失敗：'+failures.join('; '))}
 function tpexParse(j){if(!Array.isArray(j))throw Error('TPEx 格式非陣列');const rows=[],ds=new Set();for(const x of j){const d=iso(x?.Date),code=String(x?.SecuritiesCompanyCode??'').trim();if(!d||!/^\d{4}$/.test(code))continue;ds.add(d);const row={date:d,market:'TPEx',code,name:String(x.CompanyName??''),open:n(x.Open),high:n(x.High),low:n(x.Low),close:n(x.Close),volume_shares:n(x.TradingShares),source:'TPEx daily_close_quotes'};if(good(row))rows.push(row)}if(ds.size!==1)throw Error('TPEx 日期異常 '+[...ds].join(','));if(rows.length<250)throw Error('TPEx 價量不足 '+rows.length);return {date:[...ds][0],rows,url:'https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes'}}
-async function tpex(){return tpexParse(await get('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes'))}
-export async function c30FreeDailyRoute(request){if(request.method!=='GET')return reply({ok:false,error:'GET only'},405);const r=await Promise.allSettled([twse(),tpex()]),a=r[0].status==='fulfilled'?r[0].value:null,b=r[1].status==='fulfilled'?r[1].value:null,errors=[];if(!a)errors.push({market:'TWSE',error:String(r[0].reason?.message||r[0].reason)});if(!b)errors.push({market:'TPEx',error:String(r[1].reason?.message||r[1].reason)});const ok=Boolean(a&&b&&a.date===b.date);
+async function tpex(){
+ const url='https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes';
+ const response=await fetch(url,{redirect:'manual',headers:{accept:'application/json'},signal:AbortSignal.timeout(12000)});
+ if(response.status>=300&&response.status<400)throw Error('TPEx OpenAPI 重新導向異常');
+ if(!response.ok)throw Error('TPEx OpenAPI HTTP '+response.status);
+ return tpexParse(await response.json());
+}
+async function tpexDated(date){
+ const url='https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?'+new URLSearchParams({date:date.replaceAll('-','/'),response:'json'});
+ const response=await fetch(url,{redirect:'manual',headers:{accept:'application/json','accept-language':'zh-TW'},signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw Error('TPEx 指定日期查詢 HTTP '+response.status);
+ const raw=await response.json();
+ if(iso(raw.date)!==date)throw Error('TPEx 指定日期查詢回傳日期不符');
+ const table=raw.tables?.find(t=>t.title==='上櫃股票行情');
+ if(!table?.data?.length)throw Error('TPEx 指定日期查詢無上櫃股票行情');
+ const fields=['代號','名稱','開盤','最高','最低','收盤','成交股數'];
+ const columns=fields.map(name=>table.fields?.indexOf(name)??-1);
+ if(columns.some(i=>i<0))throw Error('TPEx 指定日期查詢欄位不完整');
+ const rows=[];
+ for(const values of table.data){
+  const [code,name,open,high,low,close,volume]=columns.map(i=>values[i]);
+  if(!/^\d{4}$/.test(String(code)))continue;
+  const row={date,market:'TPEx',code:String(code),name:String(name??''),open:n(open),high:n(high),low:n(low),close:n(close),volume_shares:n(volume),source:'TPEx dailyQuotes'};
+  if(good(row))rows.push(row);
+ }
+ if(rows.length<250||new Set(rows.map(row=>row.code)).size!==rows.length)throw Error('TPEx 指定日期價量不足或代號重複');
+ return {date,rows,url};
+}
+export async function c30FreeDailyRoute(request){if(request.method!=='GET')return reply({ok:false,error:'GET only'},405);const [listed,otc]=await Promise.allSettled([twse(),tpex()]);
+const a=listed.status==='fulfilled'?listed.value:null;
+let b=otc.status==='fulfilled'?otc.value:null,otcError=otc.reason;
+if(a&&b?.date!==a.date){
+ try{b=await tpexDated(a.date)}catch(error){otcError=error}
+}
+const errors=[];if(!a)errors.push({market:'TWSE',error:String(listed.reason?.message||listed.reason)});if(!b)errors.push({market:'TPEx',error:String(otcError?.message||otcError)});const ok=Boolean(a&&b&&a.date===b.date);
 if(ok&&new URL(request.url).searchParams.get('download')==='csv'){
  const fields=['date','market','code','open','high','low','close','volume_shares'];
  const lines=[fields.join(','),...[...a.rows,...b.rows].map(row=>fields.map(key=>row[key]).join(','))];

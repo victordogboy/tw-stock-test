@@ -83,7 +83,11 @@ async function refresh(){
  table('rulesTable',['組別','指標','反號','連續天數','啟動門檻','解除門檻','配置'],h.rules.map((r,i)=>[i<2?'85%':'15%',r.feature,r.sign?'是':'否',r.confirm,r.enter,r.recover,pct(r.weight)]));
  const [official]=await Promise.allSettled([fetch('/api/c30/latest',{cache:'no-store',signal:AbortSignal.timeout(65000)}).then(r=>r.json()),refreshSharedData()]);
  const m=official.value;quoteDate=m?.as_of;
- sourceMessage='上市行情 '+(m?.markets?.twse?.date||'尚缺')+' ｜ 上櫃行情 '+(m?.markets?.tpex?.date||'尚缺');render();
+ const otcError=m?.errors?.find(error=>error.market==='TPEx')?.error;
+ const otcDate=m?.markets?.tpex?.date;
+ sourceMessage='官方上市行情 '+(m?.markets?.twse?.date||'暫未取得')+' ｜ 官方上櫃行情 '+
+  (otcDate||'暫未取得'+(otcError?'（'+otcError+'）':''));
+ render();
  }catch(e){txt('flash','更新失敗：'+e.message)}finally{el('refresh').disabled=false}
 }
 const progress=msg=>txt('progress',msg);
