@@ -72,7 +72,7 @@ const sideContribution = {
 const reasonNames={new_position:'建立新部位',risk_exit:'風控出場',portfolio_reduce:'組合減碼',no_touch_no_buy:'未觸及買價',a67_small_topup:'小額補倉',no_offer_no_fill:'無賣盤，未成交',target_exposure_full:'已達目標配置',cap16:'單檔配置上限調整',fc17_confirmed_reentry:'重新進場條件確認',topup:'補足部位',protective_stop:'保護停損',no_bid_no_fill:'無買盤，未成交',deferred_locked_exit:'跌停延後出場'};
 const featureNames={median1_avg1:'單日報酬中位數',account_drawdown40:'帳戶四十日回撤',positive_share5_avg1:'五日報酬為正的股票占比'};
 function tradeRows(){
- const day=data.daily[index].date, code=el('stock').value.trim(), filter=el('filter').value;
+ const day=el('date').value, code=el('stock').value.trim(), filter=el('filter').value;
  const rows=filter==='limit'?[]:data.orders.filter(o=>filter===''||(filter==='yes')===o.filled)
  .map(o=>[o.date,o.signal_date,o.code,o.action==='BUY'?'底層買入':'底層賣出',o.filled?'成交':'未成交',o.level,o.price,reasonNames[o.reason]??'待核對']);
  if(!filter||filter==='limit')for(const e of data.events)rows.push([e.date,null,e.code,'漲跌停處理',eventNames[e.event],null,e.price,null]);
@@ -101,12 +101,26 @@ function perf(){
  for(const [key,color] of [['market','#83938a'],['nav','#146344']]){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();daily.forEach((d,i)=>{const x=5+990*i/Math.max(1,daily.length-1),y=234-228*(Math.log(d[key])-lo)/(hi-lo||1);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
 }
 el('tokenSettings').append(...document.querySelectorAll('#c26-device-token-panel'));
+function verifiedFlat(p){
+ return p?.status==='verified_no_orders'&&Array.isArray(p.orders)&&p.orders.length===0&&p.breadth.every(r=>Number.isInteger(r.eligible)&&r.eligible>0&&Number.isInteger(r.above)&&r.above>=0&&r.above/r.eligible<.2);
+}
 let forwardPlan=null;
+function selectedIndex(){
+ const i=data.daily.findIndex(d=>d.date===el('date').value);
+ return i<0?data.daily.length-1:i;
+}
 function render(){
  const d=data.daily[index],latest=data.daily.at(-1).date;
  const p=forwardPlan;
  const last=p?.breadth.at(-1);
- const closed=p?.status==='verified_no_orders'&&Array.isArray(p.orders)&&p.orders.length===0&&p.breadth.every(r=>Number.isInteger(r.eligible)&&r.eligible>0&&Number.isInteger(r.above)&&r.above>=0&&r.above/r.eligible<.2);
+ const closed=verifiedFlat(p);
+ const day=el('date').value, continued=day>latest&&closed;
+ txt('perfBasis',continued?day+' 已核對交易開關關閉，股票曝險與反轉貢獻均為零。以下淨值與資金配置取自 '+latest+' 完整帳本。':'完整績效帳本日期 '+d.date);
+ txt('orderDay',continued?day+' 核對結果：核心與反轉委託均為零。下表列出截至當日的歷史紀錄。':'');
+ txt('planSide',closed?p.trade_date+' 反轉部位維持空手，反轉買單 0 筆、賣單 0 筆。'+p.anchor+' 之後至 '+p.signal_date+' 的已核對交易日，反轉對組合報酬貢獻為 0%。':'反轉委託與績效待重播核對。');
+ const without=data.daily.reduce((v,row)=>v*(1+row.daily_return-(sideContribution[row.date]??0)),1);
+ txt('planSideHistory','截至 '+latest+'，固定原配置逐日扣除反轉貢獻後，十年累積報酬從 '+pct(data.daily.at(-1).nav-1)+' 降至 '+pct(without-1)+'。反轉累積影響 '+((data.daily.at(-1).nav-without)*100).toFixed(2)+' 個百分點。');
+
  const today=new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
  const expired=p&&p.trade_date<today;
  txt('status',p?'訊號日 '+p.signal_date+' ｜ '+(expired?'歷史計畫日 ':'計畫交易日 ')+p.trade_date:'尚無可核對的盤前計畫');
@@ -134,7 +148,7 @@ async function refresh(){
    if(p.model==='C31'&&p.anchor===h.daily.at(-1).date&&p.breadth?.at(-1)?.date===p.signal_date&&p.trade_date>p.signal_date)forwardPlan=p;
   }
  }catch{}
- const prev=el('date').value;data=h;const dates=h.daily.map(d=>d.date);options('date',[...dates].reverse());if(dates.includes(prev))el('date').value=prev;index=dates.indexOf(el('date').value);render();
+ const prev=el('date').value;data=h;const dates=h.daily.map(d=>d.date);if(verifiedFlat(forwardPlan))dates.push(...forwardPlan.breadth.filter(r=>r.date>forwardPlan.anchor).map(r=>r.date));options('date',[...dates].reverse());if(dates.includes(prev))el('date').value=prev;index=selectedIndex();render();
  table('rulesTable',['組別','指標','反號','連續天數','啟動門檻','解除門檻','配置'],h.rules.map((r,i)=>[i<2?'85%':'15%',featureNames[r.feature],r.sign?'是':'否',r.confirm,r.enter,r.recover,pct(r.weight)]));
  const [official]=await Promise.allSettled([fetch('/api/c30/latest',{cache:'no-store',signal:AbortSignal.timeout(65000)}).then(r=>r.json()),refreshSharedData()]);
  const m=official.value;quoteDate=m?.as_of;
@@ -157,11 +171,11 @@ el('strategy').onchange=()=>{
 };
 for(const id of ['c26-token-save','c26-token-clear'])el(id)?.addEventListener('click',refreshSharedData);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSharedData()});
-el('refresh').onclick=refresh;el('date').onchange=()=>{index=data.daily.findIndex(d=>d.date===el('date').value);visible=100;render()};
+el('refresh').onclick=refresh;el('date').onchange=()=>{index=selectedIndex();visible=100;render()};
 el('capital').value=localStorage.getItem('c31-capital')||'3000000';
 el('capital').onchange=()=>{if(el('capital').valueAsNumber>0)localStorage.setItem('c31-capital',el('capital').value);if(data)render()};
 el('year').onchange=perf;el('more').onclick=()=>{visible+=200;orders()};
 el('stock').oninput=el('filter').onchange=()=>{visible=100;if(data)orders()};
-el('csv').onclick=()=>{if(!data)return;const rows=[labels,...tradeRows()];const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(c=>'"'+String(c??'').replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));link.download='C31_'+data.daily[index].date+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)};
+el('csv').onclick=()=>{if(!data)return;const rows=[labels,...tradeRows()];const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(c=>'"'+String(c??'').replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));link.download='C31_'+el('date').value+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)};
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('active'));el('historyControls').hidden=!['orders','performance'].includes(b.dataset.tab);b.classList.add('active');el(b.dataset.tab).classList.add('active')};
 refresh();setInterval(()=>{if(!document.hidden&&!el('refresh').disabled)refresh()},600000);
