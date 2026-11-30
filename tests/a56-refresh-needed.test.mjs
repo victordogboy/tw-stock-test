@@ -29,3 +29,12 @@ test('the schedule retries C30 even when A56 has already caught up',()=>{
  s.c30.signalDate=s.c30.sourceDate;
  assert.equal(refreshDecision(s).proceed,false);
 });
+
+test('C31 retries when both other strategy accounts have reached the shared date',()=>{
+ const status={model_version:'A56',source:{as_of:'2026-11-30',next_trade_date:'2026-12-01'},model_archive:{as_of:'2026-11-30'}};
+ const c30={sourceDate:'2026-11-30',signalDate:'2026-11-30'};
+ const c31={sourceDate:'2026-11-30',signalDate:'2026-11-27'};
+ const input={...sample,now:new Date('2026-11-30T19:20:00Z'),status,c30,c31};
+ assert.equal(refreshDecision(input).reason,'c31_behind_verified_source');
+ assert.equal(refreshDecision({...input,c31:c30}).proceed,false);
+});
