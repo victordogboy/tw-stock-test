@@ -121,6 +121,7 @@ export function mountTokenPanel(doc=document){
   freeStop.hidden=!active;
   const labels={queued:'已排程',running:'補檔中',waiting:'等待 API 額度或請求間隔',cancelled:'已停止',completed:'已完成',partial:'完成但有缺漏',failed:'失敗',expired:'已逾時，可再續傳'};
   backgroundStatus.textContent='背景補檔'+labels[job.state]+'｜成功 '+job.done+' 組'+(job.current&&active?'｜'+job.current:'')+(job.errors.length?'｜失敗 '+(job.errorCount??job.errors.length)+' 組｜最後錯誤 '+job.errors.at(-1):'');
+  if(job.state==='completed'&&job.replay_request_id)backgroundStatus.textContent+='｜已送出策略重播請求，計畫日期以各引擎核對結果為準';
   if(!active){clearInterval(backgroundPoll);backgroundPoll=null}
  };
  const backgroundStatus=doc.createElement('p');backgroundStatus.setAttribute('role','status');panel.append(backgroundStatus);
