@@ -1,4 +1,5 @@
 import {remainingTasks,batchJobs,minuteJobs} from '../../public/r1494a/c30/free-sync.mjs';
+import {a56RefreshStub} from '../c26/a56-refresh.mjs';
 import {c30FreeSourceRoute} from './free-source.mjs';
 
 const stateKey='c30-background-job';
@@ -112,7 +113,14 @@ export class C30Background {
     }else if(job.phase==='individual'){
      job.queue=[...(job.tier==='sponsor'?minuteJobs(days,codes,true).map(task=>({path:'sponsor-minute',task})):[]),...remainingTasks(days.map(day=>({date:day.date,stored:day})),codes).map(task=>({path:'chip',task}))];
      job.phase='end';
-    }else{job.queue=[];job.state=job.errors.length?'partial':'completed'}
+    }else{
+     job.queue=[];
+     if(job.errors.length){job.state='partial';return true}
+     const replay=await a56RefreshStub(this.env).fetch(new Request('https://a56.internal/a56-internal/request',{method:'POST'}));
+     if(!replay.ok)throw Error('行情已補齊，策略重播排程失敗 HTTP '+replay.status);
+     job.replay_request_id=(await replay.json()).request_id;
+     job.state='completed';
+    }
     return true;
    }
    const started=Date.now();
