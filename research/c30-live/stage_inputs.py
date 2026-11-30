@@ -88,10 +88,38 @@ def official_taiex(dates):
     result = {}
     for month in sorted({date[:7] for date in dates}):
         query = urllib.parse.urlencode({'response': 'json', 'date': month.replace('-', '') + '01'})
-        request = urllib.request.Request('https://www.twse.com.tw/indicesReport/MI_5MINS_HIST?' + query,
-                                         headers={'User-Agent': 'C30 end of day research replay'})
-        with urllib.request.urlopen(request, timeout=25) as response:
-            payload = json.load(response)
+        for host in ('www.twse.com.tw', 'wwwc.twse.com.tw', 'www.twse.com.tw'):
+            request = urllib.request.Request(
+                'https://' + host + '/indicesReport/MI_5MINS_HIST?' + query,
+                headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json'})
+            try:
+                with urllib.request.urlopen(request, timeout=15) as response:
+                    payload = json.load(response)
+                if payload.get('stat') == 'OK':
+                    break
+            except (OSError, ValueError):
+                pass
+        else:
+            # Same cash index. The caller checks five overlapping official closes.
+            import datetime
+            import zoneinfo
+            tz = zoneinfo.ZoneInfo('Asia/Taipei')
+            start = datetime.datetime.fromisoformat(month + '-01').replace(tzinfo=tz)
+            end = (start + datetime.timedelta(days=32)).replace(day=1)
+            params = urllib.parse.urlencode(dict(period1=int(start.timestamp()),
+                period2=int(end.timestamp()), interval='1d'))
+            request = urllib.request.Request(
+                'https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?' + params,
+                headers={'User-Agent':'Mozilla/5.0'})
+            with urllib.request.urlopen(request, timeout=20) as response:
+                chart = json.load(response)['chart']['result'][0]
+            if chart['meta']['symbol'] != '^TWII':
+                raise ValueError('Unexpected benchmark symbol')
+            for stamp, close in zip(chart['timestamp'], chart['indicators']['quote'][0]['close'], strict=True):
+                day = datetime.datetime.fromtimestamp(stamp, tz).date().isoformat()
+                if day in dates and close is not None:
+                    result[day] = round(close, 2)
+            continue
         if payload.get('stat') != 'OK' or not str(payload['fields'][4]).endswith('收盤指數'):
             raise ValueError('TWSE TAIEX response format changed')
         for row in payload['data']:
