@@ -1,0 +1,66 @@
+name: R26 Nov24 source-gap forensic diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/r26-20261124-source-diagnostic.yml']
+  workflow_dispatch:
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Compare full official ZIP against named-contract cloud candles
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import zlib from 'node:zlib';
+          import {parseOfficialZip} from './public/r26-engine/live.mjs';
+          import {officialCoverage} from './public/r26-engine/contract-calendar.mjs';
+          const folder='public/r26-engine/data/';
+          const unzip=n=>JSON.parse(zlib.gunzipSync(fs.readFileSync(folder+n)));
+          const snapshot=unzip('verified-named-minute-cloud.json.gz');
+          const archive=unzip('verified-official-backfill.json.gz');
+          console.log('R26_SOURCE_DIAG_ARCHIVES',JSON.stringify({official:archive.last_complete_trade_day,cloud:snapshot.latest_timestamp_tpe,rows:snapshot.rows.length,generated:snapshot.generated_at}));
+          const categories=new Map();
+          for(const r of snapshot.rows){const k=r.session_key;const a=categories.get(k)||[];a.push(r);categories.set(k,a)}
+          for(const [k,v] of categories){if(k>='day:2026-11-23')console.log('R26_CLOUD_SESSION',JSON.stringify({k,count:v.length,start:v[0].timestamp_tpe,end:v.at(-1).timestamp_tpe,complete:v.filter(x=>x.source_complete===true).length,src:v[0].source}))}
+          const base='https://www.taifex.com.tw/file/taifex/Dailydownload/DailydownloadCSV/';
+          for(const date of ['2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-30']){
+            let official,method;
+            for(const [name,url] of [
+              ['exchange',base+'Daily_'+date.replaceAll('-','_')+'.zip'],
+              ['worker','https://tw-stock-api.victordogboy.workers.dev/api/r26/official-zip?date='+date+'&contract=202612']
+            ]){
+             try{
+              const rsp=await fetch(url,{signal:AbortSignal.timeout(25000)});
+              if(!rsp.ok)throw Error('HTTP '+rsp.status);
+              const bin=await rsp.arrayBuffer();
+              official=await parseOfficialZip(bin,date,'202612');method=name;
+              break;
+             }catch(e){console.log('R26_DIAG_SOURCE_ERROR',date,name,String(e.message||e))}
+            }
+            if(!official){console.log('R26_DIAG_NO_OFFICIAL',date);continue}
+            const grouped=new Map();
+            for(const r of official){const v=grouped.get(r.session_key)||[];v.push(r);grouped.set(r.session_key,v)}
+            for(const [key,values] of grouped){
+              const vendor=categories.get(key)||[];
+              const m=new Map(vendor.map(v=>[v.timestamp_tpe,v]));
+              const matches=[],mismatches=[];
+              for(const o of values){const v=m.get(o.timestamp_tpe);if(!v)continue;
+                const exact=['open','high','low','close'].every(x=>Number(o[x])===Number(v[x]));
+                (exact?matches:mismatches).push({t:o.timestamp_tpe,official:[o.open,o.high,o.low,o.close],cloud:[v.open,v.high,v.low,v.close]});
+              }
+              console.log('R26_OFFICIAL_TO_CLOUD_COMPARE',JSON.stringify({
+               date,key,method,officialCount:values.length,officialFirst:values[0].timestamp_tpe,officialLast:values.at(-1).timestamp_tpe,
+               cloudCount:vendor.length,cloudFirst:vendor[0]?.timestamp_tpe,cloudLast:vendor.at(-1)?.timestamp_tpe,
+               cloudCompleteCount:vendor.filter(v=>v.source_complete).length,cloudMissingOfficial:vendor.filter(v=>!values.some(o=>o.timestamp_tpe===v.timestamp_tpe)).length,
+               exactMatches:matches.length,mismatchCount:mismatches.length,mismatchSamples:mismatches.slice(0,5),
+               officialDistinctPrices:[...new Set(values.map(r=>r.close))].length
+              }));
+            }
+            try{console.log('R26_OFFICIAL_DAY_COVERAGE',date,JSON.stringify(officialCoverage(date,'202612',official,[])))}catch(e){console.log('R26_OFFICIAL_DAY_FAIL',date,String(e.message||e))}
+          }
+          JS
