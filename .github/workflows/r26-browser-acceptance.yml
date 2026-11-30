@@ -52,14 +52,14 @@ jobs:
                 const required=calendar.filter(d=>d<today||d===today&&Number(local.slice(11,13))>=14).at(-1);
                 const common=state.signalAudit.includes('2428')&&archived>=required&&state.signalAsOf.slice(0,10)>=required;
                 const live=state.r26PositionState.includes('策略持倉已確認')&&now-stamp<5*60000&&state.twoTxAsOf.includes(state.signalAsOf)&&!state.signalStopPrice.includes('尚未確認');
-                const closed=latest?.complete&&(state.r26PositionState.includes('策略持倉已確認')||state.r26PositionState.includes('無法確認'));
+                const closed=latest?.complete&&state.r26PositionState.includes('策略持倉已確認')&&state.twoTxAsOf.includes(state.signalAsOf);
                 if(common&&(latest?.complete?closed:live)){
                   console.log('R26_MOBILE_SUCCESS',JSON.stringify(state));success=true;break;
                 }
               }
               await page.screenshot({path:'r26-mobile-production.png',fullPage:true});
               console.log('R26_MOBILE_FINAL',JSON.stringify({success,state,errors:errors.slice(-12)}));
-              if(!success)throw Error('R26 mobile UI cannot confirm current replay from latest verified official archive');
+              if(!success)throw Error('R26 mobile UI has not confirmed latest strategy and both one/two TX replays; fail instead of accepting an unverified closed-market status');
             }finally{await browser.close()}
           })().catch(e=>{console.error(e);process.exitCode=1});
           NODE
