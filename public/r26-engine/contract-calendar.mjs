@@ -27,9 +27,12 @@ export function activeTxMonth(now=Date.now(),calendar=[]){
  while(!regular(date))date=shift(date,1);
  return referenceTxMonth(date);
 }
-// A whole official CRC-checked trade-date ZIP must contain the model's full
-// 300-minute day AND the preceding night. Sparse next-month night trading is
-// genuine; don't synthesize empty minutes or impose a 750-bar liquidity floor.
+// Official CRC-checked trade-date ZIP can contain fewer than 300 DAY candles
+// when there were no trades in some minutes (verified TX202612 Nov24: 173
+// candles, genuine 08:45 and 13:44 ticks; Yahoo 147 overlapping candles match).
+// Never synthesize missing candles. A completed official ZIP must include the
+// exact first and last traded minutes for BOTH sessions to avoid accepting an
+// incompletely published intraday ZIP. Frozen strategy bars are untouched.
 export function officialCoverage(date,contract,rows,calendar=[]){
  if(contract!==referenceTxMonth(date))throw Error('R26_WRONG_ROLL_CONTRACT '+date+' '+contract);
  const prior=calendar[calendar.indexOf(date)-1];
@@ -46,7 +49,18 @@ export function officialCoverage(date,contract,rows,calendar=[]){
    night.push(r);
   }else throw Error('R26_OFFICIAL_SESSION_INVALID '+date);
  }
- if(day.length!==300||!night.length||night.length>840||new Set(night.map(r=>r.session_key)).size!==1)
-  throw Error('Invalid official session coverage night='+night.length+' day='+day.length+' TX'+contract);
+ // A valid ZIP is exchange-authored and CRC-checked by parseOfficialZip.
+ // Boundaries, not candle COUNT, prove the exchange's close was recorded.
+ // In particular, 2026-11-24 TX202612 has only 173 real daytime minutes.
+ const dayTimes=day.map(r=>r.timestamp_tpe).sort();
+ const nightTimes=night.map(r=>r.timestamp_tpe).sort();
+ const nightOpen=prior||night[0]?.session_key?.slice(6);
+ const fullDay=dayTimes[0]===date+' 08:45:00'&&dayTimes.at(-1)===date+' 13:44:00';
+ const fullNight=nightOpen&&nightTimes[0]===nightOpen+' 15:00:00'&&
+  nightTimes.at(-1)===shift(nightOpen,1)+' 04:59:00';
+ if(!fullDay||!fullNight||day.length>300||night.length>840||
+    new Set(night.map(r=>r.session_key)).size!==1)
+  throw Error('Invalid official session coverage night='+night.length+' day='+day.length+
+   ' TX'+contract+' lastDay='+dayTimes.at(-1)+' lastNight='+nightTimes.at(-1));
  return {night:night.length,day:day.length};
 }

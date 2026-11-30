@@ -25,9 +25,10 @@ test('roll at Nov17 night, never wait for Nov18 settlement close or refresh',()=
 });
 const bar=(timestamp_tpe,session,contract_date='202612',source='TAIFEX official ticks')=>({timestamp_tpe,session,session_key:session==='day'?'day:2026-11-18':'night:2026-11-17',trade_date:'2026-11-18',contract_date,contract_verified:true,source,open:40000,high:40001,low:39999,close:40000});
 const at=(stamp,i)=>new Date(t(stamp)+i*60000+8*3600000).toISOString().slice(0,19).replace('T',' ');
-test('official expiry trade date: 300 next-month day bars and sparse CRC-verified night accepted, old 285 rejected',()=>{
+test('official expiry trade date: 300 next-month day bars with legitimately sparse night, old contract rejected',()=>{
  const day=Array.from({length:300},(_,i)=>bar(at('2026-11-18T08:45:00',i),'day'));
- const night=Array.from({length:677},(_,i)=>bar(at('2026-11-17T15:00:00',i),'night'));
+ const night=[...Array.from({length:676},(_,i)=>bar(at('2026-11-17T15:00:00',i),'night')),
+  bar('2026-11-18 04:59:00','night')];
  assert.deepEqual(officialCoverage('2026-11-18','202612',[...night,...day],calendar),{day:300,night:677});
  assert.throws(()=>officialCoverage('2026-11-18','202611',[...night,...day.slice(0,285)].map(r=>({...r,contract_date:'202611'})),calendar),/WRONG_ROLL_CONTRACT/);
  assert.throws(()=>officialCoverage('2026-11-18','202612',[...night,...day.slice(0,285)],calendar),/coverage/);
@@ -36,6 +37,21 @@ test('official expiry trade date: 300 next-month day bars and sparse CRC-verifie
  const old=day.map(r=>({...r,contract_date:'202611'}));
  assert.equal(assessSession(target,old,t('2026-11-18T14:00:00')).dataReady,false);
  assert.equal(assessSession(target,[...old,...day],t('2026-11-18T14:00:00')).dataReady,true);
+});
+test('November 24: official sparse 173 real daytime ticks with terminal 13:44 MUST pass; truncated ZIP must fail',()=>{
+ const adapt=(r,type)=>({...r,trade_date:'2026-11-24',
+  session_key:type==='day'?'day:2026-11-24':'night:2026-11-23'});
+ const day=[...Array.from({length:172},(_,i)=>adapt(bar(at('2026-11-24T08:45:00',i),'day'),'day')),
+  adapt(bar('2026-11-24 13:44:00','day'),'day')];
+ const night=[...Array.from({length:820},(_,i)=>adapt(bar(at('2026-11-23T15:00:00',i),'night'),'night')),
+  adapt(bar('2026-11-24 04:59:00','night'),'night')];
+ const cal=['2026-11-23','2026-11-24'];
+ assert.deepEqual(officialCoverage('2026-11-24','202612',[...night,...day],cal),
+  {night:821,day:173});
+ assert.throws(()=>officialCoverage('2026-11-24','202612',[...night,...day.slice(0,-1)],cal),/coverage/);
+ assert.throws(()=>officialCoverage('2026-11-24','202612',[...night.slice(0,-1),...day],cal),/coverage/);
+ assert.throws(()=>officialCoverage('2026-11-24','202612',[...night,...day.slice(1)],cal),/coverage/);
+ assert.throws(()=>officialCoverage('2026-11-24','202612',[...night,...day.map(x=>({...x,source:'Yahoo WTXZ6'}))],cal),/R26_OFFICIAL_ROW_INVALID/);
 });
 test('late named-source minute cannot poison a previously CRC-verified session',()=>{
  const official=bar('2026-11-17 15:00:00','night');

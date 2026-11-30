@@ -20,4 +20,5 @@ const gold=audit(run(meta,bars,{end:meta.end}),meta);assert.equal(gold.pass,true
 const records=archive.rows.filter(r=>r.trade_date<=expected),one=replayLive(meta,bars,records,calendar,now),two=replayTwoTxPaper(meta,bars,records,calendar,now);
 assert.ok(one.ready&&one.positionConfirmed,JSON.stringify(one.issues));assert.ok(two.ready&&two.positionConfirmed,JSON.stringify(two.issues));
 assert.equal(one.session.contract,referenceTxMonth(expected));assert.equal(two.contract,one.session.contract);
-console.log('R26_CURRENT_ARCHIVE_ACCEPTANCE',JSON.stringify({gold:gold.compared,through:expected,asOf:one.as_of,added:one.added,contract:one.session.contract,oneReady:one.ready,twoReady:two.ready}));
+const sparse=archive.sessions.filter(x=>x.day<300).map(x=>({date:x.date,contract:x.contract,realTradedDayMinutes:x.day}));
+console.log('R26_CURRENT_ARCHIVE_ACCEPTANCE',JSON.stringify({gold:gold.compared,through:expected,asOf:one.as_of,added:one.added,contract:one.session.contract,oneReady:one.ready,twoReady:two.ready,officialSparseDays:sparse}));
