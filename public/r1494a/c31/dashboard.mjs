@@ -296,7 +296,9 @@ async function refresh(){
    if(p.model==='C31'&&p.anchor===h.daily.at(-1).date&&p.breadth?.at(-1)?.date===p.signal_date&&p.trade_date>p.signal_date)forwardPlan=p;
   }
  }catch{}
- const prev=el('date').value;data=extendFlatHistory(h,forwardPlan);const dates=data.daily.map(d=>d.date);options('date',[...dates].reverse());if(dates.includes(prev))el('date').value=prev;index=selectedIndex();render();
+ const prev=el('date').value;
+ const viewingHistory=prev && prev!==data?.daily.at(-1)?.date;
+ data=extendFlatHistory(h,forwardPlan);const dates=data.daily.map(d=>d.date);options('date',[...dates].reverse());if(viewingHistory && dates.includes(prev))el('date').value=prev;index=selectedIndex();render();
  table('rulesTable',['組別','指標','反號','連續天數','啟動門檻','解除門檻','配置'],h.rules.map((r,i)=>[i<2?'85%':'15%',featureNames[r.feature],r.sign?'是':'否',r.confirm,r.enter,r.recover,pct(r.weight)]));
  const [official]=await Promise.allSettled([fetch('/api/c30/latest',{cache:'no-store',signal:AbortSignal.timeout(65000)}).then(r=>r.json()),refreshSharedData(),loadTradeDetails().then(orders)]);
  const m=official.value;quoteDate=m?.as_of;
