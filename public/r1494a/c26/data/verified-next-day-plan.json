@@ -13,12 +13,12 @@
     "net_return_pct": 1720.495844396837,
     "max_drawdown_pct": -17.989769234703846
   },
-  "signal_as_of": "2026-11-30",
-  "trade_date": "2026-12-01",
+  "signal_as_of": "2026-12-01",
+  "trade_date": "2026-12-02",
   "forward_replay": {
     "first_date": "2026-10-28",
-    "last_date": "2026-11-30",
-    "trading_days": 24,
+    "last_date": "2026-12-01",
+    "trading_days": 25,
     "verified_dates": [
       "2026-10-28",
       "2026-10-29",
@@ -43,7 +43,8 @@
       "2026-11-25",
       "2026-11-26",
       "2026-11-27",
-      "2026-11-30"
+      "2026-11-30",
+      "2026-12-01"
     ],
     "complete": true
   },
@@ -111,7 +112,7 @@
     "independent_forward_factors": {
       "peer_max_abs_error": 0.0,
       "F5_T5_max_abs_error": 1.4880501553182768e-08,
-      "days": 24,
+      "days": 25,
       "stocks": 233,
       "passed": true
     }
@@ -127,22 +128,112 @@
   "transaction_cost_roundtrip_pct": 0.5855,
   "actions": [
     {
-      "action": "NO_ACTION",
-      "signal_date": "2026-11-30",
-      "execute_date": "2026-12-01",
-      "reason": "C26本盤無持股或新進場候選"
+      "action": "BUY",
+      "stock_id": "2355",
+      "signal_date": "2026-12-01",
+      "execute_date": "2026-12-02",
+      "order_type": "BUY_STOP_BREAKOUT",
+      "limit_or_stop_ntd": 72.2,
+      "notional_ntd": 6376798.47114846,
+      "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
+      "reason": "原C26事件候選",
+      "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
+    },
+    {
+      "action": "BUY",
+      "stock_id": "1477",
+      "signal_date": "2026-12-01",
+      "execute_date": "2026-12-02",
+      "order_type": "BUY_STOP_BREAKOUT",
+      "limit_or_stop_ntd": 244.5,
+      "notional_ntd": 6376798.47114846,
+      "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
+      "reason": "原C26事件候選",
+      "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
+    },
+    {
+      "action": "BUY",
+      "stock_id": "1476",
+      "signal_date": "2026-12-01",
+      "execute_date": "2026-12-02",
+      "order_type": "BUY_STOP_BREAKOUT",
+      "limit_or_stop_ntd": 388.0,
+      "notional_ntd": 6376798.47114846,
+      "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
+      "reason": "原C26事件候選",
+      "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
+    },
+    {
+      "action": "BUY",
+      "stock_id": "5457",
+      "signal_date": "2026-12-01",
+      "execute_date": "2026-12-02",
+      "order_type": "BUY_STOP_BREAKOUT",
+      "limit_or_stop_ntd": 29.75,
+      "notional_ntd": 6376798.47114846,
+      "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
+      "reason": "原C26事件候選",
+      "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
+    },
+    {
+      "action": "BUY",
+      "stock_id": "2412",
+      "signal_date": "2026-12-01",
+      "execute_date": "2026-12-02",
+      "order_type": "BUY_STOP_BREAKOUT",
+      "limit_or_stop_ntd": 162.5,
+      "notional_ntd": 6376798.47114846,
+      "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
+      "reason": "原C26事件候選",
+      "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
+    },
+    {
+      "action": "BUY",
+      "stock_id": "2618",
+      "signal_date": "2026-12-01",
+      "execute_date": "2026-12-02",
+      "order_type": "BUY_STOP_BREAKOUT",
+      "limit_or_stop_ntd": 48.15,
+      "notional_ntd": 6376798.47114846,
+      "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
+      "reason": "原C26事件候選",
+      "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
+    },
+    {
+      "action": "BUY",
+      "stock_id": "3293",
+      "signal_date": "2026-12-01",
+      "execute_date": "2026-12-02",
+      "order_type": "BUY_STOP_BREAKOUT",
+      "limit_or_stop_ntd": 821.0,
+      "notional_ntd": 6376798.47114846,
+      "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
+      "reason": "原C26事件候選",
+      "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
+    },
+    {
+      "action": "BUY",
+      "stock_id": "2610",
+      "signal_date": "2026-12-01",
+      "execute_date": "2026-12-02",
+      "order_type": "BUY_STOP_BREAKOUT",
+      "limit_or_stop_ntd": 22.15,
+      "notional_ntd": 6376798.47114846,
+      "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
+      "reason": "原C26事件候選",
+      "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
     }
   ],
-  "target_exposure": 0.013891499999999998,
+  "target_exposure": 0.02835,
   "risk": {
     "port_risk": false,
     "dd_gate": true,
     "state": true,
     "basket_risk": false,
-    "overlay_risk": true
+    "overlay_risk": false
   },
   "model_not_broker_account": true,
-  "created_at": "2026-12-01T04:16:03.458836+00:00",
+  "created_at": "2026-12-01T12:06:16.879352+00:00",
   "no_future_execution_prices": true,
-  "forward_asset_sha256": "99799a2820dc4cac826d5d32e693ef8fe415358403e5f2600b4a7b5ff9e54e0e"
+  "forward_asset_sha256": "ab8504c6bc193efd86ea4b7825295e4b553f26648a7b7788176784b2b5e05336"
 }

@@ -1,20 +1,21 @@
 {
   "lock_id": "A89_C30_RISK23_buffer250_partial_2019",
   "anchor": "2026-11-20",
-  "signal_date": "2026-11-30",
-  "trade_date": "2026-12-01",
+  "signal_date": "2026-12-01",
+  "trade_date": "2026-12-02",
   "replayed_dates": [
     "2026-11-23",
     "2026-11-24",
     "2026-11-25",
     "2026-11-26",
     "2026-11-27",
-    "2026-11-30"
+    "2026-11-30",
+    "2026-12-01"
   ],
   "readiness": "verified_replay",
   "no_execution_prices": true,
   "anchor_days": 1425,
-  "target": 0.19845,
+  "target": 0.2835,
   "risk": {
     "risk": false,
     "block": false,
@@ -30,11 +31,108 @@
     "active_position": false
   },
   "execution": {
-    "rebalance": false,
+    "rebalance": true,
     "pending_limit_buys": 0
   },
   "reversal_watch": false,
-  "engine_plan": [],
+  "engine_plan": [
+    {
+      "code": "2355",
+      "sleeve": "core",
+      "category": "NEW_ENTRY",
+      "method": "BUY_STOP_BREAKOUT",
+      "prior": 71.5999984741211,
+      "level": 72.2,
+      "stop": null,
+      "take": null,
+      "fallback": "NO_FILL_NO_BUY",
+      "reason": "candidate"
+    },
+    {
+      "code": "1476",
+      "sleeve": "core",
+      "category": "NEW_ENTRY",
+      "method": "BUY_STOP_BREAKOUT",
+      "prior": 387.0,
+      "level": 389.0,
+      "stop": null,
+      "take": null,
+      "fallback": "NO_FILL_NO_BUY",
+      "reason": "candidate"
+    },
+    {
+      "code": "5457",
+      "sleeve": "core",
+      "category": "NEW_ENTRY",
+      "method": "BUY_STOP_BREAKOUT",
+      "prior": 29.75,
+      "level": 30.05,
+      "stop": null,
+      "take": null,
+      "fallback": "NO_FILL_NO_BUY",
+      "reason": "candidate"
+    },
+    {
+      "code": "2412",
+      "sleeve": "core",
+      "category": "NEW_ENTRY",
+      "method": "BUY_STOP_BREAKOUT",
+      "prior": 162.5,
+      "level": 163.5,
+      "stop": null,
+      "take": null,
+      "fallback": "NO_FILL_NO_BUY",
+      "reason": "candidate"
+    },
+    {
+      "code": "2618",
+      "sleeve": "core",
+      "category": "NEW_ENTRY",
+      "method": "BUY_STOP_BREAKOUT",
+      "prior": 47.900001525878906,
+      "level": 48.2,
+      "stop": null,
+      "take": null,
+      "fallback": "NO_FILL_NO_BUY",
+      "reason": "candidate"
+    },
+    {
+      "code": "2610",
+      "sleeve": "core",
+      "category": "NEW_ENTRY",
+      "method": "BUY_STOP_BREAKOUT",
+      "prior": 22.100000381469727,
+      "level": 22.25,
+      "stop": null,
+      "take": null,
+      "fallback": "NO_FILL_NO_BUY",
+      "reason": "candidate"
+    },
+    {
+      "code": "2323",
+      "sleeve": "core",
+      "category": "NEW_ENTRY",
+      "method": "BUY_STOP_BREAKOUT",
+      "prior": 11.800000190734863,
+      "level": 11.9,
+      "stop": null,
+      "take": null,
+      "fallback": "NO_FILL_NO_BUY",
+      "reason": "candidate"
+    },
+    {
+      "code": "3044",
+      "sleeve": "core",
+      "category": "NEW_ENTRY",
+      "method": "BUY_STOP_BREAKOUT",
+      "prior": 528.0,
+      "level": 533.0,
+      "stop": null,
+      "take": null,
+      "fallback": "NO_FILL_NO_BUY",
+      "reason": "candidate"
+    }
+  ],
   "snapshots": [
     {
       "date": "2026-11-23",
@@ -107,9 +205,21 @@
       "target": 0.19845,
       "holdings": [],
       "benchmark": 2.7443898571259817
+    },
+    {
+      "date": "2026-12-01",
+      "nav": 24.280661230260517,
+      "cash": 24.280661230260517,
+      "core": 0.0,
+      "side": 0.0,
+      "coreCount": 0,
+      "sideCount": 0,
+      "target": 0.19845,
+      "holdings": [],
+      "benchmark": 2.7724540866961718
     }
   ],
   "orders": [],
   "holdings": [],
-  "recorded_at": "2026-11-30T19:31:39.061100+00:00"
+  "recorded_at": "2026-12-01T12:08:37.660936+00:00"
 }
