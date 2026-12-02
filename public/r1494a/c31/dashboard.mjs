@@ -223,19 +223,24 @@ function verifiedBreadth(plan){
    Number.isInteger(r.eligible) && r.eligible>0 && Number.isInteger(r.above) &&
    r.above>=0 && r.above<=r.eligible);
 }
+function potentialGate(row,plan){
+ if(plan.gate_version!==2)return 5*row.above>=row.eligible;
+ if(!Number.isFinite(row.heat110)||!Number.isFinite(row.momentum40)||!Number.isFinite(row.market_index)||row.market_index<=0)return true;
+ return 5*row.above>=row.eligible&&row.heat110<=.025&&row.momentum40<=.075;
+}
 function verifiedFlat(p){
  return p?.status==='verified_no_orders' && Array.isArray(p.orders) && p.orders.length===0 &&
-  verifiedBreadth(p) && p.breadth.every(r=>5*r.above<r.eligible);
+  verifiedBreadth(p) && p.breadth.every(r=>!potentialGate(r,p));
 }
 function extendFlatHistory(history,plan){
  const last=history.daily.at(-1);
  if (!verifiedBreadth(plan)||plan.anchor!==last.date||last.prior!==0||last.core_names!==0||last.side_names!==0) return history;
  // The prior session's close controls the earliest possible opening of the gate.
  // The first session that closes above the threshold is still a verified flat session.
- const crossing=plan.breadth.findIndex(r=>5*r.above>=r.eligible);
+ const crossing=plan.breadth.findIndex(r=>potentialGate(r,plan));
  const verified=plan.breadth.slice(1,crossing<0?undefined:crossing+1);
- const closes=verified.map(({date})=>({
-  date, nav:last.nav, market:null, daily_return:0, prior:0, core_names:0, side_names:0, flatContinuation:true
+ const closes=verified.map(({date,market_index})=>({
+  date, nav:last.nav, market:Number.isFinite(market_index)?market_index:null, daily_return:0, prior:0, core_names:0, side_names:0, flatContinuation:true
  }));
  return {...history,daily:[...history.daily,...closes]};
 }
@@ -270,7 +275,7 @@ function render(){
  const last=p?.breadth.at(-1);
  const closed=verifiedFlat(p);
  const day=el('date').value, continued=d.flatContinuation===true;
- txt('perfBasis',continued?day+' 已核對交易開關關閉，股票曝險與反轉貢獻均為零。累積策略淨值已接續至本日，市場代理指數仍截至 '+p.anchor+'。':'完整績效帳本日期 '+d.date);
+ txt('perfBasis',continued?day+' 已核對交易開關關閉，股票曝險與反轉貢獻均為零。累積策略淨值已接續至本日，市場代理指數'+(d.market?'已核對至 '+day:'仍截至 '+p.anchor)+'。':'完整績效帳本日期 '+d.date);
  txt('orderDay',continued?day+' 核對結果：核心與反轉委託均為零。下表列出截至當日的歷史紀錄。':'');
  txt('planSide',closed?p.trade_date+' 反轉部位維持空手，反轉買單 0 筆、賣單 0 筆。'+p.anchor+' 之後至 '+p.signal_date+' 的已核對交易日，反轉對組合報酬貢獻為 0%。':'反轉委託與績效待重播核對。');
  const without=data.daily.reduce((v,row)=>v*(1+row.daily_return-(sideContribution[row.date]??0)),1);
@@ -281,8 +286,8 @@ function render(){
  txt('status',p?'訊號日 '+p.signal_date+' ｜ '+(p.status==='requires_full_replay'?'委託未產出 ':expired?'歷史計畫日 ':'計畫交易日 ')+p.trade_date:'尚無可核對的盤前計畫');
  renderSizedOrders(p,closed,expired);
  txt('flash',p&&sharedPriceDay>p.signal_date?'FinMind 行情已更新至 '+sharedPriceDay+'，等待 C31 策略重播。'+sourceMessage:sourceMessage);
- txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'），低於 20% 開啟門檻。':p?.status==='verified_sizing_inputs'&&!expired?'盤前委託試算 '+p.trade_date+'，請查看下方股數。':p?.status==='requires_full_replay'?'市場廣度 '+pct(last.above/last.eligible)+'。'+p.trade_date+' 的委託尚未產出，C31 仍需完整選股與帳戶重播。':p?'委託待核對。':'尚未取得 C31 計畫。');
- if(p)table('gateDays',['訊號日期','高於 120 日指數均線','合格檔數','市場廣度'],p.breadth.map(r=>[r.date,r.above,r.eligible,pct(r.above/r.eligible)]));
+ txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'）。原版市場開關的至少一項條件未通過。':p?.status==='verified_sizing_inputs'&&!expired?'盤前委託試算 '+p.trade_date+'，請查看下方股數。':p?.status==='requires_full_replay'?'市場廣度 '+pct(last.above/last.eligible)+'。'+p.trade_date+' 的委託尚未產出，C31 仍需完整選股與帳戶重播。':p?'委託待核對。':'尚未取得 C31 計畫。');
+ if(p)table('gateDays',['訊號日期','高於 120 日指數均線','合格檔數','市場廣度','110 日乖離','40 日報酬','市場條件'],p.breadth.map(r=>[r.date,r.above,r.eligible,pct(r.above/r.eligible),Number.isFinite(r.heat110)?pct(r.heat110):null,Number.isFinite(r.momentum40)?pct(r.momentum40):null,p.gate_version===2?(potentialGate(r,p)?'通過，待核對底層空倉':'不通過'):'待補完整條件']));
  else el('gateDays').replaceChildren();
  txt('hold',continued?day+' 核心與反轉均空手。':d.date+' 底層核心 '+d.core_names+' 檔、反轉 '+d.side_names+' 檔。當日調整 '+pct(d.transfer)+'，開盤前配置 '+pct(d.weight_start)+'，收盤配置 '+pct(d.weight_end)+'。');
  const capital=Number(el('capital').value);

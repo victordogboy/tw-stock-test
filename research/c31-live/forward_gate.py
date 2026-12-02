@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 import pandas as pd
+import numpy as np
+from market_proxy import continue_proxy, gate_passes
 
 ANCHOR = '2026-11-20'
 COLUMNS = ['date','stock_id','close','low','high','volume_shares','trading_money_twd']
@@ -29,24 +31,37 @@ def compute(history, feed, dates, trade_date):
             raise ValueError('全市場資料不完整 '+date)
         raw.extend((date,str(r['stock_id']),r['close'],r['min'],r['max'],r['Trading_Volume'],r['Trading_money']) for r in rows if r['close']>0)
     frame = pd.concat([*parts,pd.DataFrame(raw,columns=COLUMNS)],ignore_index=True)
-    frame = frame[frame.stock_id.isin(universe) & frame.stock_id.str.fullmatch(r'[1-9][0-9]{3}')].drop_duplicates(['date','stock_id'],keep='last')
+    frame = frame[frame.stock_id.str.fullmatch(r'[1-9][0-9]{3}')].drop_duplicates(['date','stock_id'],keep='last')
     def pivot(column):
         return frame.pivot(index='date',columns='stock_id',values=column).astype('float32')
     c,lo,hi = (pivot(k) for k in ('close','low','high'))
     c = c.where((c>0)&(hi>=lo)&(c<=hi+.001)&(c>=lo-.001))
-    ema=c.ewm(span=120,min_periods=120,adjust=False).mean()
-    eligible=(pivot('volume_shares').rolling(20).mean()>=1e6)&(pivot('trading_money_twd').rolling(20).mean()>=30e6)&c.notna()&ema.notna()
-    numerator=(eligible&(c>ema)).sum(axis=1)
+    turnover=pivot('trading_money_twd')
+    reference=pd.Series({r['date']:r['market'] for r in archive['daily']}, dtype=float)
+    market=continue_proxy(c,turnover,reference)
+    heat=market/market.rolling(110,min_periods=110).mean()-1
+    momentum=market.pct_change(40,fill_method=None)
+    old=c.loc[:,c.columns.isin(universe)]
+    ema=old.ewm(span=120,min_periods=120,adjust=False).mean()
+    eligible=(pivot('volume_shares')[old.columns].rolling(20).mean()>=1e6)&(turnover[old.columns].rolling(20).mean()>=30e6)&old.notna()&ema.notna()
+    numerator=(eligible&(old>ema)).sum(axis=1)
     denominator=eligible.sum(axis=1)
     sequence=[ANCHOR,*dates]
     if list(c.loc[ANCHOR:].index)!=sequence or abs(numerator[ANCHOR]/denominator[ANCHOR]-.07434944)>1e-7:
         raise ValueError('交易日或封存廣度無法對帳')
-    evidence=[dict(date=d,above=int(numerator[d]),eligible=int(denominator[d])) for d in sequence]
+    evidence=[]
+    for d in sequence:
+        a,n=int(numerator[d]),int(denominator[d])
+        h,m=float(heat[d]),float(momentum[d])
+        if n <= 0 or not np.isfinite(h) or not np.isfinite(m):
+            raise ValueError('C31 market gate inputs incomplete '+d)
+        evidence.append(dict(date=d,above=a,eligible=n,market_index=float(market[d]),
+                             heat110=h,momentum40=m,passes=gate_passes(a,n,h,m)))
     # Every possible flat reset fails. A held shadow book preserves the previous
     # off state. Both branches therefore yield zero executable stock exposure.
-    closed=all(x['eligible']>0 and x['above']<.2*x['eligible'] for x in evidence)
+    closed=all(not x['passes'] for x in evidence)
     return dict(model='C31',anchor=ANCHOR,signal_date=dates[-1],trade_date=trade_date,
-                status='verified_no_orders' if closed else 'requires_full_replay',breadth=evidence,
+                status='verified_no_orders' if closed else 'requires_full_replay',gate_version=2,breadth=evidence,
                 orders=[] if closed else None)
 
 if __name__=='__main__':
@@ -59,4 +74,4 @@ if __name__=='__main__':
     dates=[r['date'] for r in calendar['days'] if ANCHOR<r['date']<=calendar['full_market_last_verified'] and r['state'] in ('available','cached')]
     if dates[-1]!=calendar['full_market_last_verified']:raise ValueError('行情日不連續')
     report=compute(a.history,json.loads(gzip.decompress(data)),dates,calendar['next_exchange_trade_date'])
-    a.output.write_text(json.dumps(report))
+    a.output.write_text(json.dumps(report,allow_nan=False))
