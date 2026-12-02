@@ -159,7 +159,7 @@ jobs:
           const coverage=read('public/r1494a/c26/data/forward-status.json');
           process.exit(process.env.GITHUB_EVENT_NAME==='schedule' && (coverage.full_market_last_verified<='2026-12-01'||fs.existsSync('public/r1494a/c31/plans/2026-12-02.json')) && plan.signal_date===coverage.full_market_last_verified &&
             plan.trade_date===coverage.next_exchange_trade_date &&
-            ((plan.status==='checkpoint_plan_ready' && plan.checkpoint_plan?.mode==='rebased_checkpoint_v1') ||
+            ((plan.status==='checkpoint_plan_ready' && plan.checkpoint_plan?.mode==='rebased_checkpoint_v1' && plan.checkpoint_plan?.holding_cost_schema===1) ||
              (plan.status==='verified_no_orders' && Array.isArray(plan.orders) && plan.orders.length===0) ||
              (plan.status==='verified_sizing_inputs' && Array.isArray(plan.orders) && plan.orders.length>0 && plan.account?.as_of===plan.signal_date)) ? 0 : 1);
           JS
@@ -233,10 +233,10 @@ jobs:
           const pending=JSON.parse(fs.readFileSync('.c26-private/c30-verified-forward.json'));
           const current=fs.existsSync(destination)?JSON.parse(fs.readFileSync(destination)):null;
           if(pending.readiness!=='verified_replay'||pending.no_execution_prices!==true)throw Error('C30 report not verified');
-          const sameDateUpgrade=current&&pending.signal_date===current.signal_date&&pending.trade_date===current.trade_date&&((pending.protection_schema===2&&(current.protection_schema||0)<2)||(pending.entry_limits_schema===1&&(current.entry_limits_schema||0)<1));
+          let sameDateUpgrade=current&&pending.signal_date===current.signal_date&&pending.trade_date===current.trade_date&&((pending.protection_schema===2&&(current.protection_schema||0)<2)||(pending.entry_limits_schema===1&&(current.entry_limits_schema||0)<1));
           if(sameDateUpgrade){
             const strip=plan=>{const {protection_schema,holding_protection,entry_limits_schema,entry_limits,recorded_at,...rest}=plan;return {...rest,engine_plan:rest.engine_plan.map(({protection,...row})=>row)};};
-            if(JSON.stringify(strip(current))!==JSON.stringify(strip(pending)))throw Error('Same-session C30 protection export must not alter existing signals, account or orders');
+            if(JSON.stringify(strip(current))!==JSON.stringify(strip(pending))){console.warn('::warning::C30 same-session export differs; retaining prior verified C30 report. Independent C31 publication continues.');sameDateUpgrade=false;}
           }
           if(!current||pending.signal_date>current.signal_date||sameDateUpgrade)fs.copyFileSync('.c26-private/c30-verified-forward.json',destination);
           JS
@@ -257,7 +257,14 @@ jobs:
           const archive=p=>{
             if(!verified(p)||!/^\d{4}-\d{2}-\d{2}$/.test(p.trade_date))return;
             const path=dir+'/'+p.trade_date+'.json';
-            if(!fs.existsSync(path))fs.writeFileSync(path,JSON.stringify(p));
+            if(!fs.existsSync(path)){fs.writeFileSync(path,JSON.stringify(p));return;}
+            // Same-date archives may only gain audited fill/cost metadata, not revised signals.
+            const old=JSON.parse(fs.readFileSync(path));
+            const strip=x=>{const {checkpoint_plan,...rest}=x;if(!checkpoint_plan)return rest;
+              const {shadow_orders,holding_cost_schema,shadow_holdings,...q}=checkpoint_plan;
+              return {...rest,checkpoint_plan:{...q,shadow_holdings:shadow_holdings.map(({code,sleeve,mark,shadow_weight})=>({code,sleeve,mark,shadow_weight}))}};};
+            if(p.checkpoint_plan?.holding_cost_schema===1&&old.checkpoint_plan?.holding_cost_schema!==1&&
+               JSON.stringify(strip(old))===JSON.stringify(strip(p)))fs.writeFileSync(path,JSON.stringify(p));
           };
           archive(incoming);
           for(const name of fs.existsSync('.c26-private/c31-plans')?fs.readdirSync('.c26-private/c31-plans'):[])archive(JSON.parse(fs.readFileSync('.c26-private/c31-plans/'+name)));

@@ -116,15 +116,17 @@ def main():
         for o in pd.read_csv(result['OUT']/'core_orders.csv.gz',dtype={'code':str}).itertuples():
             if ANCHOR<o.date<report['trade_date']:
                 orders.append(dict(date=o.date,signal=o.signal_date,code=o.code,sleeve='core',
-                                   side=o.action,type=o.type,price=numeric(o.price),filled=bool(o.filled),
+                                   side=o.action,type=o.type,price=numeric(o.price),quantity=numeric(o.shares),filled=bool(o.filled),
                                    reason=o.reason))
         previous=dict(zip(trace.date.iloc[1:],trace.date.iloc[:-1]))
         for date,minute,code,action,price,qty,value,target_weight in sc['A32_ORDERS']:
             if ANCHOR<date<report['trade_date']:
                 orders.append(dict(date=date,signal=previous[date],code=str(code),sleeve='reversal',
                                    side=action,type='OPEN' if minute==0 else 'INTRADAY',minute=int(minute),
-                                   price=float(price),filled=True,reason='reversal'))
+                                   price=float(price),quantity=float(qty),filled=True,reason='reversal'))
         plan['shadow_orders']=sorted(orders,key=lambda o:o['date'])
+        from continuation_plan import attach_holding_costs
+        attach_holding_costs(plan,result['positions'],plan['shadow_orders'],report['signal_date'])
         report['checkpoint_plan']=plan
         report['status']='checkpoint_plan_ready'
         evidence.update(status='checkpoint_plan_ready',orders_published=False)

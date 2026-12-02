@@ -122,3 +122,49 @@ def build(report,trace,kernel,protection,positions):
                 candidates=candidates,conditional_only=True,
                 historical_nav_exact=False,missing_minutes=0,
                 reversal_watch=bool(kernel.get('side_ranked') is not None and not kernel['next_buy_intents']))
+
+def attach_holding_costs(plan,positions,orders,signal_date):
+    """Read-only post-anchor shadow fills; never use C30 or a future session.
+    Average cost uses proportional cost release on reductions; first fill
+    remains the start of the currently open position, not a prior closed lot.
+    """
+    lots={}
+    buy_fee=.0014275
+    for o in orders:
+        if not o.get('filled') or not ANCHOR<o['date']<=signal_date:
+            continue
+        key=(str(o['code']),o['sleeve'])
+        qty,price=number(o.get('quantity')),number(o.get('price'))
+        if qty is None or price is None or min(qty,price)<=0:
+            raise ValueError('invalid shadow fill for cost export')
+        if o['side']=='BUY':
+            lot=lots.setdefault(key,dict(qty=0.,cost=0.,first_buy_date=o['date'],first_buy_price=price))
+            lot['qty']+=qty
+            lot['cost']+=qty*price*(1+buy_fee)
+            lot['last_buy_date']=o['date']
+            lot['last_buy_price']=price
+        elif o['side']=='SELL':
+            lot=lots.get(key)
+            if not lot or qty>lot['qty']+1e-9:
+                # Cannot reconstruct this stock's cost; do not substitute a price.
+                lots.pop(key,None)
+                continue
+            remaining=max(0.,lot['qty']-qty)
+            if remaining<=1e-12:
+                lots.pop(key,None)
+            else:
+                lot['cost']*=remaining/lot['qty']
+                lot['qty']=remaining
+    actual={(str(h['code']),h['sleeve']):h for h in positions.get(signal_date,[])}
+    for h in plan['shadow_holdings']:
+        key=(str(h['code']),h['sleeve'])
+        lot,holding=lots.get(key),actual.get(key)
+        if not lot or not holding or not math.isclose(lot['qty'],holding['q'],rel_tol=1e-7,abs_tol=1e-12):
+            h['cost_status']='unreconciled'
+            continue
+        basis=lot['cost']/lot['qty']
+        h.update(cost_status='shadow_fills_reconciled',first_buy_date=lot['first_buy_date'],
+                 first_buy_price=lot['first_buy_price'],last_buy_date=lot['last_buy_date'],
+                 last_buy_price=lot['last_buy_price'],average_buy_price=basis/(1+buy_fee),
+                 cost_basis=basis)
+    plan['holding_cost_schema']=1

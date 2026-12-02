@@ -257,6 +257,8 @@ function shadowReplayMessage(plan){
  return source+'底層重播仍待驗證。';
 }
 let forwardPlan=null, archivedPlan=null;
+const priceText=n=>typeof n==='number'&&Number.isFinite(n)&&n>0?n.toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+const signedPct=n=>Number.isFinite(n)?(n>=0?'+':'')+(n*100).toFixed(2)+'%':'—';
 let quoteTimer;
 function attachPlanQuotes(plan,rows,tableRoot,active){
  clearTimeout(quoteTimer);
@@ -269,10 +271,17 @@ function attachPlanQuotes(plan,rows,tableRoot,active){
  const show=(i,result,stale=false)=>{
   if(!valid())return;
   const row=rows[i],tr=tableRoot.querySelectorAll('tbody tr')[i];if(!tr)return;
-  const cell=tr.cells[0],stateCell=tr.cells[tr.cells.length-1];
+  const cell=tr.cells[0],actionCell=tr.cells[1],pnlCell=tr.cells[4];
   let quote=cell.querySelector('[data-live-price]');
   if(!quote){quote=document.createElement('small');quote.dataset.livePrice='1';quote.style.cssText='display:block;white-space:normal;color:#52665c;font-variant-numeric:tabular-nums';cell.append(quote)}
-  quote.textContent=result?.quote?('現價 '+result.quote.price.toLocaleString('zh-TW',{maximumFractionDigits:2})+'｜'+result.quote.date.slice(5)+' '+result.quote.minute.slice(0,5)+(stale?'（舊）':'')):'現價待查';
+  const sameDay=result?.quote?.date===plan.trade_date;
+  const holding=plan.checkpoint_plan?.shadow_holdings?.find(h=>h.code===row.code&&h.sleeve===row.sleeve);
+  const mark=sameDay?result.quote.price:holding?.mark??row.prior;
+  quote.textContent=(sameDay?'分K現價 ':'昨收 ')+priceText(mark)+(sameDay?'｜'+result.quote.minute.slice(0,5)+(stale?'（舊）':''):'｜'+plan.signal_date.slice(5));
+  if(pnlCell&&holding?.cost_status==='shadow_fills_reconciled'&&holding.cost_basis>0&&mark>0){
+   pnlCell.textContent=signedPct(mark*(1-.0044275)/holding.cost_basis-1);
+   pnlCell.title='估算扣除買入費及賣出費稅；非券商實際損益';
+  }
   let message=observationLabel(result,row.method);
   const side=row.method.startsWith('BUY_')?'BUY':row.method.startsWith('SELL_')?'SELL':null;
   const matches=actual.filter(o=>o.date===plan.trade_date&&o.signal===plan.signal_date&&o.code===row.code&&o.sleeve===row.sleeve&&o.side===side);
@@ -286,6 +295,10 @@ function attachPlanQuotes(plan,rows,tableRoot,active){
    message='底層收盤持有｜'+message;
   }
   if(!active&&side==='BUY')message='市場開關關閉，不建新倉';
+  let stateCell=actionCell.querySelector('[data-live-state]');
+  if(!stateCell){stateCell=document.createElement('small');stateCell.dataset.liveState='1';stateCell.style.cssText='display:block;white-space:normal;color:#52665c;line-height:1.4';actionCell.append(stateCell)}
+  if(row.method==='HOLD'&&sameDay&&result?.quote&&row.stop>0&&result.quote.price<=row.stop)message='現價低於停損，成交待核';
+  if(row.method==='HOLD'&&result?.state==='pending')message='尚未開盤';
   stateCell.textContent=message+(stale?'（上次行情）':'');
  };
  let running=false;
@@ -313,7 +326,7 @@ function renderSizedOrders(plan, closed, expired){
  }
  if(plan?.status==='checkpoint_plan_ready'&&plan.checkpoint_plan?.mode==='rebased_checkpoint_v1'){
   const q=plan.checkpoint_plan, capital=Number(el('capital').value);
-  const methods={BUY_STOP_BREAKOUT:'突破買入',BUY_LIMIT_PULLBACK:'回踩買入',BUY_OPEN:'開盤買入',BUY_MOC:'尾盤買入',SELL_OPEN:'開盤賣出',SELL_LIMIT:'限價賣出',SELL_MOC:'尾盤賣出',HOLD:'續抱／策略出場'};
+  const methods={BUY_STOP_BREAKOUT:'突破買入',BUY_LIMIT_PULLBACK:'回踩買入',BUY_OPEN:'開盤買入',BUY_MOC:'尾盤買入',SELL_OPEN:'開盤賣出',SELL_LIMIT:'限價賣出',SELL_MOC:'尾盤賣出',HOLD:'續抱'};
   const existing=q.shadow_holdings.reduce((v,h)=>v+(h.sleeve==='core'?h.shadow_weight:0),0)*q.outer_opening_weight;
   const room=Math.max(0,q.gross_core_target_fraction-existing)*capital;
   const results=q.candidates.map(o=>{
@@ -324,10 +337,22 @@ function renderSizedOrders(plan, closed, expired){
    const shares=buy?(q.gate_open?limit?.shares??null:0):null;
    const hold=q.shadow_holdings.find(h=>h.code===o.code&&h.sleeve===o.sleeve);
    const modelShares=hold&&hold.mark>0?Math.floor(capital*q.outer_opening_weight*hold.shadow_weight/hold.mark):null;
-   return [stockLabel(o.code),o.sleeve==='core'?'核心':'反轉',q.gate_open?(methods[o.method]||o.method):'開關關閉，不建新倉',o.trigger??(ref?'參考 '+ref:'—'),o.stop??'依策略',o.atr_stop_active?o.atr_stop:'依條件',o.take??'策略出場',buy?shares:modelShares,buy&&limit?money(limit.cost):null,buy?'行情待查':hold?'模型持股，非券商庫存':'待盤中條件'];
+   const costKnown=hold?.cost_status==='shadow_fills_reconciled'&&hold.cost_basis>0;
+   const cost=hold?(costKnown?priceText(hold.first_buy_price)+'（'+hold.first_buy_date.slice(5)+'）\n均成本 '+priceText(hold.cost_basis):'待重播核對'):'—';
+   const pnl=costKnown&&hold.mark>0?signedPct(hold.mark*(1-.0044275)/hold.cost_basis-1):'—';
+   const qty=buy?(shares===null?'待核':money(shares)+' 股上限'+(limit?'\n'+money(limit.cost)+' 元':'')):(modelShares===null?'—':money(modelShares)+' 股');
+   const protection='停損 '+priceText(o.stop)+'\n停利 '+(o.take>0?priceText(o.take):'依策略')+'\nATR '+(o.atr_stop_active?'啟動 '+priceText(o.atr_stop):'未啟動');
+   return [stockLabel(o.code)+(o.sleeve==='reversal'?'（反轉）':''),buy&&!q.gate_open?'不建新倉':methods[o.method]||o.method,buy?priceText(o.trigger):'—',cost,pnl,qty,protection];
   });
-  txt('orderSizingStatus',(expired?'歷史計畫｜':'')+'增量接續試算（非十年帳本完全一致）。帳戶輸入 '+money(capital)+' 元；剩餘核心額度 '+money(room)+' 元；各股獨立試算上限（非全部可同時成交），最多八檔。開盤跳空、漲跌停、實際資金及原引擎成交順序仍須核對。');
-  table('sizedOrders',['標的／現價','部位','方式','觸發／參考價','保護停損','ATR 停損','停利','股數上限／持股','含費上限','觸價／成交'],results);
+  const buys=q.candidates.filter(o=>o.method.startsWith('BUY_')&&q.gate_open).length,sells=q.candidates.filter(o=>o.method.startsWith('SELL_')).length,holds=q.candidates.filter(o=>o.method==='HOLD').length;
+  txt('orderSizingStatus',(expired?'歷史計畫｜':'')+'續抱 '+holds+' 檔｜買入候選 '+buys+' 檔｜預定賣出 '+sells+' 檔。帳戶 '+money(capital)+' 元（模型試算，非券商庫存）。');
+  table('sizedOrders',['標的／行情','今日動作','買入觸發價','首次買入／均成本','估算淨損益','股數','停損／停利'],results);
+  const tab=el('sizedOrders').querySelector('table');
+  tab.style.minWidth='650px';tab.style.width='100%';
+  for(const tr of tab.rows)for(const cell of tr.cells){cell.style.whiteSpace='pre-line';cell.style.verticalAlign='top';cell.style.padding='8px 6px'}
+  const detail=document.createElement('details'),summary=document.createElement('summary'),info=document.createElement('p');
+  summary.textContent='配置與試算說明';info.className='sub';info.textContent='剩餘核心額度 '+money(room)+' 元；外層配置 '+pct(q.outer_opening_weight)+'，底層目標 '+pct(q.inner_target)+'，總資產核心目標 '+pct(q.gross_core_target_fraction)+'。候選股數為各檔獨立上限，不可全部同時成交。首次買入為 C31 底層實際模型成交價，均成本含買費，估算淨損益另扣賣出費稅；增量接續並非十年完整重播或券商成交。';
+  detail.append(summary,info);el('sizedOrders').append(detail);
   attachPlanQuotes(plan,q.candidates,el('sizedOrders'),q.gate_open);
   return;
  }
@@ -366,7 +391,7 @@ function render(){
  txt('status',p?'訊號日 '+p.signal_date+' ｜ '+(p.status==='requires_full_replay'?'委託未產出 ':expired?'歷史計畫日 ':'計畫交易日 ')+p.trade_date:'尚無可核對的盤前計畫');
  renderSizedOrders(p,closed,expired);
  txt('flash',p&&sharedPriceDay>p.signal_date?'FinMind 行情已更新至 '+sharedPriceDay+'，等待 C31 策略重播。'+sourceMessage:sourceMessage);
- txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'）。原版市場開關的至少一項條件未通過。':p?.status==='checkpoint_plan_ready'?(expired?'歷史計畫 ':'盤前計畫 ')+p.trade_date+'｜增量接續試算；市場開關 '+(p.checkpoint_plan.gate_open?'開':'關')+'，開盤配置 '+pct(p.checkpoint_plan.outer_opening_weight)+'，底層目標 '+pct(p.checkpoint_plan.inner_target)+'，組合核心目標 '+pct(p.checkpoint_plan.gross_core_target_fraction)+'。':p?.status==='verified_sizing_inputs'&&!expired?'盤前委託試算 '+p.trade_date+'，請查看下方股數。':p?.status==='requires_full_replay'?'市場廣度 '+pct(last.above/last.eligible)+'。'+p.trade_date+' 的委託尚未產出。'+shadowReplayMessage(p):p?'委託待核對。':'尚未取得 C31 計畫。');
+ txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'）。原版市場開關的至少一項條件未通過。':p?.status==='checkpoint_plan_ready'?(expired?'歷史計畫 ':'盤前計畫 ')+p.trade_date+'｜'+(p.checkpoint_plan.gate_open?'允許策略持股':'停止新建倉')+'。':p?.status==='verified_sizing_inputs'&&!expired?'盤前委託試算 '+p.trade_date+'，請查看下方股數。':p?.status==='requires_full_replay'?'市場廣度 '+pct(last.above/last.eligible)+'。'+p.trade_date+' 的委託尚未產出。'+shadowReplayMessage(p):p?'委託待核對。':'尚未取得 C31 計畫。');
  if(p)table('gateDays',['訊號日期','高於 120 日指數均線','合格檔數','市場廣度','110 日乖離','40 日報酬','市場條件'],p.breadth.map(r=>[r.date,r.above,r.eligible,pct(r.above/r.eligible),Number.isFinite(r.heat110)?pct(r.heat110):null,Number.isFinite(r.momentum40)?pct(r.momentum40):null,p.gate_version===2?(potentialGate(r,p)?'通過，待核對底層空倉':'不通過'):'待補完整條件']));
  else el('gateDays').replaceChildren();
  txt('hold',continued?day+' 核心與反轉均空手。':d.date+' 底層核心 '+d.core_names+' 檔、反轉 '+d.side_names+' 檔。當日調整 '+pct(d.transfer)+'，開盤前配置 '+pct(d.weight_start)+'，收盤配置 '+pct(d.weight_end)+'。');

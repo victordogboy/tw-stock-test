@@ -14,3 +14,28 @@ class ContinuationTests(unittest.TestCase):
     def test_target_reset(self):
         cash,held,reached,d=outer_step(.1,.9,1.,1.,.15,0,0,0)
         self.assertAlmostEqual(d['transfer'],-.2)
+
+    def test_cost_export_uses_first_fill_and_proportional_cost_release(self):
+        from continuation_plan import attach_holding_costs
+        day='2026-12-02'
+        h=dict(code='2355',sleeve='core',q=2.)
+        plan=dict(shadow_holdings=[dict(code='2355',sleeve='core')])
+        def order(date,side,price,quantity):
+            return dict(code='2355',sleeve='core',date=date,side=side,price=price,quantity=quantity,filled=True)
+        orders=[order('2026-11-30','BUY',70.,2.),order('2026-12-01','BUY',80.,2.),
+                order(day,'SELL',75.,2.),order('2026-12-03','BUY',99.,3.)]
+        attach_holding_costs(plan,{day:[h]},orders,day)
+        x=plan['shadow_holdings'][0]
+        self.assertEqual(x['first_buy_date'],'2026-11-30')
+        self.assertEqual(x['first_buy_price'],70.)
+        self.assertEqual(x['last_buy_price'],80.)
+        self.assertAlmostEqual(x['average_buy_price'],75.)
+        self.assertAlmostEqual(x['cost_basis'],75.*1.0014275)
+        self.assertEqual(x['cost_status'],'shadow_fills_reconciled')
+    def test_cost_export_does_not_guess_when_inventory_differs(self):
+        from continuation_plan import attach_holding_costs
+        day='2026-12-02'
+        p=dict(shadow_holdings=[dict(code='2355',sleeve='core')])
+        attach_holding_costs(p,{day:[dict(code='2355',sleeve='core',q=2.)]},[],day)
+        self.assertEqual(p['shadow_holdings'][0]['cost_status'],'unreconciled')
+        self.assertNotIn('first_buy_price',p['shadow_holdings'][0])
