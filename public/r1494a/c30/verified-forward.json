@@ -36,6 +36,12 @@
     "pending_limit_buys": 0
   },
   "protection_schema": 2,
+  "entry_limits_schema": 1,
+  "entry_limits": {
+    "new_position_fraction": 0.125,
+    "stock_cap_fraction": 0.16,
+    "max_positions": 8
+  },
   "holding_protection": [
     {
       "code": "1476",
@@ -354,5 +360,5 @@
       "price": 32.70000076293945
     }
   ],
-  "recorded_at": "2026-12-02T15:42:38.557950+00:00"
+  "recorded_at": "2026-12-02T17:10:34.651100+00:00"
 }
