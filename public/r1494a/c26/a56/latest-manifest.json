@@ -1,9 +1,9 @@
 {
   "version": "A56-LOCK-20261116",
-  "as_of": "2026-12-01",
-  "trade_date": "2026-12-02",
-  "forward_sha256": "5b1e7c80cb3f41e8713b68b89479841a8850ef994b5c32496b79f0ec0a8427b7",
+  "as_of": "2026-12-02",
+  "trade_date": "2026-12-03",
+  "forward_sha256": "7bc25ede64436acb51d73a3d1eb4487e7f7adca9304f5b68e06708a3952c5a0d",
   "source_sha256": "61a55f45f81e2e94e3833cbca65314d4407d1793d6f749ef55ccf4d9a7630a3f",
   "anchor_checkpoint_sha256": "8448408399afdfa2ff39ad76fa49b25c048da21ac0f461035a41d3d04f05bbc6",
-  "source_sha256_gzip": "e2dced4d2534b36746593a11b5eab7d1e046e4a061cf9c4bcd2d8b8a18720f35"
+  "source_sha256_gzip": "f98a03518a3bf7e34ed987ee3f87690798ab08564fe3a6a5eddf9646f4eba09b"
 }
