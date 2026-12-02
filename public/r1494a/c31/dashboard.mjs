@@ -259,6 +259,15 @@ function shadowReplayMessage(plan){
 let forwardPlan=null, archivedPlan=null;
 const priceText=n=>typeof n==='number'&&Number.isFinite(n)&&n>0?n.toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 const signedPct=n=>Number.isFinite(n)?(n>=0?'+':'')+(n*100).toFixed(2)+'%':'—';
+function completedShadowLedger(plan){
+ const f=forwardPlan, q=f?.checkpoint_plan;
+ return f?.status==='checkpoint_plan_ready'&&f.signal_date>=plan.trade_date&&
+  f.shadow_replay?.source_verified===true&&f.shadow_replay?.missing_minute_count===0&&
+  Array.isArray(q?.shadow_orders)?q.shadow_orders:null;
+}
+function matchingShadowFills(plan,row,side){
+ return completedShadowLedger(plan)?.filter(o=>o.date===plan.trade_date&&o.code===row.code&&o.sleeve===row.sleeve&&o.side===side&&o.filled)??[];
+}
 let quoteTimer;
 function attachPlanQuotes(plan,rows,tableRoot,active){
  clearTimeout(quoteTimer);
@@ -266,7 +275,7 @@ function attachPlanQuotes(plan,rows,tableRoot,active){
  const status=document.createElement('span');status.className='sub';status.textContent=' Yahoo 1 分 K（可能延遲）';
  const controls=document.createElement('div');controls.className='row';controls.style.margin='6px 0';controls.append(button,status);tableRoot.prepend(controls);
  const valid=()=>controls.isConnected&&tableRoot.contains(controls);
- const actual=forwardPlan?.checkpoint_plan?.shadow_orders||[];
+ const ledger=completedShadowLedger(plan),actual=ledger||[];
  const next=forwardPlan?.signal_date===plan.trade_date?forwardPlan.checkpoint_plan:null;
  const show=(i,result,stale=false)=>{
   if(!valid())return;
@@ -276,23 +285,31 @@ function attachPlanQuotes(plan,rows,tableRoot,active){
   if(!quote){quote=document.createElement('small');quote.dataset.livePrice='1';quote.style.cssText='display:block;white-space:normal;color:#52665c;font-variant-numeric:tabular-nums';cell.append(quote)}
   const sameDay=result?.quote?.date===plan.trade_date;
   const holding=plan.checkpoint_plan?.shadow_holdings?.find(h=>h.code===row.code&&h.sleeve===row.sleeve);
+  const endHolding=next?.shadow_holdings?.find(h=>h.code===row.code&&h.sleeve===row.sleeve);
+  const basisHolding=holding||endHolding;
   const mark=sameDay?result.quote.price:holding?.mark??row.prior;
   quote.textContent=(sameDay?'分K現價 ':'昨收 ')+priceText(mark)+(sameDay?'｜'+result.quote.minute.slice(0,5)+(stale?'（舊）':''):'｜'+plan.signal_date.slice(5));
-  if(pnlCell&&holding?.cost_status==='shadow_fills_reconciled'&&holding.cost_basis>0&&mark>0){
-   pnlCell.textContent=signedPct(mark*(1-.0044275)/holding.cost_basis-1);
+  if(pnlCell&&basisHolding?.cost_status==='shadow_fills_reconciled'&&basisHolding.cost_basis>0&&mark>0&&(holding||sameDay)){
+   pnlCell.textContent=signedPct(mark*(1-.0044275)/basisHolding.cost_basis-1);
    pnlCell.title='估算扣除買入費及賣出費稅；非券商實際損益';
   }
   let message=observationLabel(result,row.method);
   const side=row.method.startsWith('BUY_')?'BUY':row.method.startsWith('SELL_')?'SELL':null;
-  const matches=actual.filter(o=>o.date===plan.trade_date&&o.signal===plan.signal_date&&o.code===row.code&&o.sleeve===row.sleeve&&o.side===side);
+  const matches=actual.filter(o=>o.date===plan.trade_date&&o.code===row.code&&o.sleeve===row.sleeve&&o.side===side);
   const filled=matches.find(o=>o.filled);
   if(active&&filled){
    const time=Number.isInteger(filled.minute)?' '+String(9+Math.floor(filled.minute/60)).padStart(2,'0')+':'+String(filled.minute%60).padStart(2,'0'):filled.type==='STOP_GAP_OPEN'||filled.type==='MARKET_OPEN'?' 開盤':'';
-   message='底層模型已'+(side==='BUY'?'買入':'賣出')+time+' @ '+filled.price+(result?.state==='hit'?'｜Yahoo '+result.minute.slice(0,5)+' 觸價':'');
+   message='模型已'+(side==='BUY'?'買入':'賣出')+time+' @ '+priceText(filled.price)+(result?.state==='hit'?'｜Yahoo '+result.minute.slice(0,5)+' 觸價':'');
+   if(side==='BUY'&&!holding&&filled.price>0){
+    const c=tr.cells[3];
+    c.textContent=endHolding?.cost_status==='shadow_fills_reconciled'?priceText(endHolding.first_buy_price)+'（'+endHolding.first_buy_date.slice(5)+'）\n均成本 '+priceText(endHolding.cost_basis):'當日成交 '+priceText(filled.price);
+   }
   }else if(active&&matches.length&&matches.every(o=>o.filled===false)){
    message='底層模型未成交'+(result?.state==='hit'?'｜Yahoo 已觸價':'');
-  }else if(active&&side==='BUY'&&next?.shadow_holdings?.some(h=>h.code===row.code&&h.sleeve===row.sleeve)){
-   message='底層收盤持有｜'+message;
+  }else if(active&&side==='BUY'&&ledger){
+   message='模型無買入紀錄'+(result?.state==='hit'?'｜Yahoo 已觸價':'');
+  }else if(active&&side==='BUY'&&next){
+   message=(endHolding?'收盤持有':'收盤未持有')+'｜逐筆成交待發布'+(result?.state==='hit'?'｜Yahoo '+result.minute.slice(0,5)+' 觸價':'');
   }
   if(!active&&side==='BUY')message='市場開關關閉，不建新倉';
   let stateCell=actionCell.querySelector('[data-live-state]');
@@ -338,14 +355,24 @@ function renderSizedOrders(plan, closed, expired){
    const hold=q.shadow_holdings.find(h=>h.code===o.code&&h.sleeve===o.sleeve);
    const modelShares=hold&&hold.mark>0?Math.floor(capital*q.outer_opening_weight*hold.shadow_weight/hold.mark):null;
    const costKnown=hold?.cost_status==='shadow_fills_reconciled'&&hold.cost_basis>0;
-   const cost=hold?(costKnown?priceText(hold.first_buy_price)+'（'+hold.first_buy_date.slice(5)+'）\n均成本 '+priceText(hold.cost_basis):'待重播核對'):'—';
+   const endHolding=forwardPlan?.signal_date===plan.trade_date?forwardPlan.checkpoint_plan?.shadow_holdings?.find(h=>h.code===o.code&&h.sleeve===o.sleeve):null;
+   const fills=buy?matchingShadowFills(plan,o,'BUY'):[];
+   const historicalCost=endHolding?.cost_status==='shadow_fills_reconciled'&&endHolding.first_buy_date===plan.trade_date?priceText(endHolding.first_buy_price)+'（'+endHolding.first_buy_date.slice(5)+'）\n均成本 '+priceText(endHolding.cost_basis):fills.length?'當日成交 '+priceText(fills[0].price):'—';
+   const cost=hold?(costKnown?priceText(hold.first_buy_price)+'（'+hold.first_buy_date.slice(5)+'）\n均成本 '+priceText(hold.cost_basis):'成本尚未發布'):historicalCost;
    const pnl=costKnown&&hold.mark>0?signedPct(hold.mark*(1-.0044275)/hold.cost_basis-1):'—';
    const qty=buy?(shares===null?'待核':money(shares)+' 股上限'+(limit?'\n'+money(limit.cost)+' 元':'')):(modelShares===null?'—':money(modelShares)+' 股');
    const protection='停損 '+priceText(o.stop)+'\n停利 '+(o.take>0?priceText(o.take):'依策略')+'\nATR '+(o.atr_stop_active?'啟動 '+priceText(o.atr_stop):'未啟動');
-   return [stockLabel(o.code)+(o.sleeve==='reversal'?'（反轉）':''),buy&&!q.gate_open?'不建新倉':methods[o.method]||o.method,buy?priceText(o.trigger):'—',cost,pnl,qty,protection];
+   const action=buy?(q.gate_open?(methods[o.method]||o.method)+'候選':'不建新倉'):methods[o.method]||o.method;
+   return [stockLabel(o.code)+(o.sleeve==='reversal'?'（反轉）':''),action,buy?priceText(o.trigger):'—',cost,pnl,qty,protection];
   });
   const buys=q.candidates.filter(o=>o.method.startsWith('BUY_')&&q.gate_open).length,sells=q.candidates.filter(o=>o.method.startsWith('SELL_')).length,holds=q.candidates.filter(o=>o.method==='HOLD').length;
-  txt('orderSizingStatus',(expired?'歷史計畫｜':'')+'續抱 '+holds+' 檔｜買入候選 '+buys+' 檔｜預定賣出 '+sells+' 檔。帳戶 '+money(capital)+' 元（模型試算，非券商庫存）。');
+  const confirmedLedger=completedShadowLedger(plan);
+  const buyCount=confirmedLedger?new Set(confirmedLedger.filter(o=>o.date===plan.trade_date&&o.side==='BUY'&&o.filled).map(o=>o.code)).size:null;
+  const historicalEnd=forwardPlan?.signal_date===plan.trade_date?forwardPlan.checkpoint_plan?.shadow_holdings?.length:null;
+  txt('orderSizingStatus',(expired?'歷史計畫｜':'')+'續抱 '+holds+' 檔｜買入候選 '+buys+' 檔｜預定賣出 '+sells+' 檔。'+
+   (buys?'本計畫可新增核心配置共 '+money(room)+' 元；候選額度不能全部同時使用。':'')+
+   (buyCount!==null?' 當日模型買入 '+buyCount+' 檔。':historicalEnd!==null?' 當日收盤持有 '+historicalEnd+' 檔，逐筆成交待發布。':'')+
+   ' 帳戶 '+money(capital)+' 元（模型試算，非券商庫存）。');
   table('sizedOrders',['標的／行情','今日動作','買入觸發價','首次買入／均成本','估算淨損益','股數','停損／停利'],results);
   const tab=el('sizedOrders').querySelector('table');
   tab.style.minWidth='650px';tab.style.width='100%';
