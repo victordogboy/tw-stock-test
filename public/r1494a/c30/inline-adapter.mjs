@@ -149,16 +149,42 @@ export function renderC30Monitor(D,I,limit=120){
   $('#status').innerHTML='<strong>C30 帳本資料至 '+esc(plan.signal_date)+'</strong><div class="sub negative">紙上模型｜目前仍使用原版封存帳本。六筆停損補檔後已完整重跑至11/20；修正版尚未接續11/27，請見績效頁稽核報告。</div>';
   set('#planState',historical?'已驗證 · 盤前計畫回看':'C30 已驗證盤前計畫');
   set('#planDate','訊號 '+plan.signal_date+' → 交易 '+plan.trade_date);
-  set('#planNote',(historical?'本交易日已結束。':'')+'計畫只使用訊號日收盤前已知資料，核心目標曝險 '+pct(plan.target)+'。');
-  const action=plan.engine_plan.map(row=>'<li>'+esc(D.names?.[row.code]||row.code)+' '+esc(row.code)+' · '+esc(row.method)+
-    (Number.isFinite(row.level)?' '+money(row.level,2):'')+'</li>').join('');
+  set('#planNote',(historical?'本交易日已結束；以下為當時盤前計畫。':'以下為下一交易日候選條件，尚未確認成交。')+'只使用訊號日收盤前已知資料；隔日核心目標曝險 '+pct(plan.target)+'。');
+  const capital=Math.max(0,Number($('#capital')?.value??3000000)||0);
+  const targetBudget=capital*plan.target, currentCore=capital*s.core/s.nav;
+  const cashBudget=capital*s.cash/s.nav;
+  const remaining=Math.max(0,Math.min(cashBudget,targetBudget-currentCore));
+  const methods={
+   BUY_STOP_BREAKOUT:['突破買入','股價向上觸及觸發價才符合買入條件；整日未觸價則不買。開盤跳過觸發價時須按實際可成交價及原引擎限制核對，不能當成觸發價成交。'],
+   BUY_LIMIT:['限價買入','價格符合限價且有可成交數量時才可能成交；未成交不建立持倉。'],
+   BUY_OPEN:['開盤買入','以交易日現股開盤可成交價核對；停牌、鎖漲停或資金不足時不能假設成交。'],
+   SELL_OPEN:['開盤賣出','以交易日現股開盤可成交價核對；鎖跌停或未成交不得釋放資金。'],
+   SELL_STOP:['停損賣出','以原引擎提供的停損觸發價核對，跳空或鎖跌停不保證成交。'],
+   SELL_STOP_LOSS:['停損賣出','以原引擎提供的停損觸發價核對，跳空或鎖跌停不保證成交。']
+  };
+  const number=v=>typeof v==='number'&&Number.isFinite(v);
+  const price=v=>number(v)&&v>0?money(v,2)+' 元':'未提供';
+  const action=plan.engine_plan.map((row,i)=>{
+   const [label,condition]=methods[row.method]||['原引擎條件待確認','此委託類型尚無已核對的中文執行說明，請勿自行推定成交方式。'];
+   const buy=String(row.method).startsWith('BUY_');
+   const breakout=row.method==='BUY_STOP_BREAKOUT';
+   const change=number(row.prior)&&row.prior>0&&number(row.level)?pct(row.level/row.prior-1):'—';
+   const facts=[['昨收參考',price(row.prior)],['相對昨收觸發幅度',change],['最高可接受買價',buy?'原計畫未提供':'不適用'],['買賣配置金額／股數','原計畫未提供'],['停損價',price(row.stop)],['停利價',price(row.take)]];
+   return '<article class="action"><div class="row"><b>'+esc(D.names?.[row.code]||row.code)+' '+esc(row.code)+'</b><span class="pill">'+esc((row.sleeve==='reversal'?'反轉':'核心')+'｜'+label)+'</span></div>'
+    +'<div class="price">'+(breakout?'突破觸發價 ':number(row.level)?'委託觸發價 ':'')+esc(number(row.level)?price(row.level):row.method==='SELL_OPEN'||row.method==='BUY_OPEN'?'現股開盤價':'待原引擎確認')+'</div>'
+    +'<p>'+esc(condition)+'</p><div class="facts">'+facts.map(([k,v])=>'<div>'+esc(k)+'<b>'+esc(v)+'</b></div>').join('')+'</div>'
+    +'<p class="sub">'+esc('候選清單第 '+(i+1)+' 筆（非已確認成交優先順序）｜'+(row.fallback==='NO_FILL_NO_BUY'?'未成交不買入':row.fallback==='DEFER_LOCKED_EXIT'?'無法賣出時延後處理':'未成交處理需核對原引擎'))+'</p>'
+    +(buy&&number(row.level)&&row.level>500?'<p class="sub negative">觸發價超過 500 元；此為原版候選訊號，若採用 500 元限制則不可直接沿用，須另行驗證策略版本。</p>':'')
+    +(!methods[row.method]?'<p class="sub">原始委託代碼：'+esc(row.method)+'</p>':'')+'</article>';
+  }).join('');
+  const budget='<div class="notice"><strong>隔日核心配置總額 '+money(targetBudget)+' 元（'+pct(plan.target)+'）</strong><p>試算總資產 '+money(capital)+' 元；原模型核心持倉 '+money(currentCore)+' 元；現金 '+money(cashBudget)+' 元；按收盤估算可新增核心曝險上限 '+money(remaining)+' 元（未扣手續費、未計開盤調倉與價格變動）。這是整體配置，不是每檔金額。</p><p>本頁為凍結候選清單，並非券商持倉或已成交委託。逐股配置、股數與追價上限若原引擎未提供，明確標示缺資料，不以平均分配或假設停損代替。</p></div>';
   const extra=[
    plan.reversal_watch?'反轉路徑須等開盤與分 K 條件。':null,
    plan.reversal?.used?'反轉警戒本輪額度已使用。':null,
    plan.execution?.pending_limit_buys?'原引擎保留 '+plan.execution.pending_limit_buys+' 筆待處理限價。':null,
    plan.execution?.rebalance&&plan.position_count?'開盤依實際價格核對風控調倉。':null
   ].filter(Boolean).join(' ');
-  $('#planActions').innerHTML=(action?'<ul>'+action+'</ul>':'<p class="empty">盤前無新增固定買賣委託。</p>')+(extra?'<p>'+esc(extra)+'</p>':'');
+  $('#planActions').innerHTML=budget+(action?action:'<p class="empty">盤前無新增固定買賣委託。</p>')+(extra?'<p>'+esc(extra)+'</p>':'');
  }
  set('#priceDate',s.date+' 收盤');
  set('#holdingNote','核心 '+s.coreCount+' 檔、反轉 '+s.sideCount+' 檔；歷史凍結模型（不代表券商實際持倉）。'+(sideSummary?'反轉部位僅列合計市值。':''));
