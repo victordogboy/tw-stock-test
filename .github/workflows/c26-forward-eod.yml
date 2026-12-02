@@ -136,7 +136,7 @@ jobs:
           const p='public/r1494a/c30/verified-forward.json';
           const coverage=JSON.parse(fs.readFileSync('public/r1494a/c26/data/forward-status.json'));
           const previous=fs.existsSync(p)?JSON.parse(fs.readFileSync(p)):null;
-          process.exit(process.env.RUN_EVENT==='schedule' && previous?.signal_date>=coverage.full_market_last_verified ? 0:1);
+          process.exit(process.env.RUN_EVENT==='schedule' && previous?.protection_schema===1 && previous?.signal_date>=coverage.full_market_last_verified ? 0:1);
           JS
           then
             echo 'C30 plan already verified through this closing session'
@@ -210,7 +210,12 @@ jobs:
           const pending=JSON.parse(fs.readFileSync('.c26-private/c30-verified-forward.json'));
           const current=fs.existsSync(destination)?JSON.parse(fs.readFileSync(destination)):null;
           if(pending.readiness!=='verified_replay'||pending.no_execution_prices!==true)throw Error('C30 report not verified');
-          if(!current||pending.signal_date>current.signal_date)fs.copyFileSync('.c26-private/c30-verified-forward.json',destination);
+          const sameDateUpgrade=current&&pending.signal_date===current.signal_date&&pending.trade_date===current.trade_date&&pending.protection_schema===1&&current.protection_schema!==1;
+          if(sameDateUpgrade){
+            const strip=plan=>{const {protection_schema,holding_protection,recorded_at,...rest}=plan;return {...rest,engine_plan:rest.engine_plan.map(({protection,...row})=>row)};};
+            if(JSON.stringify(strip(current))!==JSON.stringify(strip(pending)))throw Error('Same-session C30 protection export must not alter existing signals, account or orders');
+          }
+          if(!current||pending.signal_date>current.signal_date||sameDateUpgrade)fs.copyFileSync('.c26-private/c30-verified-forward.json',destination);
           JS
               git add public/r1494a/c30/verified-forward.json
             fi
