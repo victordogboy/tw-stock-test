@@ -1,9 +1,8 @@
 """Execute the original Ratio175 policy on the existing private daily feed.
 
-This is a continuation diagnostic, NOT an executable C31 account: the C30
-runtime starts in 2021, whereas the frozen C31 shadow started in 2016.
-Never publish a C31 order based on this run alone, even if recent parity passes.
-Only dates, aggregates and error categories may leave the private runtime.
+The C30 runtime starts in 2021; C31's frozen shadow started in 2016.
+Publish a separately labeled rebased continuation plan only after recent
+state, date and minute coverage checks. Never label it exact frozen parity.
 """
 import argparse
 import gzip
@@ -57,6 +56,7 @@ def main():
     cli.add_argument('raw',type=Path)
     cli.add_argument('coverage',type=Path)
     cli.add_argument('contexts',type=Path)
+    cli.add_argument('--minute-gaps',type=Path)
     a=cli.parse_args()
     bundle,reportfile=a.bundle.resolve(),a.report.resolve()
     report=json.loads(reportfile.read_text())
@@ -97,13 +97,16 @@ def main():
             raise ValueError('missing frozen kernel capture')
         missing=pd.read_csv(result['OUT']/'missing.csv')
         missing=missing[(missing.date>ANCHOR)&(missing.date<report['trade_date'])]
-        stop_gaps=sum(ANCHOR<date<report['trade_date'] and status=='missing'
-                      for date,_,_,status,*_ in sc['Z87_LOG'])
+        stop_gaps=[dict(date=date,code=str(code),reason='standing_stop') for date,code,_,status,*_ in sc['Z87_LOG']
+                   if ANCHOR<date<report['trade_date'] and status=='missing']
+        tasks=missing[['date','code']].to_dict('records')+stop_gaps
+        if a.minute_gaps:
+            a.minute_gaps.write_text(json.dumps({'missing_minutes':tasks}))
         evidence.update(status='replayed_unverified_2016_checkpoint',
                         replay_last=report['signal_date'],pending_session=report['trade_date'],
                         core_count=int(day.core_names),reversal_count=int(day.side_names),
                         pending_intents=sum(row[2]==report['trade_date'] for row in kernel['plans']),
-                        missing_minute_count=int(len(missing)+stop_gaps))
+                        missing_minute_count=len(tasks))
         report['shadow_replay']=evidence
         phase='build_checkpoint_plan'
         plan=build(report,trace,kernel,kernel['protection'],result['positions'])

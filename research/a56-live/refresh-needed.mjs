@@ -5,6 +5,7 @@ export function refreshDecision({event,cron,queue,status,c30,c31,now=new Date()}
  const yes=reason=>({proceed:true,reason,requested_through:through});
  if(event!=='schedule')return yes('explicit_run');
  if(['50 13 * * 1-5','30 23 * * 0-4'].includes(cron))return yes('daily_refresh');
+ if(c31?.backfillMissing && cron==='7,22,37,52 * * * *' && now.getUTCMinutes()<15)return yes('c31_historical_plan_backfill_pending');
  if(c31?.signalDate && c31.sourceDate && c31.signalDate<c31.sourceDate)
   return yes('c31_behind_verified_source');
  // A same-date market breadth check is not a generated order plan.

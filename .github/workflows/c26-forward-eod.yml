@@ -53,7 +53,7 @@ jobs:
           const c30Plan=readJson('public/r1494a/c30/verified-forward.json');
           const c30={signalDate:c30Plan.signal_date,sourceDate:coverage.full_market_last_verified};
           const c31Plan=readJson('public/r1494a/c31/forward.json');
-          const c31={signalDate:c31Plan.signal_date,sourceDate:coverage.full_market_last_verified,status:c31Plan.status};
+          const c31={signalDate:c31Plan.signal_date,sourceDate:coverage.full_market_last_verified,status:c31Plan.status,backfillMissing:coverage.full_market_last_verified>'2026-12-01'&&!fs.existsSync('public/r1494a/c31/plans/2026-12-02.json')};
           const decision=refreshDecision({event:process.env.EVENT_NAME,cron:process.env.CRON,queue,status,c30,c31});
           console.log('A56_REFRESH_DECISION',JSON.stringify(decision));
           fs.appendFileSync(process.env.GITHUB_OUTPUT,'proceed='+decision.proceed+'\n');
@@ -147,6 +147,8 @@ jobs:
       - name: Evaluate C31 next-session gate using verified shared market data
         id: c31
         continue-on-error: true
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
         run: |
           set -euo pipefail
           if node --input-type=module <<'JS'
@@ -154,7 +156,7 @@ jobs:
           const read=path=>JSON.parse(fs.readFileSync(path));
           const plan=read('public/r1494a/c31/forward.json');
           const coverage=read('public/r1494a/c26/data/forward-status.json');
-          process.exit(process.env.GITHUB_EVENT_NAME==='schedule' && plan.signal_date===coverage.full_market_last_verified &&
+          process.exit(process.env.GITHUB_EVENT_NAME==='schedule' && (coverage.full_market_last_verified<='2026-12-01'||fs.existsSync('public/r1494a/c31/plans/2026-12-02.json')) && plan.signal_date===coverage.full_market_last_verified &&
             plan.trade_date===coverage.next_exchange_trade_date &&
             ((plan.status==='checkpoint_plan_ready' && plan.checkpoint_plan?.mode==='rebased_checkpoint_v1') ||
              (plan.status==='verified_no_orders' && Array.isArray(plan.orders) && plan.orders.length===0) ||
