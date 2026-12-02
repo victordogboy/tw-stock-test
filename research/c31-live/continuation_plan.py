@@ -96,11 +96,12 @@ def build(report,trace,kernel,protection,positions):
         if method=='BUY_STOP_BREAKOUT' and trigger is None:
             raise ValueError('missing actual breakout trigger')
         ref=trigger if trigger is not None else number(prior)
+        priority=kernel.get('entry_priority',{}).get(code,{}) if method.startswith('BUY_') else {}
         candidates.append(dict(code=code,sleeve='core',category=category,method=method,prior=number(prior),
                                trigger=trigger,reference=ref,stop=number(info.get('standing_stop') or info.get('standing_stop_reference') or stop),
                                atr_stop=number(info.get('atr_stop_reference')),atr_stop_active=bool(info.get('atr_stop_active_at_reference')),
                                take=number(take),take_mode=info.get('take_mode','strategy_exit'),fallback=fallback,
-                               reason=reason))
+                               reason=reason,**priority))
     for (code,sleeve),info in protection.items():
         if sleeve=='reversal':
             candidates.append(dict(code=code,sleeve=sleeve,category='SELL_OR_HOLD',method='HOLD',

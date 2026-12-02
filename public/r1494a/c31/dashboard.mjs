@@ -346,6 +346,7 @@ function renderSizedOrders(plan, closed, expired){
   const methods={BUY_STOP_BREAKOUT:'突破買入',BUY_LIMIT_PULLBACK:'回踩買入',BUY_OPEN:'開盤買入',BUY_MOC:'尾盤買入',SELL_OPEN:'開盤賣出',SELL_LIMIT:'限價賣出',SELL_MOC:'尾盤賣出',HOLD:'續抱'};
   const existing=q.shadow_holdings.reduce((v,h)=>v+(h.sleeve==='core'?h.shadow_weight:0),0)*q.outer_opening_weight;
   const room=Math.max(0,q.gross_core_target_fraction-existing)*capital;
+  const entryQueue=q.candidates.filter(o=>o.method.startsWith('BUY_'));
   const results=q.candidates.map(o=>{
    const buy=o.method.startsWith('BUY_'),sell=o.method.startsWith('SELL_');
    const ref=o.reference;
@@ -363,7 +364,9 @@ function renderSizedOrders(plan, closed, expired){
    const qty=buy?(shares===null?'待核':money(shares)+' 股上限'+(limit?'\n'+money(limit.cost)+' 元':'')):(modelShares===null?'—':money(modelShares)+' 股');
    const protection='停損 '+priceText(o.stop)+'\n停利 '+(o.take>0?priceText(o.take):'依策略')+'\nATR '+(o.atr_stop_active?'啟動 '+priceText(o.atr_stop):'未啟動');
    const action=buy?(q.gate_open?(methods[o.method]||o.method)+'候選':'不建新倉'):methods[o.method]||o.method;
-   return [stockLabel(o.code)+(o.sleeve==='reversal'?'（反轉）':''),action,buy?priceText(o.trigger):'—',cost,pnl,qty,protection];
+   const priority=buy?(o.execution_priority??entryQueue.indexOf(o)+1):null;
+   const rankLabel=Number.isInteger(o.signal_rank)&&o.signal_rank<999?'｜選股排名 '+o.signal_rank:'';
+   return [(priority!==null?'順位 '+priority+rankLabel+'\n':'')+stockLabel(o.code)+(o.sleeve==='reversal'?'（反轉）':''),action,buy?priceText(o.trigger):'—',cost,pnl,qty,protection];
   });
   const buys=q.candidates.filter(o=>o.method.startsWith('BUY_')&&q.gate_open).length,sells=q.candidates.filter(o=>o.method.startsWith('SELL_')).length,holds=q.candidates.filter(o=>o.method==='HOLD').length;
   const confirmedLedger=completedShadowLedger(plan);
@@ -374,6 +377,11 @@ function renderSizedOrders(plan, closed, expired){
    (buyCount!==null?' 當日模型買入 '+buyCount+' 檔。':historicalEnd!==null?' 當日收盤持有 '+historicalEnd+' 檔，逐筆成交待發布。':'')+
    ' 帳戶 '+money(capital)+' 元（模型試算，非券商庫存）。');
   table('sizedOrders',['標的／行情','今日動作','買入觸發價','首次買入／均成本','估算淨損益','股數','停損／停利'],results);
+  if(buys){
+   const instructions=document.createElement('p');instructions.className='sub';
+   instructions.textContent='原引擎依執行順位逐檔分配共用額度：開盤達突破價以開盤價試算，未達則等盤中突破；無效行情、鎖漲停、未觸價或額度不足則跳過。各檔股數為獨立上限，不是同時掛單股數。注意：回測以整日高點核對觸價，再按順位配資，與即時觸價先後可能不同；尚未驗證等價的盤中委託流程。漲跌停嚴格成交修正與線上增量尚待一致性稽核。';
+   el('sizedOrders').prepend(instructions);
+  }
   const tab=el('sizedOrders').querySelector('table');
   tab.style.minWidth='650px';tab.style.width='100%';
   for(const tr of tab.rows)for(const cell of tr.cells){cell.style.whiteSpace='pre-line';cell.style.verticalAlign='top';cell.style.padding='8px 6px'}

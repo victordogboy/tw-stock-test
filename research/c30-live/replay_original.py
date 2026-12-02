@@ -127,6 +127,15 @@ def run_original(bundle, trade_date):
             g, f = frame.f_globals, frame.f_locals
             t, sig = int(f['t']), int(f['sig'])
             cfg = f['cfg']
+            # Read only the signal-close ranking and actual candidate queue.
+            ranking = f.get('rank')
+            scores = f.get('cand')
+            captured['entry_priority'] = {}
+            for index, j in enumerate(f['entrants'], 1):
+                captured['entry_priority'][str(g['K'][j])] = dict(
+                    execution_priority=index,
+                    signal_rank=int(ranking[j]) if ranking is not None else None,
+                    signal_score=numeric(scores[j]) if scores is not None else None)
             protection = {}
             standing = {}
             date = str(g['D'][t].date())
