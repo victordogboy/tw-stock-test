@@ -1,0 +1,117 @@
+"""Execute the original Ratio175 policy on the existing private daily feed.
+
+This is a continuation diagnostic, NOT an executable C31 account: the C30
+runtime starts in 2021, whereas the frozen C31 shadow started in 2016.
+Never publish a C31 order based on this run alone, even if recent parity passes.
+Only dates, aggregates and error categories may leave the private runtime.
+"""
+import argparse
+import gzip
+import json
+import os
+import sys
+from pathlib import Path
+import numpy as np
+import pandas as pd
+
+ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'research/c30-live'))
+import stage_inputs
+import replay_original
+
+ANCHOR='2026-11-20'
+REFERENCE=[["2026-09-21",1.0,7,0,1.0,8],["2026-09-22",1.019782725186,8,0,1.0,1],["2026-09-23",1.02735566864,8,0,1.0,0],["2026-09-24",1.050317584517,8,0,1.0,0],["2026-09-29",1.0349892641,8,0,1.0,0],["2026-09-30",1.033530911268,8,0,1.0,0],["2026-10-01",1.029616589327,8,0,1.0,0],["2026-10-02",1.043511500014,8,0,1.0,0],["2026-10-05",1.098272682178,8,0,1.0,0],["2026-10-06",1.082108905669,8,0,1.0,0],["2026-10-07",1.090426607461,8,0,1.0,0],["2026-10-08",1.089196466449,8,0,1.0,0],["2026-10-12",1.082366442015,8,0,1.0,0],["2026-10-13",1.058088819106,8,0,1.0,0],["2026-10-14",1.092793245279,8,0,1.0,1],["2026-10-15",1.025224760637,8,0,1.0,0],["2026-10-16",1.012546260251,7,0,.7,0],["2026-10-19",1.001400950482,5,0,1.0,2],["2026-10-20",.994427898704,5,0,.7,0],["2026-10-21",1.008734566286,3,0,.35,0],["2026-10-22",.990497864107,3,0,.7,0],["2026-10-27",.995663408668,1,0,.0315,0],["2026-10-28",.998686862921,1,0,.0315,0],["2026-10-29",.987868998546,1,0,.7,0],["2026-10-30",.983723043502,1,0,.063,0],["2026-11-02",.981111887312,1,0,.0315,0],["2026-11-03",.980519441913,0,0,.0315,0],["2026-11-04",.980519441913,0,0,.019845,0],["2026-11-05",.980519441913,0,0,.019845,0],["2026-11-06",.992491687709,0,4,.00297675,0],["2026-11-09",1.013871683783,0,5,.00297675,0],["2026-11-10",1.032356257023,0,1,.19845,0],["2026-11-11",1.059975565352,0,1,.19845,0],["2026-11-12",1.05900985527,0,1,.2205,0],["2026-11-13",1.087854621203,0,0,.19845,0],["2026-11-16",1.087854621203,0,0,.2205,0],["2026-11-17",1.087228831638,0,3,.0297675,0],["2026-11-18",1.086521826531,0,0,.0297675,0],["2026-11-19",1.086521826531,0,0,.0297675,0],["2026-11-20",1.086521826531,0,0,0.,0]]
+
+def compare(trace):
+    cols=['date','nav','core_names','side_names','target','planned_entrants']
+    ref=pd.DataFrame(REFERENCE,columns=cols).set_index('date')
+    actual=trace.set_index('date').reindex(ref.index)[cols[1:]].copy()
+    if actual.isna().any().any() or actual.nav.iloc[0]<=0:
+        raise ValueError('reference_calendar')
+    actual.nav=actual.nav/actual.nav.iloc[0]
+    return dict(reference_days=len(ref),
+                max_normalized_nav_error=float(np.max(abs(actual.nav-ref.nav))),
+                position_mismatch_days=int(((actual.core_names!=ref.core_names)|(actual.side_names!=ref.side_names)).sum()),
+                target_mismatch_days=int((abs(actual.target-ref.target)>1e-10).sum()),
+                entrant_mismatch_days=int((actual.planned_entrants!=ref.planned_entrants).sum()))
+
+def substitute_proxy(bundle, report, archived):
+    # The 2019 label is only the existing runtime column key; its values
+    # are replaced by the original C31 proxy. No C30 candidate is imported.
+    file=bundle/'c30_research/rs_broad/root_stage2.csv'
+    bench=pd.read_csv(file)
+    values={r['date']:r['market'] for r in archived['daily']}
+    values.update({r['date']:r['market_index'] for r in report['breadth']})
+    values[report['trade_date']]=values[report['signal_date']]
+    idx=bench.date.map(values)
+    if idx.isna().any() or not np.isfinite(idx).all() or (idx<=0).any():
+        raise ValueError('C31 proxy history missing for runtime calendar')
+    bench[stage_inputs.LABEL]=idx/idx.iloc[0]
+    bench.to_csv(file,index=False)
+
+def main():
+    cli=argparse.ArgumentParser()
+    cli.add_argument('bundle',type=Path)
+    cli.add_argument('report',type=Path)
+    cli.add_argument('raw',type=Path)
+    cli.add_argument('coverage',type=Path)
+    cli.add_argument('contexts',type=Path)
+    a=cli.parse_args()
+    bundle,reportfile=a.bundle.resolve(),a.report.resolve()
+    report=json.loads(reportfile.read_text())
+    if report['status']!='requires_full_replay':
+        return
+    evidence=dict(mode='ratio175_2021_runtime_diagnostic',verified=False,
+                  signal_date=report['signal_date'],trade_date=report['trade_date'],
+                  status='running',orders_published=False)
+    phase='restore'
+    try:
+        archived=json.loads(gzip.decompress((ROOT/'public/r1494a/c31/history.bin').read_bytes()))
+        phase='stage_shared_finmind'
+        staged=stage_inputs.stage(bundle,a.raw.resolve(),a.coverage.resolve(),a.contexts.resolve(),through=report['signal_date'])
+        if staged['trade_date']!=report['trade_date']:
+            raise ValueError('trade date mismatch')
+        evidence.update(source_verified=True,source_days=len(staged['replayed_dates']),
+                        source_last=staged['signal_date'])
+        phase='install_c31_proxy'
+        substitute_proxy(bundle,report,archived)
+        phase='run_ratio175'
+        replay_original.VARIANT='rev_decay_ratio175'
+        replay_original.RUN_NAME='linear__baseline__weighted_atr__target_both__pair__rev_decay_ratio175'
+        result=replay_original.run_original(bundle,report['trade_date'])
+        trace=result['t']
+        phase='verify_boundary'
+        if trace.date.iloc[-1]!=report['trade_date'] or trace.date.iloc[-2]!=report['signal_date']:
+            raise ValueError('unexpected replay end')
+        sc=result['sc']
+        if np.any(sc['VALID'][-1]) or np.any(sc['EXEC'][sc['z']]):
+            raise ValueError('pending session had execution data')
+        phase='compare_frozen_shadow'
+        evidence.update(compare(trace))
+        day=trace.iloc[-2]
+        if abs(float(day.cash+day.core_value+day.side_value-day.nav))>1e-8:
+            raise ValueError('shadow cash does not reconcile')
+        kernel=result['kernel']
+        if not kernel or kernel['side_trace'][-1][0]!=report['trade_date']:
+            raise ValueError('missing frozen kernel capture')
+        missing=pd.read_csv(result['OUT']/'missing.csv')
+        missing=missing[(missing.date>ANCHOR)&(missing.date<report['trade_date'])]
+        stop_gaps=sum(ANCHOR<date<report['trade_date'] and status=='missing'
+                      for date,_,_,status,*_ in sc['Z87_LOG'])
+        evidence.update(status='replayed_unverified_2016_checkpoint',
+                        replay_last=report['signal_date'],pending_session=report['trade_date'],
+                        core_count=int(day.core_names),reversal_count=int(day.side_names),
+                        pending_intents=sum(row[2]==report['trade_date'] for row in kernel['plans']),
+                        missing_minute_count=int(len(missing)+stop_gaps))
+    except Exception as exc:
+        # Do not expose raw vendor data, local paths, or credentials.
+        evidence.update(status='blocked',phase=phase,error_type=type(exc).__name__)
+        print('C31 Ratio175 diagnostic blocked:',phase,type(exc).__name__,flush=True)
+    finally:
+        os.chdir(ROOT)
+        report['shadow_replay']=evidence
+        reportfile.write_text(json.dumps(report,allow_nan=False))
+        print('C31_RATIO175_DIAGNOSTIC',json.dumps(evidence,allow_nan=False),flush=True)
+
+if __name__=='__main__':
+    main()

@@ -168,6 +168,16 @@ jobs:
           tar -xOzf "$work/runtime.tgz" ./market/history.csv.gz > "$work/history.csv.gz"
           python -m unittest discover -s research/c31-live -p 'test_*.py' -v
           python research/c31-live/forward_gate.py "$work/history.csv.gz" .c26-private/forward-eod.json.gz public/r1494a/c26/data/forward-status.json .c26-private/c31-forward.json
+          if ! bash research/c31-live/run-ratio175-probe.sh "$work"; then
+            node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const file='.c26-private/c31-forward.json';
+          const p=JSON.parse(fs.readFileSync(file));
+          if(p.status==='requires_full_replay'&&!p.shadow_replay)
+            p.shadow_replay={status:'blocked',phase:'runtime_or_timeout',verified:false,orders_published:false,signal_date:p.signal_date,trade_date:p.trade_date};
+          fs.writeFileSync(file,JSON.stringify(p));
+          JS
+          fi
       - name: Persist and verify private source cache
         id: persist
         continue-on-error: true

@@ -244,6 +244,16 @@ function extendFlatHistory(history,plan){
  }));
  return {...history,daily:[...history.daily,...closes]};
 }
+function shadowReplayMessage(plan){
+ const r=plan?.shadow_replay;
+ if(!r)return '正在等候原始 Ratio175 重播結果。';
+ if(r.signal_date!==plan.signal_date||r.trade_date!==plan.trade_date)return '底層重播日期不符，待重新執行。';
+ const source=r.source_verified?'已自動讀取共用 FinMind 至 '+r.source_last+'，共 '+r.source_days+' 個新增交易日。':'尚未核對共用資料接入。';
+ const phases={restore:'私有執行環境',stage_shared_finmind:'共用 FinMind 接續',install_c31_proxy:'原始代理指數接續',run_ratio175:'Ratio175 執行',verify_boundary:'下一交易日界線',compare_frozen_shadow:'歷史帳戶對帳',runtime_or_timeout:'私有環境或執行時間限制'};
+ if(r.status==='blocked')return source+'底層重播未通過：'+(phases[r.phase]||'待確認')+'。';
+ if(r.status==='replayed_unverified_2016_checkpoint')return source+'Ratio175 已重播至 '+r.replay_last+'，原始帳戶對帳 '+r.reference_days+' 日，持倉差異 '+r.position_mismatch_days+' 日。尚缺 2016 起算帳戶完整一致性，未發出正式委託。';
+ return source+'底層重播仍待驗證。';
+}
 let forwardPlan=null;
 function renderSizedOrders(plan, closed, expired){
  el('sizedOrders').replaceChildren();
@@ -286,7 +296,7 @@ function render(){
  txt('status',p?'訊號日 '+p.signal_date+' ｜ '+(p.status==='requires_full_replay'?'委託未產出 ':expired?'歷史計畫日 ':'計畫交易日 ')+p.trade_date:'尚無可核對的盤前計畫');
  renderSizedOrders(p,closed,expired);
  txt('flash',p&&sharedPriceDay>p.signal_date?'FinMind 行情已更新至 '+sharedPriceDay+'，等待 C31 策略重播。'+sourceMessage:sourceMessage);
- txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'）。原版市場開關的至少一項條件未通過。':p?.status==='verified_sizing_inputs'&&!expired?'盤前委託試算 '+p.trade_date+'，請查看下方股數。':p?.status==='requires_full_replay'?'市場廣度 '+pct(last.above/last.eligible)+'。'+p.trade_date+' 的委託尚未產出，C31 仍需完整選股與帳戶重播。':p?'委託待核對。':'尚未取得 C31 計畫。');
+ txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'）。原版市場開關的至少一項條件未通過。':p?.status==='verified_sizing_inputs'&&!expired?'盤前委託試算 '+p.trade_date+'，請查看下方股數。':p?.status==='requires_full_replay'?'市場廣度 '+pct(last.above/last.eligible)+'。'+p.trade_date+' 的委託尚未產出。'+shadowReplayMessage(p):p?'委託待核對。':'尚未取得 C31 計畫。');
  if(p)table('gateDays',['訊號日期','高於 120 日指數均線','合格檔數','市場廣度','110 日乖離','40 日報酬','市場條件'],p.breadth.map(r=>[r.date,r.above,r.eligible,pct(r.above/r.eligible),Number.isFinite(r.heat110)?pct(r.heat110):null,Number.isFinite(r.momentum40)?pct(r.momentum40):null,p.gate_version===2?(potentialGate(r,p)?'通過，待核對底層空倉':'不通過'):'待補完整條件']));
  else el('gateDays').replaceChildren();
  txt('hold',continued?day+' 核心與反轉均空手。':d.date+' 底層核心 '+d.core_names+' 檔、反轉 '+d.side_names+' 檔。當日調整 '+pct(d.transfer)+'，開盤前配置 '+pct(d.weight_start)+'，收盤配置 '+pct(d.weight_end)+'。');
