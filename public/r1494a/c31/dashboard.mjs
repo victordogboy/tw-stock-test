@@ -215,18 +215,26 @@ function perf(){
  for(const [key,color] of [['market','#83938a'],['nav','#146344']]){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();daily.forEach((d,i)=>{if(!d[key])return;const x=5+990*i/Math.max(1,daily.length-1),y=234-228*(Math.log(d[key])-lo)/(hi-lo||1);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
 }
 el('tokenSettings').append(...document.querySelectorAll('#c26-device-token-panel'));
-function verifiedFlat(p){
- const rows=p?.breadth;
- return p?.status==='verified_no_orders' && Array.isArray(p.orders) && p.orders.length===0 &&
-  Array.isArray(rows) && rows.length>1 && rows[0].date===p.anchor && rows.at(-1).date===p.signal_date &&
+function verifiedBreadth(plan){
+ const rows=plan?.breadth;
+ return Array.isArray(rows) && rows.length>1 && rows[0].date===plan.anchor &&
+  rows.at(-1).date===plan.signal_date &&
   rows.every((r,i)=>/^\d{4}-\d{2}-\d{2}$/.test(r.date) && (!i||r.date>rows[i-1].date) &&
-   Number.isInteger(r.eligible) && r.eligible>0 && Number.isInteger(r.above) && r.above>=0 &&
-   5*r.above<r.eligible);
+   Number.isInteger(r.eligible) && r.eligible>0 && Number.isInteger(r.above) &&
+   r.above>=0 && r.above<=r.eligible);
+}
+function verifiedFlat(p){
+ return p?.status==='verified_no_orders' && Array.isArray(p.orders) && p.orders.length===0 &&
+  verifiedBreadth(p) && p.breadth.every(r=>5*r.above<r.eligible);
 }
 function extendFlatHistory(history,plan){
  const last=history.daily.at(-1);
- if (!verifiedFlat(plan)||plan.anchor!==last.date||last.prior!==0||last.core_names!==0||last.side_names!==0) return history;
- const closes=plan.breadth.slice(1).map(({date})=>({
+ if (!verifiedBreadth(plan)||plan.anchor!==last.date||last.prior!==0||last.core_names!==0||last.side_names!==0) return history;
+ // The prior session's close controls the earliest possible opening of the gate.
+ // The first session that closes above the threshold is still a verified flat session.
+ const crossing=plan.breadth.findIndex(r=>5*r.above>=r.eligible);
+ const verified=plan.breadth.slice(1,crossing<0?undefined:crossing+1);
+ const closes=verified.map(({date})=>({
   date, nav:last.nav, market:null, daily_return:0, prior:0, core_names:0, side_names:0, flatContinuation:true
  }));
  return {...history,daily:[...history.daily,...closes]};
@@ -270,10 +278,10 @@ function render(){
 
  const today=new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
  const expired=p&&(p.trade_date<today||Boolean(sharedPriceDay&&sharedPriceDay>p.signal_date));
- txt('status',p?'訊號日 '+p.signal_date+' ｜ '+(expired?'歷史計畫日 ':'計畫交易日 ')+p.trade_date:'尚無可核對的盤前計畫');
+ txt('status',p?'訊號日 '+p.signal_date+' ｜ '+(p.status==='requires_full_replay'?'委託未產出 ':expired?'歷史計畫日 ':'計畫交易日 ')+p.trade_date:'尚無可核對的盤前計畫');
  renderSizedOrders(p,closed,expired);
  txt('flash',p&&sharedPriceDay>p.signal_date?'FinMind 行情已更新至 '+sharedPriceDay+'，等待 C31 策略重播。'+sourceMessage:sourceMessage);
- txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'），低於 20% 開啟門檻。':p?.status==='verified_sizing_inputs'&&!expired?'盤前委託試算 '+p.trade_date+'，請查看下方股數。':p?'廣度條件需由完整選股引擎接續核對。':'尚未取得 C31 計畫。');
+ txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'），低於 20% 開啟門檻。':p?.status==='verified_sizing_inputs'&&!expired?'盤前委託試算 '+p.trade_date+'，請查看下方股數。':p?.status==='requires_full_replay'?'市場廣度 '+pct(last.above/last.eligible)+'。'+p.trade_date+' 的委託尚未產出，C31 仍需完整選股與帳戶重播。':p?'委託待核對。':'尚未取得 C31 計畫。');
  if(p)table('gateDays',['訊號日期','高於 120 日指數均線','合格檔數','市場廣度'],p.breadth.map(r=>[r.date,r.above,r.eligible,pct(r.above/r.eligible)]));
  else el('gateDays').replaceChildren();
  txt('hold',continued?day+' 核心與反轉均空手。':d.date+' 底層核心 '+d.core_names+' 檔、反轉 '+d.side_names+' 檔。當日調整 '+pct(d.transfer)+'，開盤前配置 '+pct(d.weight_start)+'，收盤配置 '+pct(d.weight_end)+'。');
