@@ -166,7 +166,7 @@ jobs:
           trap 'rm -rf "$work"' EXIT
           node research/c30-live/restore-runtime.mjs "$work/runtime.tgz"
           tar -xOzf "$work/runtime.tgz" ./market/history.csv.gz > "$work/history.csv.gz"
-          python -m unittest discover -s research/c31-live -p test_market_proxy.py -v
+          python -m unittest discover -s research/c31-live -p 'test_*.py' -v
           python research/c31-live/forward_gate.py "$work/history.csv.gz" .c26-private/forward-eod.json.gz public/r1494a/c26/data/forward-status.json .c26-private/c31-forward.json
       - name: Persist and verify private source cache
         id: persist

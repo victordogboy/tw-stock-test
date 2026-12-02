@@ -7,6 +7,7 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 from market_proxy import continue_proxy, gate_passes
+from overlay_checkpoint import market_features, continue_latches
 
 ANCHOR = '2026-11-20'
 COLUMNS = ['date','stock_id','close','low','high','volume_shares','trading_money_twd']
@@ -57,12 +58,20 @@ def compute(history, feed, dates, trade_date):
             raise ValueError('C31 market gate inputs incomplete '+d)
         evidence.append(dict(date=d,above=a,eligible=n,market_index=float(market[d]),
                              heat110=h,momentum40=m,passes=gate_passes(a,n,h,m)))
+    # Independent market-side latch continuation is an additional diagnostic.
+    # A missing shadow-account replay must not become an executable plan.
+    try:
+        feature_rows=market_features(c,pivot('volume_shares'),turnover,dates)
+        overlay=continue_latches(feature_rows)
+        overlay['feature_rows']=feature_rows
+    except (ValueError,KeyError) as e:
+        overlay={'shadow_verified':False,'error':str(e)}
     # Every possible flat reset fails. A held shadow book preserves the previous
     # off state. Both branches therefore yield zero executable stock exposure.
     closed=all(not x['passes'] for x in evidence)
     return dict(model='C31',anchor=ANCHOR,signal_date=dates[-1],trade_date=trade_date,
                 status='verified_no_orders' if closed else 'requires_full_replay',gate_version=2,breadth=evidence,
-                orders=[] if closed else None)
+                orders=[] if closed else None,overlay_diagnostic=overlay)
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
