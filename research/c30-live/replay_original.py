@@ -144,20 +144,31 @@ def run_original(bundle, trade_date):
                 if category != 'NEW_ENTRY' and cfg.get('protect') and f['basis'][j] > 0:
                     info['atr_stop_active'] = bool(not g['STOP_MODE'] or g['stop_gate'](
                         sig, j, int(f['held'][j]), float(g['P'][sig,j])/float(f['basis'][j])-1))
-                if category == 'NEW_ENTRY' and numeric(level) is not None and level > 0:
-                    ref = float(level)
+                if category == 'NEW_ENTRY' or method.startswith('BUY_'):
+                    # For market/close entries, prior close is only a scenario,
+                    # never an asserted execution price.
+                    ref = float(level) if numeric(level) is not None and level > 0 else float(g['P'][sig,j])
                     ap = max(.005, min(.25, float(g['atr'][sig,j])))
                     info.update(reference_fill=ref,
+                                reference_kind='planned_level' if numeric(level) is not None and level > 0 else 'prior_close_scenario',
+                                atr_ratio=ap, atr_multiple=float(cfg.get('stop_atr', 2.8)),
                                 standing_stop_reference=numeric(g['Z88_LEVEL'](
                                     'core', float(g['P'][sig,j]), ref, float(g['atr'][sig,j]),
                                     float(g['EMA20'][sig,j]), float(g['RS5'][sig,j]),
                                     float(f['z87_peak'][j]), 0., bool(g['Z85_RISK'][t]), True, t, j)))
+                    if method == 'BUY_STOP_BREAKOUT':
+                        # Plan logger uses fixed break_atr; execution uses BUY_LEVEL.
+                        # Export both to expose any disagreement without altering frozen rows.
+                        info['execution_trigger'] = numeric(g['tick_up'](
+                            float(g['P'][sig,j])*(1+float(g['BUY_LEVEL'][sig,j])*ap)))
                     if cfg.get('protect'):
                         active = not g['STOP_MODE'] or bool(g['stop_gate'](
                             sig, j, 0, float(g['P'][sig,j])/(ref*(1+g['BUY_COST']))-1))
                         info.update(atr_stop_reference=numeric(g['tick_down'](
                             ref*(1-cfg.get('stop_atr', 2.8)*ap))),
-                                    atr_stop_active_at_reference=bool(active))
+                                    atr_stop_active_at_reference=bool(active),
+                                    atr_gate_mode=int(g['STOP_MODE']),
+                                    held_days_at_reference=0)
                 protection[(code, 'core')] = info
             for (code, sleeve), level in standing.items():
                 if sleeve == 'reversal':
@@ -285,7 +296,7 @@ def main():
                   reversal=dict(warning=bool(sc['A32_EID'][i] >= 0), used=bool(side_used),
                                 pending=bool(side_pending), active_position=bool(side_first >= 0)),
                   execution=dict(rebalance=kernel['next_open_rebalance'], pending_limit_buys=len(kernel['pending_limit_buys'])),
-                  protection_schema=1,
+                  protection_schema=2,
                   holding_protection=[dict(code=code, sleeve=sleeve, **info) for (code,sleeve),info in kernel['protection'].items() if info.get('standing_stop') is not None],
                   reversal_watch=bool(reversal_watch), engine_plan=rows, snapshots=snapshots, orders=orders,
                   holdings=held.to_dict('records'), recorded_at=pd.Timestamp.now(tz='UTC').isoformat())
