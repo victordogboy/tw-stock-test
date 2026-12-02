@@ -34,6 +34,8 @@
     "rebalance": true,
     "pending_limit_buys": 0
   },
+  "protection_schema": 2,
+  "holding_protection": [],
   "reversal_watch": false,
   "engine_plan": [
     {
@@ -46,7 +48,22 @@
       "stop": null,
       "take": null,
       "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate"
+      "reason": "candidate",
+      "protection": {
+        "standing_stop": null,
+        "take_mode": "strategy_exit",
+        "atr_stop_enabled": true,
+        "reference_fill": 72.2,
+        "reference_kind": "planned_level",
+        "atr_ratio": 0.08075618743896484,
+        "atr_multiple": 2.8,
+        "standing_stop_reference": 56.3,
+        "execution_trigger": 72.2,
+        "atr_stop_reference": 55.8,
+        "atr_stop_active_at_reference": false,
+        "atr_gate_mode": 2,
+        "held_days_at_reference": 0
+      }
     },
     {
       "code": "1476",
@@ -58,7 +75,22 @@
       "stop": null,
       "take": null,
       "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate"
+      "reason": "candidate",
+      "protection": {
+        "standing_stop": null,
+        "take_mode": "strategy_exit",
+        "atr_stop_enabled": true,
+        "reference_fill": 389.0,
+        "reference_kind": "planned_level",
+        "atr_ratio": 0.0476190485060215,
+        "atr_multiple": 2.8,
+        "standing_stop_reference": 303.0,
+        "execution_trigger": 388.0,
+        "atr_stop_reference": 337.0,
+        "atr_stop_active_at_reference": false,
+        "atr_gate_mode": 2,
+        "held_days_at_reference": 0
+      }
     },
     {
       "code": "5457",
@@ -70,7 +102,22 @@
       "stop": null,
       "take": null,
       "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate"
+      "reason": "candidate",
+      "protection": {
+        "standing_stop": null,
+        "take_mode": "strategy_exit",
+        "atr_stop_enabled": true,
+        "reference_fill": 30.05,
+        "reference_kind": "planned_level",
+        "atr_ratio": 0.08595438301563263,
+        "atr_multiple": 2.8,
+        "standing_stop_reference": 23.4,
+        "execution_trigger": 29.75,
+        "atr_stop_reference": 22.8,
+        "atr_stop_active_at_reference": false,
+        "atr_gate_mode": 2,
+        "held_days_at_reference": 0
+      }
     },
     {
       "code": "2412",
@@ -82,7 +129,22 @@
       "stop": null,
       "take": null,
       "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate"
+      "reason": "candidate",
+      "protection": {
+        "standing_stop": null,
+        "take_mode": "strategy_exit",
+        "atr_stop_enabled": true,
+        "reference_fill": 163.5,
+        "reference_kind": "planned_level",
+        "atr_ratio": 0.03186812996864319,
+        "atr_multiple": 2.8,
+        "standing_stop_reference": 127.5,
+        "execution_trigger": 162.5,
+        "atr_stop_reference": 148.5,
+        "atr_stop_active_at_reference": false,
+        "atr_gate_mode": 2,
+        "held_days_at_reference": 0
+      }
     },
     {
       "code": "2618",
@@ -94,7 +156,22 @@
       "stop": null,
       "take": null,
       "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate"
+      "reason": "candidate",
+      "protection": {
+        "standing_stop": null,
+        "take_mode": "strategy_exit",
+        "atr_stop_enabled": true,
+        "reference_fill": 48.2,
+        "reference_kind": "planned_level",
+        "atr_ratio": 0.05442885309457779,
+        "atr_multiple": 2.8,
+        "standing_stop_reference": 37.55,
+        "execution_trigger": 48.15,
+        "atr_stop_reference": 40.85,
+        "atr_stop_active_at_reference": false,
+        "atr_gate_mode": 2,
+        "held_days_at_reference": 0
+      }
     },
     {
       "code": "2610",
@@ -106,7 +183,22 @@
       "stop": null,
       "take": null,
       "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate"
+      "reason": "candidate",
+      "protection": {
+        "standing_stop": null,
+        "take_mode": "strategy_exit",
+        "atr_stop_enabled": true,
+        "reference_fill": 22.25,
+        "reference_kind": "planned_level",
+        "atr_ratio": 0.0458952896296978,
+        "atr_multiple": 2.8,
+        "standing_stop_reference": 17.35,
+        "execution_trigger": 22.15,
+        "atr_stop_reference": 19.35,
+        "atr_stop_active_at_reference": false,
+        "atr_gate_mode": 2,
+        "held_days_at_reference": 0
+      }
     },
     {
       "code": "2323",
@@ -118,7 +210,22 @@
       "stop": null,
       "take": null,
       "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate"
+      "reason": "candidate",
+      "protection": {
+        "standing_stop": null,
+        "take_mode": "strategy_exit",
+        "atr_stop_enabled": true,
+        "reference_fill": 11.9,
+        "reference_kind": "planned_level",
+        "atr_ratio": 0.07185230404138565,
+        "atr_multiple": 2.8,
+        "standing_stop_reference": 9.28,
+        "execution_trigger": 11.9,
+        "atr_stop_reference": 9.5,
+        "atr_stop_active_at_reference": false,
+        "atr_gate_mode": 2,
+        "held_days_at_reference": 0
+      }
     },
     {
       "code": "3044",
@@ -130,7 +237,22 @@
       "stop": null,
       "take": null,
       "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate"
+      "reason": "candidate",
+      "protection": {
+        "standing_stop": null,
+        "take_mode": "strategy_exit",
+        "atr_stop_enabled": true,
+        "reference_fill": 533.0,
+        "reference_kind": "planned_level",
+        "atr_ratio": 0.08272456377744675,
+        "atr_multiple": 2.8,
+        "standing_stop_reference": 415.5,
+        "execution_trigger": 532.0,
+        "atr_stop_reference": 409.5,
+        "atr_stop_active_at_reference": false,
+        "atr_gate_mode": 2,
+        "held_days_at_reference": 0
+      }
     }
   ],
   "snapshots": [
@@ -221,5 +343,5 @@
   ],
   "orders": [],
   "holdings": [],
-  "recorded_at": "2026-12-01T12:08:37.660936+00:00"
+  "recorded_at": "2026-12-02T04:27:48.846211+00:00"
 }
