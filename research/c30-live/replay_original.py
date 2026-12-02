@@ -298,6 +298,8 @@ def main():
                                 pending=bool(side_pending), active_position=bool(side_first >= 0)),
                   execution=dict(rebalance=kernel['next_open_rebalance'], pending_limit_buys=len(kernel['pending_limit_buys'])),
                   protection_schema=2,
+                  entry_limits_schema=1,
+                  entry_limits=dict(new_position_fraction=1/8,stock_cap_fraction=float(kernel['entry_stockcap']),max_positions=8),
                   holding_protection=[dict(code=code, sleeve=sleeve, **info) for (code,sleeve),info in kernel['protection'].items() if info.get('standing_stop') is not None],
                   reversal_watch=bool(reversal_watch), engine_plan=rows, snapshots=snapshots, orders=orders,
                   holdings=held.to_dict('records'), recorded_at=pd.Timestamp.now(tz='UTC').isoformat())

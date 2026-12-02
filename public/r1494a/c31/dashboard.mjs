@@ -1,3 +1,4 @@
+import {entryLimit,summarizeSession,yahooBars,observationLabel} from '../c30/plan-live.mjs?v=1';
 import {sizeC31Orders} from './order-sizing.mjs';
 import {loadC30ReversalReference} from '../c30/inline-adapter.mjs?v=reference-nav7';
 import {c30FreeToken,c30FreeStatus,updateC30A56Free,stopC30FreeSync} from '../c30/free-sync.mjs';
@@ -256,7 +257,55 @@ function shadowReplayMessage(plan){
  return source+'底層重播仍待驗證。';
 }
 let forwardPlan=null, archivedPlan=null;
+let quoteTimer;
+function attachPlanQuotes(plan,rows,tableRoot,active){
+ clearTimeout(quoteTimer);
+ const button=document.createElement('button');button.type='button';button.textContent='更新現價／成交';
+ const status=document.createElement('span');status.className='sub';status.textContent=' Yahoo 1 分 K（可能延遲）';
+ const controls=document.createElement('div');controls.className='row';controls.style.margin='6px 0';controls.append(button,status);tableRoot.prepend(controls);
+ const valid=()=>controls.isConnected&&tableRoot.contains(controls);
+ const actual=forwardPlan?.checkpoint_plan?.shadow_orders||[];
+ const next=forwardPlan?.signal_date===plan.trade_date?forwardPlan.checkpoint_plan:null;
+ const show=(i,result,stale=false)=>{
+  if(!valid())return;
+  const row=rows[i],tr=tableRoot.querySelectorAll('tbody tr')[i];if(!tr)return;
+  const cell=tr.cells[0],stateCell=tr.cells[tr.cells.length-1];
+  let quote=cell.querySelector('[data-live-price]');
+  if(!quote){quote=document.createElement('small');quote.dataset.livePrice='1';quote.style.cssText='display:block;white-space:normal;color:#52665c;font-variant-numeric:tabular-nums';cell.append(quote)}
+  quote.textContent=result?.quote?('現價 '+result.quote.price.toLocaleString('zh-TW',{maximumFractionDigits:2})+'｜'+result.quote.date.slice(5)+' '+result.quote.minute.slice(0,5)+(stale?'（舊）':'')):'現價待查';
+  let message=observationLabel(result,row.method);
+  const side=row.method.startsWith('BUY_')?'BUY':row.method.startsWith('SELL_')?'SELL':null;
+  const matches=actual.filter(o=>o.date===plan.trade_date&&o.signal===plan.signal_date&&o.code===row.code&&o.sleeve===row.sleeve&&o.side===side);
+  const filled=matches.find(o=>o.filled);
+  if(active&&filled){
+   const time=Number.isInteger(filled.minute)?' '+String(9+Math.floor(filled.minute/60)).padStart(2,'0')+':'+String(filled.minute%60).padStart(2,'0'):filled.type==='STOP_GAP_OPEN'||filled.type==='MARKET_OPEN'?' 開盤':'';
+   message='底層模型已'+(side==='BUY'?'買入':'賣出')+time+' @ '+filled.price+(result?.state==='hit'?'｜Yahoo '+result.minute.slice(0,5)+' 觸價':'');
+  }else if(active&&matches.length&&matches.every(o=>o.filled===false)){
+   message='底層模型未成交'+(result?.state==='hit'?'｜Yahoo 已觸價':'');
+  }else if(active&&side==='BUY'&&next?.shadow_holdings?.some(h=>h.code===row.code&&h.sleeve===row.sleeve)){
+   message='底層收盤持有｜'+message;
+  }
+  if(!active&&side==='BUY')message='市場開關關閉，不建新倉';
+  stateCell.textContent=message+(stale?'（上次行情）':'');
+ };
+ let running=false;
+ async function refreshQuotes(force=false){
+  if(!valid()||running||document.hidden)return;
+  running=true;button.disabled=true;let done=0;
+  try{for(let i=0;i<rows.length;i+=3){
+   if(!valid())break;
+   await Promise.all(rows.slice(i,i+3).map(async(row,k)=>{
+    try{const {bars,stale}=await yahooBars(row.code,{force});show(i+k,summarizeSession(bars,plan.trade_date,row.code,row.method,row.trigger),stale)}
+    catch{show(i+k,null)}
+    done++;if(valid())status.textContent=' Yahoo '+done+'/'+rows.length+' 檔｜非券商成交';
+   }));
+  }}finally{running=false;if(valid()){button.disabled=false;const now=new Date(Date.now()+28800000).toISOString();if(now.slice(0,10)===plan.trade_date&&now.slice(11,16)>='09:00'&&now.slice(11,16)<'13:35')quoteTimer=setTimeout(()=>refreshQuotes(true),60000)}}
+ }
+ button.onclick=()=>{clearTimeout(quoteTimer);refreshQuotes(true)};
+ if(rows.length)refreshQuotes();else button.disabled=true;
+}
 function renderSizedOrders(plan, closed, expired){
+ clearTimeout(quoteTimer);
  el('sizedOrders').replaceChildren();
  if (closed && !expired) {
   txt('orderSizingStatus','核心買入 0 股、賣出 0 股。反轉買入 0 股、賣出 0 股。');
@@ -266,19 +315,20 @@ function renderSizedOrders(plan, closed, expired){
   const q=plan.checkpoint_plan, capital=Number(el('capital').value);
   const methods={BUY_STOP_BREAKOUT:'突破買入',BUY_LIMIT_PULLBACK:'回踩買入',BUY_OPEN:'開盤買入',BUY_MOC:'尾盤買入',SELL_OPEN:'開盤賣出',SELL_LIMIT:'限價賣出',SELL_MOC:'尾盤賣出',HOLD:'續抱／策略出場'};
   const existing=q.shadow_holdings.reduce((v,h)=>v+(h.sleeve==='core'?h.shadow_weight:0),0)*q.outer_opening_weight;
-  let room=Math.max(0,q.gross_core_target_fraction-existing)*capital;
+  const room=Math.max(0,q.gross_core_target_fraction-existing)*capital;
   const results=q.candidates.map(o=>{
    const buy=o.method.startsWith('BUY_'),sell=o.method.startsWith('SELL_');
    const ref=o.reference;
-   const budget=buy&&q.gate_open?Math.min(room,capital*q.new_entry_fraction):0;
-   const shares=buy&&ref>0&&capital>0?Math.floor(budget/(ref*(1+buyFee))):null;
-   if(shares>0)room-=shares*ref*(1+buyFee);
+   const heldWeight=q.shadow_holdings.filter(h=>h.code===o.code).reduce((v,h)=>v+h.shadow_weight,0);
+   const limit=buy&&q.gate_open?entryLimit({capital,remaining:room,price:ref,newFraction:q.new_entry_fraction,stockCap:q.outer_opening_weight*q.stockcap,existing:capital*q.outer_opening_weight*heldWeight,newEntry:o.category==='NEW_ENTRY'}):null;
+   const shares=buy?(q.gate_open?limit?.shares??null:0):null;
    const hold=q.shadow_holdings.find(h=>h.code===o.code&&h.sleeve===o.sleeve);
    const modelShares=hold&&hold.mark>0?Math.floor(capital*q.outer_opening_weight*hold.shadow_weight/hold.mark):null;
-   return [stockLabel(o.code),o.sleeve==='core'?'核心':'反轉',q.gate_open?(methods[o.method]||o.method):'開關關閉，不建新倉',o.trigger??(ref?'參考 '+ref:'—'),o.stop??'依策略',o.atr_stop_active?o.atr_stop:'依條件',o.take??'策略出場',buy?shares:sell?modelShares:null,buy&&shares!==null?money(shares*ref*(1+buyFee)):null,buy?'須符合觸價、非漲停及實際資金條件':hold?'模型持股，非券商庫存':'待盤中條件'];
+   return [stockLabel(o.code),o.sleeve==='core'?'核心':'反轉',q.gate_open?(methods[o.method]||o.method):'開關關閉，不建新倉',o.trigger??(ref?'參考 '+ref:'—'),o.stop??'依策略',o.atr_stop_active?o.atr_stop:'依條件',o.take??'策略出場',buy?shares:modelShares,buy&&limit?money(limit.cost):null,buy?'行情待查':hold?'模型持股，非券商庫存':'待盤中條件'];
   });
-  txt('orderSizingStatus',(expired?'歷史計畫｜':'')+'增量接續試算（非十年帳本完全一致）。帳戶輸入 '+money(capital)+' 元；股數依候選順序、參考價格與全部前序成交情境計算，開盤跳空及實際漲跌停需核對。');
-  table('sizedOrders',['標的名稱／代號','部位','方式','觸發／參考價','保護停損','ATR 停損','停利','試算股數','含費金額','條件'],results);
+  txt('orderSizingStatus',(expired?'歷史計畫｜':'')+'增量接續試算（非十年帳本完全一致）。帳戶輸入 '+money(capital)+' 元；剩餘核心額度 '+money(room)+' 元；各股獨立試算上限（非全部可同時成交），最多八檔。開盤跳空、漲跌停、實際資金及原引擎成交順序仍須核對。');
+  table('sizedOrders',['標的／現價','部位','方式','觸發／參考價','保護停損','ATR 停損','停利','股數上限／持股','含費上限','觸價／成交'],results);
+  attachPlanQuotes(plan,q.candidates,el('sizedOrders'),q.gate_open);
   return;
  }
  if (expired || plan?.status !== 'verified_sizing_inputs') {
@@ -343,7 +393,7 @@ async function refresh(){
  archivedPlan=null;
  const planControls=document.getElementById('c31PlanHistory')||document.createElement('div');
  planControls.id='c31PlanHistory';
- const back=document.createElement('button');back.textContent='查看 12/2 歷史盤前計畫';back.onclick=async()=>{try{const r=await fetch(new URL('./plans/2026-12-02.json',import.meta.url),{cache:'no-store'});if(!r.ok)throw Error('尚未產出');archivedPlan=await r.json();render()}catch(e){txt('loadError','12/2 歷史計畫：'+e.message)}};
+ const back=document.createElement('button');const previousDay=forwardPlan?.signal_date>='2026-12-02'?forwardPlan.signal_date:'2026-12-02';back.textContent='查看 '+previousDay.slice(5)+' 當日盤前計畫';back.onclick=async()=>{try{const r=await fetch(new URL('./plans/'+previousDay+'.json',import.meta.url),{cache:'no-store'});if(!r.ok)throw Error('尚未產出');const p=await r.json();if(p.model!=='C31'||p.trade_date!==previousDay)throw Error('日期不符');archivedPlan=p;render()}catch(e){txt('loadError','當日歷史計畫：'+e.message)}};
  const latest=document.createElement('button');latest.textContent='回到最新盤前計畫';latest.onclick=()=>{archivedPlan=null;render()};
  planControls.replaceChildren(back,latest);el('plan').after(planControls);
  const viewingHistory=prev && prev!==data?.daily.at(-1)?.date;

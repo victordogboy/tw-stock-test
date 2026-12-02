@@ -1,3 +1,4 @@
+import {entryLimit} from './plan-live.mjs?v=1';
 import {c30PlanMode,verifiedC30Forward} from './forward.mjs?v=20261128-audit-gate';
 import {readC30StoredStatus,syncC30FinMind,c30DeviceToken,c30StatusSummary} from './data-sync.mjs?v=20261125-sponsor-diagnose-v5';
 /* C30 original strategy: native renderer for the existing A56/R1494-A FOUR tabs.
@@ -282,12 +283,20 @@ export function renderC30Monitor(D,I,limit=120){
   };
   const number=v=>typeof v==='number'&&Number.isFinite(v);
   const price=v=>number(v)&&v>0?money(v,2)+' 元':'未提供';
+  const stockCap=plan.entry_limits?.stock_cap_fraction;
+  const entryFraction=plan.entry_limits?.new_position_fraction??1/8;
   const action=plan.engine_plan.map((row,i)=>{
    const [label,condition]=methods[row.method]||['原引擎條件待確認','此委託類型尚無已核對的中文執行說明，請勿自行推定成交方式。'];
    const buy=String(row.method).startsWith('BUY_');
    const breakout=row.method==='BUY_STOP_BREAKOUT';
    const change=number(row.prior)&&row.prior>0&&number(row.level)?pct(row.level/row.prior-1):'—';
-   const facts=[['昨收參考',price(row.prior)],['相對昨收觸發幅度',change],['最高可接受買價',buy?'原計畫未提供':'不適用'],['買賣配置金額／股數','原計畫未提供'],...protectionFacts(row)];
+   const heldRows=s.holdings.filter(h=>h.code===row.code),existing=heldRows.reduce((v,h)=>v+h.q*h.p*f,0);
+   const heldShares=Math.floor(heldRows.filter(h=>h.sleeve===row.sleeve).reduce((v,h)=>v+h.q*f,0));
+   const reference=number(row.protection?.execution_trigger)?row.protection.execution_trigger:number(row.level)?row.level:row.prior;
+   const newEntry=row.category==='NEW_ENTRY';
+   const cap=buy?entryLimit({capital,remaining,price:reference,newFraction:entryFraction,stockCap,existing,newEntry}):null;
+   const quantityText=buy?(cap?money(cap.shares)+' 股／'+money(cap.cost)+' 元'+(cap.capKnown?'':'（動態單檔上限待核）'):'待原引擎確認'):(heldRows.length?money(heldShares)+' 股（模型持倉）':'非新進場');
+   const facts=[['昨收參考',price(row.prior)],['相對昨收觸發幅度',change],['最高可接受買價',buy?'原計畫未提供':'不適用'],[buy?'獨立進場股數／含費上限':'持股股數',quantityText],...protectionFacts(row)];
    return '<article class="action"><div class="row"><b>'+esc(D.names?.[row.code]||row.code)+' '+esc(row.code)+'</b><span class="pill">'+esc((row.sleeve==='reversal'?'反轉':'核心')+'｜'+label)+'</span></div>'
     +'<div class="price">'+(breakout?'突破觸發價 ':number(row.level)?'委託觸發價 ':'')+esc(number(row.level)?price(row.level):row.method==='SELL_OPEN'||row.method==='BUY_OPEN'?'現股開盤價':'待原引擎確認')+'</div>'
     +'<div data-c30-yahoo-card="'+i+'" style="border-top:1px solid #e1e6de;border-bottom:1px solid #e1e6de;margin:10px 0;padding:10px 0"><p class="sub">最新現價／今日買入狀態：查詢中</p></div>'
@@ -297,7 +306,7 @@ export function renderC30Monitor(D,I,limit=120){
     +(buy&&number(row.level)&&row.level>500?'<p class="sub negative">觸發價超過 500 元；此為原版候選訊號，若採用 500 元限制則不可直接沿用，須另行驗證策略版本。</p>':'')
     +(!methods[row.method]?'<p class="sub">原始委託代碼：'+esc(row.method)+'</p>':'')+'</article>';
   }).join('');
-  const budget='<div class="notice" style="grid-column:1/-1;margin:0"><strong>隔日核心配置總額 '+money(targetBudget)+' 元（'+pct(plan.target)+'）</strong><p>試算總資產 '+money(capital)+' 元；原模型核心持倉 '+money(currentCore)+' 元；現金 '+money(cashBudget)+' 元；按收盤估算可新增核心曝險上限 '+money(remaining)+' 元（未扣手續費、未計開盤調倉與價格變動）。這是整體配置，不是每檔金額。</p><p>本頁為凍結候選清單，並非券商持倉或已成交委託。逐股配置、股數與追價上限若原引擎未提供，明確標示缺資料。A88 停損參考依封存公式及假設成交價計算；實際保護需原引擎確認成交及條件。</p></div>';
+  const budget='<div class="notice" style="grid-column:1/-1;margin:0"><strong>隔日核心配置總額 '+money(targetBudget)+' 元（'+pct(plan.target)+'）</strong><p>試算總資產 '+money(capital)+' 元；原模型核心持倉 '+money(currentCore)+' 元；現金 '+money(cashBudget)+' 元；按收盤估算可新增核心曝險上限 '+money(remaining)+' 元（未扣手續費、未計開盤調倉與價格變動）。這是整體配置，不是每檔金額。</p><p>新倉獨立上限 '+pct(entryFraction)+'（'+money(capital*entryFraction)+' 元），動態單檔持倉上限 '+(number(stockCap)?pct(stockCap):'待引擎核對')+'；最多八檔。每檔股數為含費參考上限，不可全部同時掛滿。實際成交仍依原引擎優先順序、現金及盤況；追價上限未提供。A88 停損參考依封存公式及假設成交價計算；實際保護需原引擎確認成交及條件。</p></div>';
   const extra=[
    plan.reversal_watch?'反轉路徑須等開盤與分 K 條件。':null,
    plan.reversal?.used?'反轉警戒本輪額度已使用。':null,

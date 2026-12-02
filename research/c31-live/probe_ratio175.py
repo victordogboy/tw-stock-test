@@ -110,6 +110,21 @@ def main():
         report['shadow_replay']=evidence
         phase='build_checkpoint_plan'
         plan=build(report,trace,kernel,kernel['protection'],result['positions'])
+        # Export only post-anchor model orders; never pending-session prices.
+        from replay_original import numeric
+        orders=[]
+        for o in pd.read_csv(result['OUT']/'core_orders.csv.gz',dtype={'code':str}).itertuples():
+            if ANCHOR<o.date<report['trade_date']:
+                orders.append(dict(date=o.date,signal=o.signal_date,code=o.code,sleeve='core',
+                                   side=o.action,type=o.type,price=numeric(o.price),filled=bool(o.filled),
+                                   reason=o.reason))
+        previous=dict(zip(trace.date.iloc[1:],trace.date.iloc[:-1]))
+        for date,minute,code,action,price,qty,value,target_weight in sc['A32_ORDERS']:
+            if ANCHOR<date<report['trade_date']:
+                orders.append(dict(date=date,signal=previous[date],code=str(code),sleeve='reversal',
+                                   side=action,type='OPEN' if minute==0 else 'INTRADAY',minute=int(minute),
+                                   price=float(price),filled=True,reason='reversal'))
+        plan['shadow_orders']=sorted(orders,key=lambda o:o['date'])
         report['checkpoint_plan']=plan
         report['status']='checkpoint_plan_ready'
         evidence.update(status='checkpoint_plan_ready',orders_published=False)
