@@ -52,7 +52,7 @@ jobs:
           const c30Plan=readJson('public/r1494a/c30/verified-forward.json');
           const c30={signalDate:c30Plan.signal_date,sourceDate:coverage.full_market_last_verified};
           const c31Plan=readJson('public/r1494a/c31/forward.json');
-          const c31={signalDate:c31Plan.signal_date,sourceDate:coverage.full_market_last_verified};
+          const c31={signalDate:c31Plan.signal_date,sourceDate:coverage.full_market_last_verified,status:c31Plan.status};
           const decision=refreshDecision({event:process.env.EVENT_NAME,cron:process.env.CRON,queue,status,c30,c31});
           console.log('A56_REFRESH_DECISION',JSON.stringify(decision));
           fs.appendFileSync(process.env.GITHUB_OUTPUT,'proceed='+decision.proceed+'\n');
@@ -154,7 +154,9 @@ jobs:
           const plan=read('public/r1494a/c31/forward.json');
           const coverage=read('public/r1494a/c26/data/forward-status.json');
           process.exit(process.env.GITHUB_EVENT_NAME==='schedule' && plan.signal_date===coverage.full_market_last_verified &&
-            plan.trade_date===coverage.next_exchange_trade_date ? 0 : 1);
+            plan.trade_date===coverage.next_exchange_trade_date &&
+            ((plan.status==='verified_no_orders' && Array.isArray(plan.orders) && plan.orders.length===0) ||
+             (plan.status==='verified_sizing_inputs' && Array.isArray(plan.orders) && plan.orders.length>0 && plan.account?.as_of===plan.signal_date)) ? 0 : 1);
           JS
           then
             echo 'C31 already checked through this closing session'
@@ -217,7 +219,11 @@ jobs:
           import fs from 'node:fs';
           const dest='public/r1494a/c31/forward.json';
           const src='.c26-private/c31-forward.json';
-          if(JSON.parse(fs.readFileSync(src)).signal_date>=JSON.parse(fs.readFileSync(dest)).signal_date)fs.copyFileSync(src,dest);
+          const incoming=JSON.parse(fs.readFileSync(src)), current=JSON.parse(fs.readFileSync(dest));
+          const verified=p=>p.status==='verified_no_orders'&&Array.isArray(p.orders)&&p.orders.length===0 ||
+            p.status==='verified_sizing_inputs'&&Array.isArray(p.orders)&&p.orders.length>0&&p.account?.as_of===p.signal_date;
+          if(incoming.signal_date>current.signal_date ||
+             (incoming.signal_date===current.signal_date && (!verified(current)||verified(incoming))))fs.copyFileSync(src,dest);
           JS
               git add public/r1494a/c31/forward.json
             fi
@@ -245,6 +251,20 @@ jobs:
         run: |
           echo '::error::C30 original-engine replay failed. The prior verified C30 plan was retained.'
           exit 1
+      - name: Report unresolved C31 plan (market gate is not a complete order replay)
+        if: always() && steps.c31.outcome != 'skipped'
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const p=JSON.parse(fs.readFileSync('public/r1494a/c31/forward.json'));
+          const s=JSON.parse(fs.readFileSync('public/r1494a/c26/data/forward-status.json'));
+          if(p.signal_date!==s.full_market_last_verified||p.trade_date!==s.next_exchange_trade_date||
+            !((p.status==='verified_no_orders'&&Array.isArray(p.orders)&&p.orders.length===0)||
+              (p.status==='verified_sizing_inputs'&&Array.isArray(p.orders)&&p.orders.length>0&&p.account?.as_of===p.signal_date))) {
+            console.error('::error::C31 next-session plan is unresolved; full original C31 account replay is required. Do not interpret this as zero orders.');
+            process.exitCode=1;
+          }
+          JS
       - name: Report storage failure without discarding source coverage
         if: steps.persist.outcome == 'failure'
         run: |

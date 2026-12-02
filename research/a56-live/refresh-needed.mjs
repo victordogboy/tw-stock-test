@@ -7,6 +7,10 @@ export function refreshDecision({event,cron,queue,status,c30,c31,now=new Date()}
  if(['50 13 * * 1-5','30 23 * * 0-4'].includes(cron))return yes('daily_refresh');
  if(c31?.signalDate && c31.sourceDate && c31.signalDate<c31.sourceDate)
   return yes('c31_behind_verified_source');
+ // A same-date market breadth check is not a generated order plan.
+ // Retry unresolved same-session C31 on the hourly slot, not every 15 minutes.
+ if(c31?.status==='requires_full_replay' && cron==='7,22,37,52 * * * *' && now.getUTCMinutes()<15)
+  return yes('c31_same_session_replay_pending');
  if(c30?.signalDate && c30.sourceDate && c30.signalDate<c30.sourceDate)
   return yes('c30_behind_verified_source');
  if(!queue||!status||status.model_version!=='A56')return yes('status_unavailable_retry_source');

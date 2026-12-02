@@ -38,3 +38,10 @@ test('C31 retries when both other strategy accounts have reached the shared date
  assert.equal(refreshDecision(input).reason,'c31_behind_verified_source');
  assert.equal(refreshDecision({...input,c31:c30}).proceed,false);
 });
+
+test('same-day C31 requires a replay even if all source dates match',()=>{
+ const s={...sample,now:new Date('2026-12-02T03:07:00Z'),status:{model_version:'A56',source:{as_of:'2026-12-01',next_trade_date:'2026-12-02'},model_archive:{as_of:'2026-12-01'}},c31:{signalDate:'2026-12-01',sourceDate:'2026-12-01',status:'requires_full_replay'}};
+ assert.equal(refreshDecision(s).reason,'c31_same_session_replay_pending');
+ assert.equal(refreshDecision({...s,c31:{...s.c31,status:'verified_no_orders'}}).proceed,false);
+ assert.equal(refreshDecision({...s,now:new Date('2026-12-02T03:22:00Z')}).proceed,false);
+});
