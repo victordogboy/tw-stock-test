@@ -74,7 +74,9 @@ const sideContribution = {
 };
 const reasonNames={new_position:'建立新部位',risk_exit:'風控出場',portfolio_reduce:'組合減碼',no_touch_no_buy:'未觸及買價',a67_small_topup:'小額補倉',no_offer_no_fill:'無賣盤，未成交',target_exposure_full:'已達目標配置',cap16:'單檔配置上限調整',fc17_confirmed_reentry:'重新進場條件確認',topup:'補足部位',protective_stop:'保護停損',no_bid_no_fill:'無買盤，未成交',deferred_locked_exit:'跌停延後出場'};
 const featureNames={median1_avg1:'單日報酬中位數',account_drawdown40:'帳戶四十日回撤',positive_share5_avg1:'五日報酬為正的股票占比'};
-let reversalOrders = [], referenceSnapshots = [], stockNames = {};
+// Fallback snapshot of the shared 233-name stock dictionary; live refresh below.
+let reversalOrders = [], referenceSnapshots = [], stockNames = {"1101":"台泥","1102":"亞泥","1210":"大成","1216":"統一","1301":"台塑","1303":"南亞","1312":"國喬","1314":"中石化","1319":"東陽","1326":"台化","1402":"遠東新","1440":"南紡","1476":"儒鴻","1477":"聚陽","1503":"士電","1504":"東元","1513":"中興電","1536":"和大","1560":"中砂","1565":"精華","1590":"亞德客-KY","1605":"華新","1609":"大亞","1717":"長興","1718":"中纖","1722":"台肥","1795":"美時","1802":"台玻","1904":"正隆","1905":"華紙","1907":"永豐餘","1909":"榮成","2002":"中鋼","2006":"東和鋼鐵","2027":"大成鋼","2049":"上銀","2059":"川湖","2105":"正新","2201":"裕隆","2231":"為升","2301":"光寶科","2303":"聯電","2308":"台達電","2312":"金寶","2313":"華通","2317":"鴻海","2323":"中環","2324":"仁寶","2327":"國巨*","2328":"廣宇","2330":"台積電","2331":"精英","2332":"友訊","2337":"旺宏","2338":"光罩","2340":"台亞","2344":"華邦電","2345":"智邦","2347":"聯強","2352":"佳世達","2353":"宏碁","2354":"鴻準","2355":"敬鵬","2356":"英業達","2357":"華碩","2360":"致茂","2368":"金像電","2371":"大同","2376":"技嘉","2377":"微星","2379":"瑞昱","2382":"廣達","2383":"台光電","2385":"群光","2388":"威盛","2392":"正崴","2393":"億光","2401":"凌陽","2404":"漢唐","2408":"南亞科","2409":"友達","2412":"中華電","2439":"美律","2441":"超豐","2449":"京元電子","2454":"聯發科","2455":"全新","2457":"飛宏","2458":"義隆","2474":"可成","2481":"強茂","2485":"兆赫","2486":"一詮","2489":"瑞軒","2492":"華新科","2498":"宏達電","2515":"中工","2520":"冠德","2542":"興富發","2548":"華固","2603":"長榮","2605":"新興","2606":"裕民","2609":"陽明","2610":"華航","2615":"萬海","2618":"長榮航","2633":"台灣高鐵","2634":"漢翔","2801":"彰銀","2834":"臺企銀","2880":"華南金","2881":"富邦金","2882":"國泰金","2883":"凱基金","2884":"玉山金","2885":"元大金","2886":"兆豐金","2887":"台新新光金","2890":"永豐金","2891":"中信金","2892":"第一金","2913":"農林","2915":"潤泰全","3005":"神基","3006":"晶豪科","3008":"大立光","3017":"奇鋐","3019":"亞光","3034":"聯詠","3035":"智原","3036":"文曄","3037":"欣興","3042":"晶技","3044":"健鼎","3045":"台灣大","3078":"僑威","3081":"聯亞","3105":"穩懋","3152":"璟德","3189":"景碩","3211":"順達","3227":"原相","3231":"緯創","3260":"威剛","3264":"欣銓","3293":"鈊象","3324":"雙鴻","3374":"精材","3376":"新日興","3380":"明泰","3406":"玉晶光","3443":"創意","3481":"群創","3529":"力旺","3532":"台勝科","3533":"嘉澤","3552":"同致","3653":"健策","3661":"世芯-KY","3673":"TPK-KY","3680":"家登","3691":"碩禾","3702":"大聯大","3706":"神達","3711":"日月光投控","3714":"富采","4123":"晟德","4128":"中天","4162":"智擎","4736":"泰博","4743":"合一","4904":"遠傳","4919":"新唐","4938":"和碩","4958":"臻鼎-KY","5009":"榮剛","5269":"祥碩","5274":"信驊","5347":"世界","5388":"中磊","5425":"台半","5457":"宣德","5483":"中美晶","5534":"長虹","5871":"中租-KY","5880":"合庫金","5904":"寶雅*","6005":"群益證","6116":"彩晶","6121":"新普","6139":"亞翔","6147":"頎邦","6153":"嘉聯益","6173":"信昌電","6176":"瑞儀","6182":"合晶","6188":"廣明","6213":"聯茂","6239":"力成","6245":"立端","6257":"矽格","6269":"台郡","6271":"同欣電","6274":"台燿","6278":"台表科","6279":"胡連","6282":"康舒","6285":"啟碁","6414":"樺漢","6443":"元晶","6488":"環球晶","6510":"精測","6547":"高端疫苗","6669":"緯穎","6770":"力積電","8039":"台虹","8044":"網家","8046":"南電","8069":"元太","8086":"宏捷科","8112":"至上","8150":"南茂","8163":"達方","8299":"群聯","8358":"金居","8436":"大江","9904":"寶成","9914":"美利達","9938":"百和","9939":"宏全","9945":"潤泰新","9958":"世紀鋼"};
+const stockLabel=code=>stockNames[code]?stockNames[code]+' ('+code+')':String(code);
 const reversalReasons = {
  reversal_entry:'反轉進場', dynamic_weak:'反轉轉弱出場', a62_weak:'反轉轉弱出場',
  cycle_expiry:'反轉週期到期', a87_intraday_stop:'反轉盤中停損'
@@ -87,7 +89,7 @@ async function loadTradeDetails(){
   return response.json();
  };
  const [archive, names] = await Promise.allSettled([loadC30ReversalReference(), read('stock-names.json')]);
- if (names.status === 'fulfilled') stockNames = names.value;
+ if (names.status === 'fulfilled') stockNames = {...stockNames,...names.value};
  const ledger = archive.value?.ledger;
  if (!Array.isArray(ledger?.orders) || ledger.orders.length !== ledger.order_count) {
   txt('reversalLoad', reversalOrders.length ? '反轉明細更新失敗，顯示上次讀取的封存資料。' : '尚未讀到反轉原引擎封存。');
@@ -119,7 +121,6 @@ function tradeRows(){
  const shadowNav=data.daily.findLast(row=>row.date<=day&&row.shadow_nav>0)?.shadow_nav;
  const coreScale=capital>0&&shadowNav>0?capital/shadowNav:null;
  const tradingGate=new Map(data.daily.map(row=>[row.date,row.prior]));
- const stockLabel=code=>stockNames[code]?stockNames[code]+' '+code:code;
  const matches=o=>o.date<=day&&(!month||o.date.startsWith(month))&&stockLabel(o.code).includes(query);
  const status=o=>o.filled?'模型成交':'未成交';
  const rows=[];
@@ -274,10 +275,10 @@ function renderSizedOrders(plan, closed, expired){
    if(shares>0)room-=shares*ref*(1+buyFee);
    const hold=q.shadow_holdings.find(h=>h.code===o.code&&h.sleeve===o.sleeve);
    const modelShares=hold&&hold.mark>0?Math.floor(capital*q.outer_opening_weight*hold.shadow_weight/hold.mark):null;
-   return [o.code,o.sleeve==='core'?'核心':'反轉',q.gate_open?(methods[o.method]||o.method):'開關關閉，不建新倉',o.trigger??(ref?'參考 '+ref:'—'),o.stop??'依策略',o.atr_stop_active?o.atr_stop:'依條件',o.take??'策略出場',buy?shares:sell?modelShares:null,buy&&shares!==null?money(shares*ref*(1+buyFee)):null,buy?'須符合觸價、非漲停及實際資金條件':hold?'模型持股，非券商庫存':'待盤中條件'];
+   return [stockLabel(o.code),o.sleeve==='core'?'核心':'反轉',q.gate_open?(methods[o.method]||o.method):'開關關閉，不建新倉',o.trigger??(ref?'參考 '+ref:'—'),o.stop??'依策略',o.atr_stop_active?o.atr_stop:'依條件',o.take??'策略出場',buy?shares:sell?modelShares:null,buy&&shares!==null?money(shares*ref*(1+buyFee)):null,buy?'須符合觸價、非漲停及實際資金條件':hold?'模型持股，非券商庫存':'待盤中條件'];
   });
   txt('orderSizingStatus',(expired?'歷史計畫｜':'')+'增量接續試算（非十年帳本完全一致）。帳戶輸入 '+money(capital)+' 元；股數依候選順序、參考價格與全部前序成交情境計算，開盤跳空及實際漲跌停需核對。');
-  table('sizedOrders',['代號','部位','方式','觸發／參考價','保護停損','ATR 停損','停利','試算股數','含費金額','條件'],results);
+  table('sizedOrders',['標的名稱／代號','部位','方式','觸發／參考價','保護停損','ATR 停損','停利','試算股數','含費金額','條件'],results);
   return;
  }
  if (expired || plan?.status !== 'verified_sizing_inputs') {
@@ -287,8 +288,8 @@ function renderSizedOrders(plan, closed, expired){
  try {
   const rows=sizeC31Orders(plan);
   txt('orderSizingStatus','帳戶快照 '+plan.account.as_of+'｜淨值 '+money(plan.account.navCents/100)+' 元，可用現金 '+money(plan.account.cashCents/100)+' 元。買單按現有現金計算，成交仍依實際盤況。');
-  table('sizedOrders',['部位','代號','方向','計算價格（元）','預計股數','含費用試算（元）','備註'],
-   rows.map(o=>[o.sleeve==='core'?'核心':'反轉',o.code,o.side==='BUY'?'買入':'賣出',
+  table('sizedOrders',['部位','標的名稱／代號','方向','計算價格（元）','預計股數','含費用試算（元）','備註'],
+   rows.map(o=>[o.sleeve==='core'?'核心':'反轉',stockLabel(o.code),o.side==='BUY'?'買入':'賣出',
     o.limitCents/100,o.shares,(o.netCents/100).toFixed(2),o.note]));
  } catch (error) {
   txt('orderSizingStatus','股數待確認｜'+error.message);
