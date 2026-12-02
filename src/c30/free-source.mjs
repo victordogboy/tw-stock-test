@@ -148,14 +148,19 @@ export async function c30FreeSourceRoute(req,env){
    const permit=await reserve(v,intervalMs,tier);
    if(!permit.ok)return response({...permit,code:permit.code||'SPONSOR_QUOTA'},429);
    const allRows=await finmind(token,ds,null,date,date),fixed=await pool(env);
-   if(!allRows.length||allRows.length>MAX_MARKET_ROWS)throw Error('FinMind 回傳筆數異常：'+allRows.length);
+   // Sponsor chip responses can include the full instrument universe (including non-pool instruments).
+   // Keep a hard resource ceiling, but validate the requested date and the frozen pool separately.
+   const rawLimit=ds==='TaiwanStockPrice'?MAX_MARKET_ROWS:500000;
+   if(!allRows.length||allRows.length>rawLimit)throw Error('FinMind 回傳筆數異常：'+allRows.length+'（上限 '+rawLimit+'）');
+   const dateRows=allRows.filter(row=>row?.date===date);
+   if(!dateRows.length)return response({ok:false,code:'SPONSOR_NO_REQUESTED_DATE',error:'FinMind 未回傳 '+date+' 的資料',input_rows:allRows.length},422);
    const market=ds==='TaiwanStockPrice'?normalizeMarketRows(allRows,date):null;
    if(market&&!market.rows.some(row=>row.close>0))return response({ok:false,code:'MARKET_NO_VALID_DATE',error:'FinMind 未回傳 '+date+' 的有效收盤價',quality:market.quality},422);
-   const matched=(market?.rows||allRows).filter(row=>row?.date===date&&fixed.has(String(row.stock_id||''))&&(!market||validSponsorPrice(row)));
-   if(matched.length>22000)throw Error('FinMind 股池回傳筆數異常，不保存');
+   const matched=(market?.rows||dateRows).filter(row=>row?.date===date&&fixed.has(String(row.stock_id||''))&&(!market||validSponsorPrice(row)));
+   if(!matched.length||matched.length>22000)throw Error('FinMind 股池回傳筆數異常，不保存：'+matched.length);
    const marketSaved=market?await internal(v,'market-store','POST',{date,...market,source:'FinMind Sponsor TaiwanStockPrice all instruments'}):null;
    const saved=await internal(v,'batch','POST',{date,dataset:ds,rows:matched,source:'FinMind Sponsor whole-market by date'});
-   return response({...saved,cached:false,market_rows:marketSaved?.rows||0,market_quality:marketSaved?.quality||null,all_market_saved:marketSaved?.stored||false,selected_rows:matched.length,model_replayed:false});
+   return response({...saved,cached:false,market_rows:marketSaved?.rows||0,market_quality:marketSaved?.quality||null,all_market_saved:marketSaved?.stored||false,selected_rows:matched.length,input_rows:allRows.length,requested_date_rows:dateRows.length,model_replayed:false});
   }
   if(route==='sponsor-minute'){
    if(tier!=='sponsor')return response({ok:false,error:'僅 Sponsor（S）模式允許 FinMind TaiwanStockKBar'},403);
