@@ -208,15 +208,40 @@ function referenceStandingStop(row){
  const raw=Math.max(x*.78,x*.75),tick=raw<10?.01:raw<50?.05:raw<100?.1:raw<500?.5:raw<1000?1:5;
  return Math.round(Math.floor((raw+1e-8)/tick)*tick*10000)/10000;
 }
+function archivedAtrRange(row){
+ if(row.sleeve!=='core'||row.method!=='BUY_STOP_BREAKOUT'||row.category!=='NEW_ENTRY')return null;
+ const p=row.prior,x=row.level;
+ if(!Number.isFinite(p)||p<=0||!Number.isFinite(x)||x<=p)return null;
+ const tick=v=>v<10?.01:v<50?.05:v<100?.1:v<500?.5:v<1000?1:5;
+ const down=v=>Math.round(Math.floor((v+1e-7)/tick(v))*tick(v)*10000)/10000;
+ // The archived PLAN logger uses 0.10*ATR, rounded up; not the dynamic BUY_LEVEL execution threshold.
+ const prevTick=tick(x-1e-6);
+ const lo=Math.max(.005,((x-prevTick)/p-1)/.10),hi=Math.min(.25,(x/p-1)/.10);
+ if(hi<lo||hi<=0)return null;
+ return {lo,hi,stopLo:down(x*(1-2.8*hi)),stopHi:down(x*(1-2.8*lo))};
+}
 function protectionFacts(row,info=row.protection||{}){
  const n=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
- const p=v=>money(v,2)+' 元';
+ const p=v=>money(v,2)+' 元', isNew=row.category==='NEW_ENTRY', buy=String(row.method).startsWith('BUY_');
  const ref=n(info.standing_stop_reference)?info.standing_stop_reference:referenceStandingStop(row);
- const isNew=row.category==='NEW_ENTRY';
- const standing=n(info.standing_stop)?p(info.standing_stop):isNew&&n(ref)?p(ref)+'（假設按突破價建倉）':'待原引擎輸出';
- const atr=isNew?(info.atr_stop_active_at_reference===false?'建倉參考條件未啟動':info.atr_stop_active_at_reference===true&&n(info.atr_stop_reference)?p(info.atr_stop_reference)+'（假設按突破價建倉）':'啟動條件／價位待原引擎核對'):info.atr_stop_active===false?'今日條件未啟動':n(row.stop)?p(row.stop)+(info.atr_stop_active===true?'（盤前條件成立）':'（啟動條件待核對）'):'待原引擎輸出';
- const take=n(row.take)?p(row.take):info.take_mode==='strategy_exit'?'無固定停利價，依原策略出場':info.take_mode==='fixed_atr'?'固定停利依成交成本計算':row.sleeve==='core'?'原封存核心無固定停利；待本次引擎驗證':'原策略出場；固定停利待核對';
- return [['保護停損（A88）',standing],['條件式 ATR 停損',row.sleeve==='core'?atr:'不適用核心 ATR 規則'],['停利／退出',take]];
+ const standing=n(info.standing_stop)?p(info.standing_stop):isNew&&n(ref)?p(ref)+'（假設按參考價建倉）':'待原引擎輸出';
+ const est=archivedAtrRange(row);
+ const gate='持有≥5交易日、獲利≥10%、量比≥2、RS5＜−2%';
+ const exact=n(info.atr_stop_reference)?p(info.atr_stop_reference):null;
+ const range=est?p(est.stopLo)+'～'+p(est.stopHi)+'（由盤前價反推區間）':null;
+ const atrValue=exact||range||(n(row.stop)?p(row.stop):'待原引擎輸出');
+ const active=info.atr_stop_active_at_reference??info.atr_stop_active;
+ const gateText=active===true?'條件成立（參考情境）':active===false?'未啟動':row.sleeve==='core'&&isNew?'新建倉未啟動（原版須持有≥5日）':'待核對';
+ const take=n(row.take)?p(row.take):info.take_mode==='fixed_atr'?'依成交成本計算固定停利':info.take_mode==='strategy_exit'||row.sleeve==='core'?'無固定停利；依排名、轉弱及組合風控退出':'原策略動態退出，待核對';
+ const out=[['保護停損（A88）',standing]];
+ if(row.sleeve==='core'){
+  out.push(['ATR 比率',n(info.atr_ratio)?money(info.atr_ratio*100,3)+'%':est?money(est.lo*100,2)+'～'+money(est.hi*100,2)+'%（反推區間）':'待引擎輸出'],
+   ['2.8 ATR 停損參考',atrValue],['ATR 今日啟動狀態',gateText],['ATR 啟動條件',gate]);
+  if(buy&&n(info.reference_fill))out.push(['停損試算基準',p(info.reference_fill)+(info.reference_kind==='prior_close_scenario'?'（昨收假設，不是成交價）':'（盤前參考，非成交價）')]);
+  if(n(info.execution_trigger)&&n(row.level)&&Math.abs(info.execution_trigger-row.level)>1e-7)out.push(['原引擎執行門檻',p(info.execution_trigger)+'（與歷史計畫記錄價不同，待核對成交）']);
+ }else out.push(['反轉停損','依原反轉保護／危機條件；核心 ATR 不適用']);
+ out.push(['停利／退出',take]);
+ return out;
 }
 
 export function renderC30Monitor(D,I,limit=120){
@@ -247,6 +272,8 @@ export function renderC30Monitor(D,I,limit=120){
   const remaining=Math.max(0,Math.min(cashBudget,targetBudget-currentCore));
   const methods={
    BUY_STOP_BREAKOUT:['突破買入','股價向上觸及觸發價才符合買入條件；整日未觸價則不買。開盤跳過觸發價時須按實際可成交價及原引擎限制核對，不能當成觸發價成交。'],
+   BUY_LIMIT_PULLBACK:['回踩限價買入','價格回落至限價才可能成交；未成交不建立持倉。'],
+   BUY_MOC:['尾盤買入','依原引擎尾盤成交條件及實際價格核對，不以昨收假設成交。'],
    BUY_LIMIT:['限價買入','價格符合限價且有可成交數量時才可能成交；未成交不建立持倉。'],
    BUY_OPEN:['開盤買入','以交易日現股開盤可成交價核對；停牌、鎖漲停或資金不足時不能假設成交。'],
    SELL_OPEN:['開盤賣出','以交易日現股開盤可成交價核對；鎖跌停或未成交不得釋放資金。'],
@@ -265,7 +292,7 @@ export function renderC30Monitor(D,I,limit=120){
     +'<div class="price">'+(breakout?'突破觸發價 ':number(row.level)?'委託觸發價 ':'')+esc(number(row.level)?price(row.level):row.method==='SELL_OPEN'||row.method==='BUY_OPEN'?'現股開盤價':'待原引擎確認')+'</div>'
     +'<div data-c30-yahoo-card="'+i+'" style="border-top:1px solid #e1e6de;border-bottom:1px solid #e1e6de;margin:10px 0;padding:10px 0"><p class="sub">最新現價／今日買入狀態：查詢中</p></div>'
     +'<p>'+esc(condition)+'</p><div class="facts">'+facts.map(([k,v])=>'<div>'+esc(k)+'<b>'+esc(v)+'</b></div>').join('')+'</div>'
-    +(row.category==='NEW_ENTRY'?'<p class="sub">保護停損參考值不是已掛單價；原引擎以實際成交價及訊號日轉弱條件計算。未成交不啟動停損，勿將 Yahoo 觸價當作成交。</p>':'')
+    +(row.category==='NEW_ENTRY'?'<p class="sub">保護停損參考值不是已掛單價；原引擎以實際成交價及訊號日轉弱條件計算。ATR 參考值不代表已啟動；未成交不啟動停損，勿將 Yahoo 觸價當作成交。</p>':'')
     +'<p class="sub">'+esc('候選清單第 '+(i+1)+' 筆（非已確認成交優先順序）｜'+(row.fallback==='NO_FILL_NO_BUY'?'未成交不買入':row.fallback==='DEFER_LOCKED_EXIT'?'無法賣出時延後處理':'未成交處理需核對原引擎'))+'</p>'
     +(buy&&number(row.level)&&row.level>500?'<p class="sub negative">觸發價超過 500 元；此為原版候選訊號，若採用 500 元限制則不可直接沿用，須另行驗證策略版本。</p>':'')
     +(!methods[row.method]?'<p class="sub">原始委託代碼：'+esc(row.method)+'</p>':'')+'</article>';
