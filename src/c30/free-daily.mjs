@@ -18,12 +18,12 @@ async function tpex(){
  return tpexParse(await response.json());
 }
 async function tpexDated(date){
- const url='https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?'+new URLSearchParams({date:date.replaceAll('-','/'),response:'json'});
- const response=await fetch(url,{redirect:'manual',headers:{accept:'application/json','accept-language':'zh-TW'},signal:AbortSignal.timeout(15000)});
+ const url='https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?'+new URLSearchParams({date:date.replaceAll('-','/'),type:'EW',response:'json'});
+ const response=await fetch(url,{redirect:'manual',headers:{accept:'application/json','accept-language':'zh-TW','user-agent':'Mozilla/5.0'},signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw Error('TPEx 指定日期查詢 HTTP '+response.status);
  const raw=await response.json();
  if(iso(raw.date)!==date)throw Error('TPEx 指定日期查詢回傳日期不符');
- const table=raw.tables?.find(t=>t.title==='上櫃股票行情');
+ const table=raw.tables?.find(t=>Array.isArray(t.fields)&&Array.isArray(t.data)&&t.fields.includes('代號')&&t.fields.includes('成交股數'));
  if(!table?.data?.length)throw Error('TPEx 指定日期查詢無上櫃股票行情');
  const fields=['代號','名稱','開盤','最高','最低','收盤','成交股數'];
  const columns=fields.map(name=>table.fields?.indexOf(name)??-1);
@@ -32,7 +32,7 @@ async function tpexDated(date){
  for(const values of table.data){
   const [code,name,open,high,low,close,volume]=columns.map(i=>values[i]);
   if(!/^\d{4}$/.test(String(code)))continue;
-  const row={date,market:'TPEx',code:String(code),name:String(name??''),open:n(open),high:n(high),low:n(low),close:n(close),volume_shares:n(volume),source:'TPEx dailyQuotes'};
+  const row={date,market:'TPEx',code:String(code),name:String(name??''),open:n(open),high:n(high),low:n(low),close:n(close),volume_shares:n(volume),source:'TPEx afterTrading/otc'};
   if(good(row))rows.push(row);
  }
  if(rows.length<250||new Set(rows.map(row=>row.code)).size!==rows.length)throw Error('TPEx 指定日期價量不足或代號重複');
