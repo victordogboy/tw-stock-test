@@ -141,6 +141,9 @@ def run_original(bundle, trade_date):
                 info = dict(standing_stop=standing.get((code, 'core')),
                             take_mode='fixed_atr' if cfg.get('protect') and cfg.get('tp_atr', 0) > 0 else 'strategy_exit',
                             atr_stop_enabled=bool(cfg.get('protect')))
+                if category != 'NEW_ENTRY' and cfg.get('protect') and f['basis'][j] > 0:
+                    info['atr_stop_active'] = bool(not g['STOP_MODE'] or g['stop_gate'](
+                        sig, j, int(f['held'][j]), float(g['P'][sig,j])/float(f['basis'][j])-1))
                 if category == 'NEW_ENTRY' and numeric(level) is not None and level > 0:
                     ref = float(level)
                     ap = max(.005, min(.25, float(g['atr'][sig,j])))
