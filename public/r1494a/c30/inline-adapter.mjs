@@ -132,45 +132,72 @@ function summarizeYahooTouch(bars,date,code,level,now=Date.now()){
  const local=new Date(now+8*3600000).toISOString(),today=local.slice(0,10);
  const rows=bars.filter(b=>b.date===date&&String(b.stock_id)===String(code)&&/^(09|10|11|12|13):[0-5]\d:00$/.test(b.minute)&&b.minute<='13:30:00'&&[b.open,b.high,b.low,b.close,b.volume_shares].every(Number.isFinite)&&b.volume_shares>0&&b.high>=Math.max(b.open,b.close,b.low)&&b.low>0&&(date<today||date===today&&b.minute<local.slice(11,16)+':00')).sort((a,b)=>a.minute.localeCompare(b.minute));
  if(!rows.length)return {state:'missing'};
- const hit=rows.find(b=>b.high+1e-7>=level),last=rows.at(-1).minute;
+ const hit=Number.isFinite(level)?rows.find(b=>b.high+1e-7>=level):null,last=rows.at(-1).minute,price=rows.at(-1).close;
  const highest=rows.reduce((m,b)=>Math.max(m,b.high),0);
- if(!hit)return {state:'not_seen',last,highest,count:rows.length};
+ const localMinute=Number(local.slice(11,13))*60+Number(local.slice(14,16)),lastMinute=Number(last.slice(0,2))*60+Number(last.slice(3,5));
+ const delay=date===today?Math.max(0,Math.min(localMinute,810)-lastMinute):null;
+ if(!hit)return {state:Number.isFinite(level)?'not_seen':'quote_only',last,price,highest,count:rows.length,delay};
  const gaps=rows.slice(0,rows.indexOf(hit)+1).some((b,i,a)=>{const minutes=x=>Number(x.slice(0,2))*60+Number(x.slice(3,5));return i===0?b.minute!=='09:00:00':minutes(b.minute)-minutes(a[i-1].minute)!==1});
- return {state:'hit',minute:hit.minute,last,highest,open:hit.open,high:hit.high,low:hit.low,close:hit.close,gap:hit.open>level+1e-7,incomplete:gaps};
+ return {state:'hit',minute:hit.minute,last,price,highest,open:hit.open,high:hit.high,low:hit.low,close:hit.close,gap:hit.open>level+1e-7,incomplete:gaps,delay};
 }
-function attachYahooTouch(plan){
- const panel=$('#c30-yahoo-touch');if(!panel)return;
- const button=panel.querySelector('button'),status=panel.querySelector('[data-status]'),body=panel.querySelector('[data-results]');
- const local=new Date(Date.now()+8*3600000).toISOString();
- if(plan.trade_date!==local.slice(0,10)){button.disabled=true;status.textContent='只核對台灣今日交易日，避免將異日行情誤當成交。';return;}
- const rows=plan.engine_plan.filter(r=>r.method==='BUY_STOP_BREAKOUT'&&Number.isFinite(r.level));
- if(!rows.length){button.disabled=true;status.textContent='今日沒有固定突破買入候選。';return;}
- button.onclick=async()=>{
-  button.disabled=true;status.textContent='正在查詢 Yahoo 1 分 K；僅核對觸價，不寫入成交帳本。';body.textContent='';
+let yahooPlanCache=new Map(),yahooRefreshTimer=null;
+let yahooMarkets;
+function attachYahooTouch(plan,D){
+ clearTimeout(yahooRefreshTimer);
+ const root=$('#planActions'),button=root?.querySelector('[data-c30-yahoo-refresh]'),status=root?.querySelector('[data-c30-yahoo-status]');
+ if(!button||!status)return;
+ const localDate=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+ const rows=plan.engine_plan.map((row,i)=>({row,i}));
+ if(plan.trade_date!==localDate()){button.disabled=true;status.textContent='非今日交易計畫，不查詢今日行情。';return;}
+ const cards=Array.from(root.querySelectorAll('[data-c30-yahoo-card]'));
+ const valid=()=>button.isConnected&&root.contains(button)&&plan.trade_date===localDate();
+ const show=(i,result,error)=>{
+  const el=cards.find(c=>c.dataset.c30YahooCard===String(i));if(!el||!valid())return;
+  const row=rows[i].row;
+  const order=(D.orders||[]).find(o=>o.date===plan.trade_date&&o.code===row.code&&o.sleeve===row.sleeve&&o.side==='BUY'&&o.filled===true);
+  const level=row.method==='BUY_STOP_BREAKOUT'?row.level:null;
+  const quote=result&&result.state!=='missing'?money(result.price,2)+' 元':'—';
+  let label='行情不足，買入狀態未知',detail=error||'尚未取得今日有效分 K',cls='muted';
+  if(result&&result.state!=='missing'){
+   detail='Yahoo 分 K '+result.last.slice(0,5)+'｜'+(result.delay>2?'約延遲 '+result.delay+' 分鐘｜':'')+'非即時逐筆報價';
+   if(result.state==='hit'){label='已觸發 '+result.minute.slice(0,5)+'｜模型買入待核對';cls='positive';detail+=(result.incomplete?'｜最早可見觸價（可能缺 K）':'｜首次可見觸價')+(result.gap?'｜跳過門檻，不可假定成交價':'');}
+   else if(result.state==='not_seen'){label='尚未觸發買入（截至行情時間）';detail+='｜已見最高 '+money(result.highest,2)+' 元';}
+   else {label='非固定突破委託，成交須由原引擎確認';}
+  }
+  if(order){label='模型已買入'+(Number.isInteger(order.minute)?' '+String(9+Math.floor(order.minute/60)).padStart(2,'0')+':'+String(order.minute%60).padStart(2,'0'):'（時間未提供）');cls='positive';detail+='｜模型成交價 '+money(order.price,2)+' 元；非券商成交';}
+  const change=result&&Number.isFinite(result.price)&&Number.isFinite(row.prior)&&row.prior>0?pct(result.price/row.prior-1):'—';
+  el.innerHTML='<div class="row"><b>最新現價（分 K）</b><b class="price">'+esc(quote)+'</b></div><p class="sub">較昨收 '+esc(change)+'</p><p class="'+cls+'"><b>'+esc(label)+'</b></p><p class="sub">'+esc(detail)+'</p>';
+ };
+ let running=false;
+ async function refresh(force=false){
+  if(!valid()||running)return;
+  running=true;button.disabled=true;let done=0;
   try{
-   const poolResponse=await fetch('/c30/pool.json',{signal:AbortSignal.timeout(10000)});
-   if(!poolResponse.ok)throw Error('市場別清單讀取失敗');
-   const pool=await poolResponse.json(),markets=new Map(pool.stocks.map(r=>[String(r.code),r.market]));
-   let done=0;const results=[];
+   status.textContent='Yahoo 更新中…';
+   if(!yahooMarkets)yahooMarkets=fetch('/c30/pool.json',{signal:AbortSignal.timeout(10000)}).then(async res=>{if(!res.ok)throw Error('市場別清單讀取失敗');const p=await res.json();return new Map(p.stocks.map(x=>[String(x.code),x.market]));}).catch(e=>{yahooMarkets=null;throw e;});
+   const markets=await yahooMarkets;
    for(let i=0;i<rows.length;i+=2){
-    await Promise.all(rows.slice(i,i+2).map(async row=>{
-     let line;
+    if(!valid())break;
+    await Promise.all(rows.slice(i,i+2).map(async ({row,i})=>{
+     const key=plan.trade_date+'|'+row.code+'|'+row.method+'|'+row.level,old=yahooPlanCache.get(key);
+     if(!force&&old&&Date.now()-old.at<60000){show(i,old.result);done++;return;}
      try{
       const market=markets.get(String(row.code));if(!['TWSE','TPEx'].includes(market))throw Error('市場別未驗證');
       const response=await fetch('/api/c30/minute?provider=yahoo&code='+encodeURIComponent(row.code)+'&market='+market,{cache:'no-store',signal:AbortSignal.timeout(35000)});
       const data=await response.json();
       if(!response.ok||!data.ok||String(data.code)!==String(row.code)||data.interval!=='1m'||!Array.isArray(data.bars))throw Error(data.error||'Yahoo 1 分 K 驗證失敗');
-      const hit=summarizeYahooTouch(data.bars,plan.trade_date,row.code,row.level);
-      line=hit.state==='missing'?'今日已完成且有量的分 K 不足，無法判定':hit.state==='not_seen'?'已取得資料內未見觸價｜最高 '+money(hit.highest,2)+' 元｜最後有效分 K '+hit.last+'｜'+hit.count+' 根（資料可能有缺漏）':'已觸價，成交待核對｜'+(hit.incomplete?'最早可見 ':'首次可見 ')+hit.minute+'｜該根 O/H/L/C '+[hit.open,hit.high,hit.low,hit.close].map(x=>money(x,2)).join('/')+'｜'+(hit.gap?'跳過門檻，不能以門檻價假定成交':'觸及突破門檻，不代表實際成交')+'｜資料至 '+hit.last;
-     }catch(e){line='無法判定｜'+String(e?.message||e).slice(0,180);}
-     results.push({i:rows.indexOf(row),line,row});done++;
-     if(!panel.isConnected)return;
-     status.textContent='Yahoo 查詢 '+done+'／'+rows.length+' 檔；不代表券商成交。';
-     body.innerHTML=results.sort((a,b)=>a.i-b.i).map(x=>'<article class="action"><b>'+esc(x.row.code)+'｜突破 '+money(x.row.level,2)+' 元</b><p>'+esc(x.line)+'</p></article>').join('');
+      const result=summarizeYahooTouch(data.bars,plan.trade_date,row.code,row.method==='BUY_STOP_BREAKOUT'?row.level:null);
+      yahooPlanCache.set(key,{at:Date.now(),result});show(i,result);
+     }catch(e){if(old){show(i,old.result,'更新失敗');const el=cards.find(c=>c.dataset.c30YahooCard===String(i));if(el&&valid())el.insertAdjacentHTML('beforeend','<p class="sub negative">本次更新失敗，保留上次行情；不可視為目前即時價格。</p>');}else show(i,null,String(e?.message||e).slice(0,180));}
+     done++;if(valid())status.textContent='Yahoo 已查 '+done+'／'+rows.length+' 檔';
     }));
    }
-  }catch(e){status.textContent='查詢失敗：'+String(e?.message||e);}finally{button.disabled=false;}
- };
+  }catch(e){for(const {i} of rows)show(i,null,String(e?.message||e));if(valid())status.textContent='行情更新失敗';}
+  finally{running=false;if(valid()){button.disabled=false;const time=new Date(Date.now()+8*3600000).toISOString().slice(11,16);status.textContent='查詢完成 '+done+'／'+rows.length+' 檔｜'+time+'（各股行情時間見卡片）';const local=new Date(Date.now()+8*3600000).toISOString().slice(11,16);if(local>='09:00'&&local<'13:35')yahooRefreshTimer=setTimeout(()=>refresh(true),120000);}}
+ }
+ button.onclick=()=>{clearTimeout(yahooRefreshTimer);refresh(true);};
+ for(const {row,i} of rows){const old=yahooPlanCache.get(plan.trade_date+'|'+row.code+'|'+row.method+'|'+row.level);if(old)show(i,old.result);}
+ if(rows.length)refresh();else{button.disabled=true;status.textContent='今日無候選標的';}
 }
 
 export function renderC30Monitor(D,I,limit=120){
@@ -214,23 +241,24 @@ export function renderC30Monitor(D,I,limit=120){
    const buy=String(row.method).startsWith('BUY_');
    const breakout=row.method==='BUY_STOP_BREAKOUT';
    const change=number(row.prior)&&row.prior>0&&number(row.level)?pct(row.level/row.prior-1):'—';
-   const facts=[['昨收參考',price(row.prior)],['相對昨收觸發幅度',change],['最高可接受買價',buy?'原計畫未提供':'不適用'],['買賣配置金額／股數','原計畫未提供'],['停損價',price(row.stop)],['停利價',price(row.take)]];
+   const facts=[['昨收參考',price(row.prior)],['相對昨收觸發幅度',change],['最高可接受買價',buy?'原計畫未提供':'不適用'],['買賣配置金額／股數','原計畫未提供'],['停損價',number(row.stop)?price(row.stop):'原計畫未輸出（核心有保護停損）'],['停利價',number(row.take)?price(row.take):'未輸出固定價，原規則待核對']];
    return '<article class="action"><div class="row"><b>'+esc(D.names?.[row.code]||row.code)+' '+esc(row.code)+'</b><span class="pill">'+esc((row.sleeve==='reversal'?'反轉':'核心')+'｜'+label)+'</span></div>'
     +'<div class="price">'+(breakout?'突破觸發價 ':number(row.level)?'委託觸發價 ':'')+esc(number(row.level)?price(row.level):row.method==='SELL_OPEN'||row.method==='BUY_OPEN'?'現股開盤價':'待原引擎確認')+'</div>'
+    +'<div data-c30-yahoo-card="'+i+'" style="border-top:1px solid #e1e6de;border-bottom:1px solid #e1e6de;margin:10px 0;padding:10px 0"><p class="sub">最新現價／今日買入狀態：查詢中</p></div>'
     +'<p>'+esc(condition)+'</p><div class="facts">'+facts.map(([k,v])=>'<div>'+esc(k)+'<b>'+esc(v)+'</b></div>').join('')+'</div>'
     +'<p class="sub">'+esc('候選清單第 '+(i+1)+' 筆（非已確認成交優先順序）｜'+(row.fallback==='NO_FILL_NO_BUY'?'未成交不買入':row.fallback==='DEFER_LOCKED_EXIT'?'無法賣出時延後處理':'未成交處理需核對原引擎'))+'</p>'
     +(buy&&number(row.level)&&row.level>500?'<p class="sub negative">觸發價超過 500 元；此為原版候選訊號，若採用 500 元限制則不可直接沿用，須另行驗證策略版本。</p>':'')
     +(!methods[row.method]?'<p class="sub">原始委託代碼：'+esc(row.method)+'</p>':'')+'</article>';
   }).join('');
-  const budget='<div class="notice"><strong>隔日核心配置總額 '+money(targetBudget)+' 元（'+pct(plan.target)+'）</strong><p>試算總資產 '+money(capital)+' 元；原模型核心持倉 '+money(currentCore)+' 元；現金 '+money(cashBudget)+' 元；按收盤估算可新增核心曝險上限 '+money(remaining)+' 元（未扣手續費、未計開盤調倉與價格變動）。這是整體配置，不是每檔金額。</p><p>本頁為凍結候選清單，並非券商持倉或已成交委託。逐股配置、股數與追價上限若原引擎未提供，明確標示缺資料，不以平均分配或假設停損代替。</p></div>';
+  const budget='<div class="notice" style="grid-column:1/-1;margin:0"><strong>隔日核心配置總額 '+money(targetBudget)+' 元（'+pct(plan.target)+'）</strong><p>試算總資產 '+money(capital)+' 元；原模型核心持倉 '+money(currentCore)+' 元；現金 '+money(cashBudget)+' 元；按收盤估算可新增核心曝險上限 '+money(remaining)+' 元（未扣手續費、未計開盤調倉與價格變動）。這是整體配置，不是每檔金額。</p><p>本頁為凍結候選清單，並非券商持倉或已成交委託。逐股配置、股數與追價上限若原引擎未提供，明確標示缺資料，不以平均分配或假設停損代替。</p></div>';
   const extra=[
    plan.reversal_watch?'反轉路徑須等開盤與分 K 條件。':null,
    plan.reversal?.used?'反轉警戒本輪額度已使用。':null,
    plan.execution?.pending_limit_buys?'原引擎保留 '+plan.execution.pending_limit_buys+' 筆待處理限價。':null,
    plan.execution?.rebalance&&plan.position_count?'開盤依實際價格核對風控調倉。':null
   ].filter(Boolean).join(' ');
-  $('#planActions').innerHTML=budget+'<section id="c30-yahoo-touch" class="notice"><strong>今日 Yahoo 1 分 K 觸價核對</strong><p>以已完成、有成交量的現股分 K 比對原盤前突破門檻；不確認券商成交、不改動策略或持倉。</p><button type="button">查詢今日候選標的</button><p class="sub" data-status>尚未查詢</p><div data-results></div></section>'+(action?action:'<p class="empty">盤前無新增固定買賣委託。</p>')+(extra?'<p>'+esc(extra)+'</p>':'');
-  attachYahooTouch(plan);
+  $('#planActions').innerHTML=budget+'<div class="row" style="grid-column:1/-1"><button type="button" data-c30-yahoo-refresh>重新整理現價與買入狀態</button><span class="sub" data-c30-yahoo-status>今日 Yahoo 分 K 自動查詢</span></div>'+(action?action:'<p class="empty">盤前無新增固定買賣委託。</p>')+(extra?'<p>'+esc(extra)+'</p>':'');
+  attachYahooTouch(plan,D);
  }
  set('#priceDate',s.date+' 收盤');
  set('#holdingNote','核心 '+s.coreCount+' 檔、反轉 '+s.sideCount+' 檔；歷史凍結模型（不代表券商實際持倉）。'+(sideSummary?'反轉部位僅列合計市值。':''));
