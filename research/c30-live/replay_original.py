@@ -120,6 +120,47 @@ def run_original(bundle, trade_date):
                 'reversalLimit': float(frame.f_globals['A44_LIMIT']),
             }
             captured['side_trace'] = frame.f_globals['A32_TRACE'].copy()
+            # Read-only export from the actual frozen kernel; the pending
+            # session has no executable OHLC. A hypothetical reference fill
+            # is never added to orders, positions, or the account.
+            g, f = frame.f_globals, frame.f_locals
+            t, sig = int(f['t']), int(f['sig'])
+            cfg = f['cfg']
+            protection = {}
+            standing = {}
+            date = str(g['D'][t].date())
+            for d, code, sleeve, new, prior, level, *_ in g['Z88_PLAN']:
+                if d == date and not new:
+                    standing[(str(code), 'reversal' if sleeve == 'side' else sleeve)] = numeric(level)
+            for row in result['plans']:
+                _, signal, execution, code, category, method, prior, level, stop, take, *_ = row
+                if execution != date:
+                    continue
+                code = str(code)
+                j = next(k for k, c in enumerate(g['K']) if str(c) == code)
+                info = dict(standing_stop=standing.get((code, 'core')),
+                            take_mode='fixed_atr' if cfg.get('protect') and cfg.get('tp_atr', 0) > 0 else 'strategy_exit',
+                            atr_stop_enabled=bool(cfg.get('protect')))
+                if category == 'NEW_ENTRY' and numeric(level) is not None and level > 0:
+                    ref = float(level)
+                    ap = max(.005, min(.25, float(g['atr'][sig,j])))
+                    info.update(reference_fill=ref,
+                                standing_stop_reference=numeric(g['Z88_LEVEL'](
+                                    'core', float(g['P'][sig,j]), ref, float(g['atr'][sig,j]),
+                                    float(g['EMA20'][sig,j]), float(g['RS5'][sig,j]),
+                                    float(f['z87_peak'][j]), 0., bool(g['Z85_RISK'][t]), True, t, j)))
+                    if cfg.get('protect'):
+                        active = not g['STOP_MODE'] or bool(g['stop_gate'](
+                            sig, j, 0, float(g['P'][sig,j])/(ref*(1+g['BUY_COST']))-1))
+                        info.update(atr_stop_reference=numeric(g['tick_down'](
+                            ref*(1-cfg.get('stop_atr', 2.8)*ap))),
+                                    atr_stop_active_at_reference=bool(active))
+                protection[(code, 'core')] = info
+            for (code, sleeve), level in standing.items():
+                if sleeve == 'reversal':
+                    protection[(code, sleeve)] = dict(standing_stop=level, take_mode='strategy_exit')
+            captured['protection'] = protection
+
 
     previous_profile, previous_trace = sys.getprofile(), sys.gettrace()
     Path.read_text = staged_read
@@ -177,13 +218,15 @@ def main():
             if signal != staged['signal_date'] or not all(np.isnan(x) for x in ohlc):
                 raise ValueError('C30 plan boundary used unexpected execution prices')
             rows.append(dict(code=str(code), sleeve='core', category=category, method=method,
-                             prior=prior, level=level, stop=stop, take=take, fallback=fallback, reason=reason))
+                             prior=prior, level=level, stop=stop, take=take, fallback=fallback, reason=reason,
+                             protection=kernel['protection'].get((str(code), 'core'), {})))
     for date, code, action, reason, minute, price in sc['A38_LOG']:
         if date == trade_date:
             if action != 'DEFER' or minute != 0 or not np.isnan(price):
                 raise ValueError('C30 open replay has a future reversal fill')
             rows.append(dict(code=str(code), sleeve='reversal', category='SELL_OR_HOLD',
-                             method='SELL_OPEN', reason=reason, fallback='DEFER_LOCKED_EXIT'))
+                             method='SELL_OPEN', reason=reason, fallback='DEFER_LOCKED_EXIT',
+                             protection=kernel['protection'].get((str(code), 'reversal'), {})))
     day = trace.iloc[-2]
     held = retained['hold']
     if not held.empty:
@@ -239,6 +282,8 @@ def main():
                   reversal=dict(warning=bool(sc['A32_EID'][i] >= 0), used=bool(side_used),
                                 pending=bool(side_pending), active_position=bool(side_first >= 0)),
                   execution=dict(rebalance=kernel['next_open_rebalance'], pending_limit_buys=len(kernel['pending_limit_buys'])),
+                  protection_schema=1,
+                  holding_protection=[dict(code=code, sleeve=sleeve, **info) for (code,sleeve),info in kernel['protection'].items() if info.get('standing_stop') is not None],
                   reversal_watch=bool(reversal_watch), engine_plan=rows, snapshots=snapshots, orders=orders,
                   holdings=held.to_dict('records'), recorded_at=pd.Timestamp.now(tz='UTC').isoformat())
     output.write_text(json.dumps(result, allow_nan=False, indent=2))
