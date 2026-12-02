@@ -113,6 +113,7 @@ def run_original(bundle, trade_date):
             captured['side_ranked'] = frame.f_globals['A32_DATA'].get(frame.f_locals['t'])
             captured['pending_sell_count'] = len(frame.f_locals['pending_sell'])
             captured['open_budget'] = float(frame.f_locals['a60_budget'])
+            captured['entry_stockcap'] = float(frame.f_locals['EV_STOCKCAP_NOW'])
             captured['opening_conditions'] = {
                 'riskBlocksReversal': bool(frame.f_locals['z79_on'] and frame.f_globals['Z79_SIDE'] != 'off'),
                 'openingRoute': bool(frame.f_globals['A51_OPEN']),

@@ -12,6 +12,7 @@ on:
       - 'research/a56-live/**'
       - 'research/c30-live/**'
       - 'research/c31-live/**'
+      - 'public/r1494a/c31/dashboard.mjs'
       - 'public/r1494a/c30/runtime-manifest.json'
       - 'tests/c26-forward-stage.test.mjs'
       - 'tests/a56-refresh*.test.mjs'
@@ -61,7 +62,7 @@ jobs:
     needs: requested
     if: needs.requested.outputs.proceed == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -155,7 +156,8 @@ jobs:
           const coverage=read('public/r1494a/c26/data/forward-status.json');
           process.exit(process.env.GITHUB_EVENT_NAME==='schedule' && plan.signal_date===coverage.full_market_last_verified &&
             plan.trade_date===coverage.next_exchange_trade_date &&
-            ((plan.status==='verified_no_orders' && Array.isArray(plan.orders) && plan.orders.length===0) ||
+            ((plan.status==='checkpoint_plan_ready' && plan.checkpoint_plan?.mode==='rebased_checkpoint_v1') ||
+             (plan.status==='verified_no_orders' && Array.isArray(plan.orders) && plan.orders.length===0) ||
              (plan.status==='verified_sizing_inputs' && Array.isArray(plan.orders) && plan.orders.length>0 && plan.account?.as_of===plan.signal_date)) ? 0 : 1);
           JS
           then
@@ -168,6 +170,13 @@ jobs:
           tar -xOzf "$work/runtime.tgz" ./market/history.csv.gz > "$work/history.csv.gz"
           python -m unittest discover -s research/c31-live -p 'test_*.py' -v
           python research/c31-live/forward_gate.py "$work/history.csv.gz" .c26-private/forward-eod.json.gz public/r1494a/c26/data/forward-status.json .c26-private/c31-forward.json
+          mkdir -p .c26-private/c31-plans
+          latest="$(node -p "require('./.c26-private/c31-forward.json').signal_date")"
+          if [[ "$latest" > '2026-12-01' ]] && [[ ! -f public/r1494a/c31/plans/2026-12-02.json ]]; then
+            backfill="$PWD/.c26-private/c31-plans/2026-12-02.json"
+            python research/c31-live/forward_gate.py "$work/history.csv.gz" .c26-private/forward-eod.json.gz public/r1494a/c26/data/forward-status.json "$backfill" --through 2026-12-01
+            bash research/c31-live/run-ratio175-probe.sh "$work" "$backfill" || true
+          fi
           if ! bash research/c31-live/run-ratio175-probe.sh "$work"; then
             node --input-type=module <<'JS'
           import fs from 'node:fs';
@@ -236,12 +245,22 @@ jobs:
           const dest='public/r1494a/c31/forward.json';
           const src='.c26-private/c31-forward.json';
           const incoming=JSON.parse(fs.readFileSync(src)), current=JSON.parse(fs.readFileSync(dest));
-          const verified=p=>p.status==='verified_no_orders'&&Array.isArray(p.orders)&&p.orders.length===0 ||
+          const verified=p=>p.status==='checkpoint_plan_ready'&&p.checkpoint_plan?.mode==='rebased_checkpoint_v1' || p.status==='verified_no_orders'&&Array.isArray(p.orders)&&p.orders.length===0 ||
             p.status==='verified_sizing_inputs'&&Array.isArray(p.orders)&&p.orders.length>0&&p.account?.as_of===p.signal_date;
           if(incoming.signal_date>current.signal_date ||
              (incoming.signal_date===current.signal_date && (!verified(current)||verified(incoming))))fs.copyFileSync(src,dest);
+          const dir='public/r1494a/c31/plans';
+          fs.mkdirSync(dir,{recursive:true});
+          const archive=p=>{
+            if(!verified(p)||!/^\d{4}-\d{2}-\d{2}$/.test(p.trade_date))return;
+            const path=dir+'/'+p.trade_date+'.json';
+            if(!fs.existsSync(path))fs.writeFileSync(path,JSON.stringify(p));
+          };
+          archive(incoming);
+          for(const name of fs.existsSync('.c26-private/c31-plans')?fs.readdirSync('.c26-private/c31-plans'):[])archive(JSON.parse(fs.readFileSync('.c26-private/c31-plans/'+name)));
           JS
               git add public/r1494a/c31/forward.json
+              if [ -d public/r1494a/c31/plans ]; then git add public/r1494a/c31/plans; fi
             fi
             if git diff --cached --quiet; then exit 0; fi
             git commit -m "Update C26 source and audited model (replay: $MODEL_OUTCOME)"
@@ -275,7 +294,8 @@ jobs:
           const p=JSON.parse(fs.readFileSync('public/r1494a/c31/forward.json'));
           const s=JSON.parse(fs.readFileSync('public/r1494a/c26/data/forward-status.json'));
           if(p.signal_date!==s.full_market_last_verified||p.trade_date!==s.next_exchange_trade_date||
-            !((p.status==='verified_no_orders'&&Array.isArray(p.orders)&&p.orders.length===0)||
+            !((p.status==='checkpoint_plan_ready'&&p.checkpoint_plan?.mode==='rebased_checkpoint_v1')||
+              (p.status==='verified_no_orders'&&Array.isArray(p.orders)&&p.orders.length===0)||
               (p.status==='verified_sizing_inputs'&&Array.isArray(p.orders)&&p.orders.length>0&&p.account?.as_of===p.signal_date))) {
             console.error('::error::C31 next-session plan is unresolved; full original C31 account replay is required. Do not interpret this as zero orders.');
             process.exitCode=1;

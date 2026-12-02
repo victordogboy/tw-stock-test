@@ -4,7 +4,8 @@ set -euo pipefail
 umask 077
 root="$PWD"
 work="$1"
-report="$root/.c26-private/c31-forward.json"
+report="${2:-$root/.c26-private/c31-forward.json}"
+rm -rf -- "$work/engine"
 if [[ "$(node -p 'require(process.argv[1]).status' "$report")" != requires_full_replay ]]; then exit 0; fi
 mkdir "$work/engine"
 tar -xzf "$work/runtime.tgz" -C "$work/engine" --no-same-owner --no-same-permissions

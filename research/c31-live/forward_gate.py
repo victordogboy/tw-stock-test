@@ -76,11 +76,15 @@ def compute(history, feed, dates, trade_date):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     for arg in ('history','feed','calendar','output'): parser.add_argument(arg,type=Path)
+    parser.add_argument('--through')
     a=parser.parse_args()
     data=a.feed.read_bytes()
     calendar=json.loads(a.calendar.read_text())
     if hashlib.sha256(data).hexdigest()!=calendar['sha256_gzip']:raise ValueError('行情驗證碼不符')
     dates=[r['date'] for r in calendar['days'] if ANCHOR<r['date']<=calendar['full_market_last_verified'] and r['state'] in ('available','cached')]
     if dates[-1]!=calendar['full_market_last_verified']:raise ValueError('行情日不連續')
-    report=compute(a.history,json.loads(gzip.decompress(data)),dates,calendar['next_exchange_trade_date'])
+    through=a.through or dates[-1]
+    if through not in dates:raise ValueError('requested close unavailable')
+    trade=dates[dates.index(through)+1] if through!=dates[-1] else calendar['next_exchange_trade_date']
+    report=compute(a.history,json.loads(gzip.decompress(data)),[d for d in dates if d<=through],trade)
     a.output.write_text(json.dumps(report,allow_nan=False))

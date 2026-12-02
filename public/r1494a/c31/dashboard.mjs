@@ -254,11 +254,30 @@ function shadowReplayMessage(plan){
  if(r.status==='replayed_unverified_2016_checkpoint')return source+'Ratio175 已重播至 '+r.replay_last+'，原始帳戶對帳 '+r.reference_days+' 日，持倉差異 '+r.position_mismatch_days+' 日。尚缺 2016 起算帳戶完整一致性，未發出正式委託。';
  return source+'底層重播仍待驗證。';
 }
-let forwardPlan=null;
+let forwardPlan=null, archivedPlan=null;
 function renderSizedOrders(plan, closed, expired){
  el('sizedOrders').replaceChildren();
  if (closed && !expired) {
   txt('orderSizingStatus','核心買入 0 股、賣出 0 股。反轉買入 0 股、賣出 0 股。');
+  return;
+ }
+ if(plan?.status==='checkpoint_plan_ready'&&plan.checkpoint_plan?.mode==='rebased_checkpoint_v1'){
+  const q=plan.checkpoint_plan, capital=Number(el('capital').value);
+  const methods={BUY_STOP_BREAKOUT:'突破買入',BUY_LIMIT_PULLBACK:'回踩買入',BUY_OPEN:'開盤買入',BUY_MOC:'尾盤買入',SELL_OPEN:'開盤賣出',SELL_LIMIT:'限價賣出',SELL_MOC:'尾盤賣出',HOLD:'續抱／策略出場'};
+  const existing=q.shadow_holdings.reduce((v,h)=>v+(h.sleeve==='core'?h.shadow_weight:0),0)*q.outer_opening_weight;
+  let room=Math.max(0,q.gross_core_target_fraction-existing)*capital;
+  const results=q.candidates.map(o=>{
+   const buy=o.method.startsWith('BUY_'),sell=o.method.startsWith('SELL_');
+   const ref=o.reference;
+   const budget=buy&&q.gate_open?Math.min(room,capital*q.new_entry_fraction):0;
+   const shares=buy&&ref>0&&capital>0?Math.floor(budget/(ref*(1+buyFee))):null;
+   if(shares>0)room-=shares*ref*(1+buyFee);
+   const hold=q.shadow_holdings.find(h=>h.code===o.code&&h.sleeve===o.sleeve);
+   const modelShares=hold&&hold.mark>0?Math.floor(capital*q.outer_opening_weight*hold.shadow_weight/hold.mark):null;
+   return [o.code,o.sleeve==='core'?'核心':'反轉',q.gate_open?(methods[o.method]||o.method):'開關關閉，不建新倉',o.trigger??(ref?'參考 '+ref:'—'),o.stop??'依策略',o.atr_stop_active?o.atr_stop:'依條件',o.take??'策略出場',buy?shares:sell?modelShares:null,buy&&shares!==null?money(shares*ref*(1+buyFee)):null,buy?'須符合觸價、非漲停及實際資金條件':hold?'模型持股，非券商庫存':'待盤中條件'];
+  });
+  txt('orderSizingStatus',(expired?'歷史計畫｜':'')+'增量接續試算（非十年帳本完全一致）。帳戶輸入 '+money(capital)+' 元；股數依候選順序、參考價格與全部前序成交情境計算，開盤跳空及實際漲跌停需核對。');
+  table('sizedOrders',['代號','部位','方式','觸發／參考價','保護停損','ATR 停損','停利','試算股數','含費金額','條件'],results);
   return;
  }
  if (expired || plan?.status !== 'verified_sizing_inputs') {
@@ -281,13 +300,13 @@ function selectedIndex(){
 }
 function render(){
  const d=data.daily[index],latest=data.daily.at(-1).date;
- const p=forwardPlan;
+ const p=archivedPlan||forwardPlan;
  const last=p?.breadth.at(-1);
  const closed=verifiedFlat(p);
  const day=el('date').value, continued=d.flatContinuation===true;
  txt('perfBasis',continued?day+' 已核對交易開關關閉，股票曝險與反轉貢獻均為零。累積策略淨值已接續至本日，市場代理指數'+(d.market?'已核對至 '+day:'仍截至 '+p.anchor)+'。':'完整績效帳本日期 '+d.date);
  txt('orderDay',continued?day+' 核對結果：核心與反轉委託均為零。下表列出截至當日的歷史紀錄。':'');
- txt('planSide',closed?p.trade_date+' 反轉部位維持空手，反轉買單 0 筆、賣單 0 筆。'+p.anchor+' 之後至 '+p.signal_date+' 的已核對交易日，反轉對組合報酬貢獻為 0%。':'反轉委託與績效待重播核對。');
+ txt('planSide',p?.status==='checkpoint_plan_ready'?'增量接續版：底層反轉持股 '+p.checkpoint_plan.shadow_holdings.filter(h=>h.sleeve==='reversal').length+' 檔。'+(p.checkpoint_plan.reversal_watch?'反轉盤中觀察條件存在，非已成交。':'反轉依原引擎判斷。'):closed?p.trade_date+' 反轉部位維持空手，反轉買單 0 筆、賣單 0 筆。'+p.anchor+' 之後至 '+p.signal_date+' 的已核對交易日，反轉對組合報酬貢獻為 0%。':'反轉委託與績效待重播核對。');
  const without=data.daily.reduce((v,row)=>v*(1+row.daily_return-(sideContribution[row.date]??0)),1);
  txt('planSideHistory','截至 '+latest+'，固定原配置逐日扣除反轉貢獻後，十年累積報酬從 '+pct(data.daily.at(-1).nav-1)+' 降至 '+pct(without-1)+'。反轉累積影響 '+((data.daily.at(-1).nav-without)*100).toFixed(2)+' 個百分點。');
 
@@ -296,7 +315,7 @@ function render(){
  txt('status',p?'訊號日 '+p.signal_date+' ｜ '+(p.status==='requires_full_replay'?'委託未產出 ':expired?'歷史計畫日 ':'計畫交易日 ')+p.trade_date:'尚無可核對的盤前計畫');
  renderSizedOrders(p,closed,expired);
  txt('flash',p&&sharedPriceDay>p.signal_date?'FinMind 行情已更新至 '+sharedPriceDay+'，等待 C31 策略重播。'+sourceMessage:sourceMessage);
- txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'）。原版市場開關的至少一項條件未通過。':p?.status==='verified_sizing_inputs'&&!expired?'盤前委託試算 '+p.trade_date+'，請查看下方股數。':p?.status==='requires_full_replay'?'市場廣度 '+pct(last.above/last.eligible)+'。'+p.trade_date+' 的委託尚未產出。'+shadowReplayMessage(p):p?'委託待核對。':'尚未取得 C31 計畫。');
+ txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'）。原版市場開關的至少一項條件未通過。':p?.status==='checkpoint_plan_ready'?(expired?'歷史計畫 ':'盤前計畫 ')+p.trade_date+'｜增量接續試算；市場開關 '+(p.checkpoint_plan.gate_open?'開':'關')+'，開盤配置 '+pct(p.checkpoint_plan.outer_opening_weight)+'，底層目標 '+pct(p.checkpoint_plan.inner_target)+'，組合核心目標 '+pct(p.checkpoint_plan.gross_core_target_fraction)+'。':p?.status==='verified_sizing_inputs'&&!expired?'盤前委託試算 '+p.trade_date+'，請查看下方股數。':p?.status==='requires_full_replay'?'市場廣度 '+pct(last.above/last.eligible)+'。'+p.trade_date+' 的委託尚未產出。'+shadowReplayMessage(p):p?'委託待核對。':'尚未取得 C31 計畫。');
  if(p)table('gateDays',['訊號日期','高於 120 日指數均線','合格檔數','市場廣度','110 日乖離','40 日報酬','市場條件'],p.breadth.map(r=>[r.date,r.above,r.eligible,pct(r.above/r.eligible),Number.isFinite(r.heat110)?pct(r.heat110):null,Number.isFinite(r.momentum40)?pct(r.momentum40):null,p.gate_version===2?(potentialGate(r,p)?'通過，待核對底層空倉':'不通過'):'待補完整條件']));
  else el('gateDays').replaceChildren();
  txt('hold',continued?day+' 核心與反轉均空手。':d.date+' 底層核心 '+d.core_names+' 檔、反轉 '+d.side_names+' 檔。當日調整 '+pct(d.transfer)+'，開盤前配置 '+pct(d.weight_start)+'，收盤配置 '+pct(d.weight_end)+'。');
@@ -320,6 +339,12 @@ async function refresh(){
   }
  }catch{}
  const prev=el('date').value;
+ archivedPlan=null;
+ const planControls=document.getElementById('c31PlanHistory')||document.createElement('div');
+ planControls.id='c31PlanHistory';
+ const back=document.createElement('button');back.textContent='查看 12/2 歷史盤前計畫';back.onclick=async()=>{try{const r=await fetch(new URL('./plans/2026-12-02.json',import.meta.url),{cache:'no-store'});if(!r.ok)throw Error('尚未產出');archivedPlan=await r.json();render()}catch(e){txt('loadError','12/2 歷史計畫：'+e.message)}};
+ const latest=document.createElement('button');latest.textContent='回到最新盤前計畫';latest.onclick=()=>{archivedPlan=null;render()};
+ planControls.replaceChildren(back,latest);el('plan').after(planControls);
  const viewingHistory=prev && prev!==data?.daily.at(-1)?.date;
  data=extendFlatHistory(h,forwardPlan);const dates=data.daily.map(d=>d.date);options('date',[...dates].reverse());if(viewingHistory && dates.includes(prev))el('date').value=prev;index=selectedIndex();render();
  table('rulesTable',['組別','指標','反號','連續天數','啟動門檻','解除門檻','配置'],h.rules.map((r,i)=>[i<2?'85%':'15%',featureNames[r.feature],r.sign?'是':'否',r.confirm,r.enter,r.recover,pct(r.weight)]));
