@@ -1,6 +1,6 @@
-import {entryLimit,summarizeSession,yahooBars,observationLabel} from '../c30/plan-live.mjs?v=1';
+import {entryLimit,summarizeSession,yahooBars,observationLabel,officialClose} from '../c30/plan-live.mjs?v=20261203-json2';
 import {sizeC31Orders} from './order-sizing.mjs';
-import {loadC30ReversalReference} from '../c30/inline-adapter.mjs?v=reference-nav7';
+import {loadC30ReversalReference} from '../c30/inline-adapter.mjs?v=20261203-json2';
 import {c30FreeToken,c30FreeStatus,updateC30A56Free,stopC30FreeSync} from '../c30/free-sync.mjs';
 import {exportC30A56AllArchived} from '../c30/export-all-zip.mjs';
 const el=id=>document.getElementById(id);
@@ -288,7 +288,7 @@ function attachPlanQuotes(plan,rows,tableRoot,active){
   const endHolding=next?.shadow_holdings?.find(h=>h.code===row.code&&h.sleeve===row.sleeve);
   const basisHolding=holding||endHolding;
   const mark=sameDay?result.quote.price:holding?.mark??row.prior;
-  quote.textContent=(sameDay?'分K現價 ':'昨收 ')+priceText(mark)+(sameDay?'｜'+result.quote.minute.slice(0,5)+(stale?'（舊）':''):'｜'+plan.signal_date.slice(5));
+  quote.textContent=(sameDay?(result.quote.official?'官方收盤價 ':'分K現價 '):'昨收 ')+priceText(mark)+(sameDay?'｜'+(result.quote.official?result.quote.source:result.quote.minute.slice(0,5))+(stale?'（舊）':''):'｜'+plan.signal_date.slice(5));
   if(pnlCell&&basisHolding?.cost_status==='shadow_fills_reconciled'&&basisHolding.cost_basis>0&&mark>0&&(holding||sameDay)){
    pnlCell.textContent=signedPct(mark*(1-.0044275)/basisHolding.cost_basis-1);
    pnlCell.title='估算扣除買入費及賣出費稅；非券商實際損益';
@@ -314,7 +314,8 @@ function attachPlanQuotes(plan,rows,tableRoot,active){
   if(!active&&side==='BUY')message='市場開關關閉，不建新倉';
   let stateCell=actionCell.querySelector('[data-live-state]');
   if(!stateCell){stateCell=document.createElement('small');stateCell.dataset.liveState='1';stateCell.style.cssText='display:block;white-space:normal;color:#52665c;line-height:1.4';actionCell.append(stateCell)}
-  if(row.method==='HOLD'&&sameDay&&result?.quote&&row.stop>0&&result.quote.price<=row.stop)message='現價低於停損，成交待核';
+  if(result?.quote?.official&&result.state==='missing'&&!filled)message+='｜分 K 不足，觸價時間未知';
+  if(row.method==='HOLD'&&sameDay&&result?.quote&&!result.quote.official&&row.stop>0&&result.quote.price<=row.stop)message='現價低於停損，成交待核';
   if(row.method==='HOLD'&&result?.state==='pending')message='尚未開盤';
   stateCell.textContent=message+(stale?'（上次行情）':'');
  };
@@ -325,8 +326,15 @@ function attachPlanQuotes(plan,rows,tableRoot,active){
   try{for(let i=0;i<rows.length;i+=3){
    if(!valid())break;
    await Promise.all(rows.slice(i,i+3).map(async(row,k)=>{
-    try{const {bars,stale}=await yahooBars(row.code,{force});show(i+k,summarizeSession(bars,plan.trade_date,row.code,row.method,row.trigger),stale)}
-    catch{show(i+k,null)}
+    const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
+    let result,stale=false;
+    try{const data=await yahooBars(row.code,{force,date:plan.trade_date<=today?plan.trade_date:null});stale=data.stale;result=summarizeSession(data.bars,plan.trade_date,row.code,row.method,row.trigger)}
+    catch{result=summarizeSession([],plan.trade_date,row.code,row.method,row.trigger)}
+    if(!result.quote||result.quote.date!==plan.trade_date||result.quote.minute<'13:30:00'){
+     const official=await officialClose(row.code,plan.trade_date);
+     if(official)result={...result,quote:{...official,official:true}};
+    }
+    show(i+k,result,stale);
     done++;if(valid())status.textContent=' Yahoo '+done+'/'+rows.length+' 檔｜非券商成交';
    }));
   }}finally{running=false;if(valid()){button.disabled=false;const now=new Date(Date.now()+28800000).toISOString();if(now.slice(0,10)===plan.trade_date&&now.slice(11,16)>='09:00'&&now.slice(11,16)<'13:35')quoteTimer=setTimeout(()=>refreshQuotes(true),60000)}}

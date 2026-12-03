@@ -106,7 +106,7 @@ export default {
   if(new URL(request.url).pathname.startsWith('/api/c30/archive/'))return c30ArchiveRoute(request,env);
   if(new URL(request.url).pathname==='/api/c30/p3-gap')return c30P3GapRoute(request);
   if(new URL(request.url).pathname==='/api/c30/stop-audit')return c30StopAuditRoute(request);
-  if(new URL(request.url).pathname==='/api/c30/minute')return c30MinuteRoute(request);
+  if(new URL(request.url).pathname==='/api/c30/minute')return Promise.resolve().then(()=>c30MinuteRoute(request)).catch(()=>Response.json({ok:false,error:'MINUTE_WORKER_ERROR'},{status:503,headers:{'cache-control':'no-store'}}));
   if(new URL(request.url).pathname==='/api/c30/latest')return c30FreeDailyRoute(request);
   if(new URL(request.url).pathname==='/api/etf-vix-daily')return etfVixDailyRoute(request,env);
   if(new URL(request.url).pathname==='/api/etf-dividends-0050')return etfDividendRoute(request);

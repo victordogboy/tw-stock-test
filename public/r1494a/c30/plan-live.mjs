@@ -33,23 +33,61 @@ export function summarizeSession(bars,date,code,method,level,now=Date.now()){
  return {quote,state:'hit',minute:hit.minute,observedPrice:up?Math.max(hit.open,level):down?Math.min(hit.open,level):hit.open,
   incomplete:gaps,gap:(up&&hit.open>level+1e-7)||(down&&hit.open<level-1e-7)};
 }
+// Never expose HTML error pages as JSON parser errors or as executable prices.
+export async function readQuoteJson(r){
+ const raw=await r.text();let d;
+ try{d=JSON.parse(raw)}catch{throw Error('行情服務回傳非 JSON（HTTP '+r.status+'）')}
+ if(!r.ok)throw Error('行情服務暫不可用（HTTP '+r.status+'）');
+ return d;
+}
 let marketPromise;
 const markets=()=>marketPromise??=fetch('/c30/pool.json',{signal:AbortSignal.timeout(10000)}).then(async r=>{
- if(!r.ok)throw Error('市場別清單讀取失敗');const p=await r.json();return new Map(p.stocks.map(x=>[String(x.code),x.market]));
+ const p=await readQuoteJson(r);if(!Array.isArray(p?.stocks))throw Error('市場別清單格式不符');
+ return new Map(p.stocks.map(x=>[String(x.code),x.market]));
 }).catch(e=>{marketPromise=null;throw e});
 const cache=new Map(),inflight=new Map();
-export async function yahooBars(code,{force=false}={}){
+export async function yahooBars(code,{force=false,date=null}={}){
  code=String(code);if(!/^\d{4}$/.test(code))throw Error('股票代號不符');
- const old=cache.get(code);
+ const key=code+'|'+(date||''),old=cache.get(key);
  if(!force&&old&&Date.now()-old.at<60000)return {bars:old.bars,stale:false};
- if(inflight.has(code))return inflight.get(code);
+ if(inflight.has(key))return inflight.get(key);
  const task=(async()=>{try{
   const market=(await markets()).get(code);if(!['TWSE','TPEx'].includes(market))throw Error('市場別待核對');
-  const r=await fetch('/api/c30/minute?provider=yahoo&code='+encodeURIComponent(code)+'&market='+market,{cache:'no-store',signal:AbortSignal.timeout(35000)});
-  const d=await r.json();if(!r.ok||!d.ok||String(d.code)!==code||d.interval!=='1m'||!Array.isArray(d.bars))throw Error('Yahoo 分 K 讀取失敗');
-  cache.set(code,{at:Date.now(),bars:d.bars});return {bars:d.bars,stale:false};
- }catch(e){if(old)return {bars:old.bars,stale:true};throw e;}finally{inflight.delete(code)}})();
- inflight.set(code,task);return task;
+  let last;
+  for(let attempt=0;attempt<2;attempt++){
+   try{
+    const r=await fetch('/api/c30/minute?provider=yahoo&code='+encodeURIComponent(code)+'&market='+market+(date?'&date='+encodeURIComponent(date):''),{cache:'no-store',signal:AbortSignal.timeout(30000)});
+    const d=await readQuoteJson(r);
+    if(!d?.ok||String(d.code)!==code||d.interval!=='1m'||!Array.isArray(d.bars)||!d.bars.length)throw Error('Yahoo 無有效分 K');
+    const bars=date?d.bars.filter(b=>b.date===date&&String(b.stock_id)===code):d.bars;
+    if(!bars.length)throw Error('Yahoo 無指定交易日分 K');
+    cache.set(key,{at:Date.now(),bars});return {bars,stale:false};
+   }catch(e){last=e;if(attempt===0)await new Promise(resolve=>setTimeout(resolve,350))}
+  }
+  throw last;
+ }catch(e){if(old)return {bars:old.bars,stale:true};throw e;}})();
+ inflight.set(key,task);
+ try{return await task}finally{inflight.delete(key)}
+}
+let officialPromise,officialAt=0;
+// Official EOD is a quote fallback ONLY. Never manufacture a minute bar or a touch.
+export async function officialClose(code,date,now=Date.now()){
+ const stamp=local(now);
+ if(date!==stamp.slice(0,10)||stamp.slice(11,16)<'13:30')return null;
+ if(!officialPromise||now-officialAt>60000){
+  officialAt=now;
+  officialPromise=fetch('/api/c30/latest',{cache:'no-store',signal:AbortSignal.timeout(65000)}).then(readQuoteJson)
+   .catch(e=>{officialPromise=null;throw e});
+ }
+ try{
+  const d=await officialPromise;
+  for(const [key,market] of [['twse','TWSE'],['tpex','TPEx']]){
+   const m=d?.markets?.[key];if(m?.date!==date||!Array.isArray(m.rows))continue;
+   const r=m.rows.find(x=>String(x.code)===String(code)&&x.date===date&&x.market===market&&finite(x.close)&&x.close>0);
+   if(r)return {price:r.close,date,source:market==='TWSE'?'證交所':'櫃買中心'};
+  }
+ }catch{}
+ return null;
 }
 export function observationLabel(result,method){
  if(!result)return '行情待查';
