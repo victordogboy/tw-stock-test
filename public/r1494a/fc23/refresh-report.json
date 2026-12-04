@@ -1,16 +1,12 @@
 {
-  "generated_at": "2026-12-04T11:07:41.552Z",
-  "verified": false,
-  "partial_verified": true,
-  "fc23_date": "2026-12-03",
-  "market_date": "2026-12-03",
-  "checked_through": "2026-12-03",
-  "sync_status": "blocked",
-  "last_error": {
-    "date": "2026-12-04",
-    "message": "上市融資券取得失敗：上市融資券尚無該日資料；FinMind 1101 尚無 2026-12-04 有效融資券餘額（不能當0）",
-    "at": "2026-12-04T11:07:41.179Z"
-  },
-  "snapshot_count": 27,
-  "order_count": 33
+  "generated_at": "2026-12-04T19:52:42.680Z",
+  "verified": true,
+  "partial_verified": false,
+  "fc23_date": "2026-12-04",
+  "market_date": "2026-12-04",
+  "checked_through": "2026-12-04",
+  "sync_status": "current",
+  "last_error": null,
+  "snapshot_count": 28,
+  "order_count": 39
 }
