@@ -13,12 +13,12 @@
     "net_return_pct": 1720.495844396837,
     "max_drawdown_pct": -17.989769234703846
   },
-  "signal_as_of": "2026-12-03",
-  "trade_date": "2026-12-04",
+  "signal_as_of": "2026-12-04",
+  "trade_date": "2026-12-07",
   "forward_replay": {
     "first_date": "2026-10-28",
-    "last_date": "2026-12-03",
-    "trading_days": 27,
+    "last_date": "2026-12-04",
+    "trading_days": 28,
     "verified_dates": [
       "2026-10-28",
       "2026-10-29",
@@ -46,7 +46,8 @@
       "2026-11-30",
       "2026-12-01",
       "2026-12-02",
-      "2026-12-03"
+      "2026-12-03",
+      "2026-12-04"
     ],
     "complete": true
   },
@@ -114,7 +115,7 @@
     "independent_forward_factors": {
       "peer_max_abs_error": 0.0,
       "F5_T5_max_abs_error": 1.4880501553182768e-08,
-      "days": 27,
+      "days": 28,
       "stocks": 233,
       "passed": true
     }
@@ -122,34 +123,18 @@
   "positions": {
     "inventory_parity": true,
     "cash_parity": true,
-    "holdings": [
-      {
-        "stock_id": "2355",
-        "quantity": 19463.56203549717,
-        "price": 76.69999694824219,
-        "basis": 74.3059205,
-        "market_value_ntd": 1492855.1487245553,
-        "unrealized_pct": 0.032219188351783945
-      }
-    ],
-    "cash_ntd": 49568129.87593121,
-    "equity_ntd": 51060985.024655774
+    "holdings": [],
+    "cash_ntd": 51054375.46761988,
+    "equity_ntd": 51054375.46761988
   },
   "orders_frozen_same_day_check": true,
   "transaction_cost_roundtrip_pct": 0.5855,
   "actions": [
     {
-      "action": "HOLD",
-      "stock_id": "2355",
-      "signal_date": "2026-12-03",
-      "execute_date": "2026-12-04",
-      "order_type": "HOLD",
-      "quantity": 19463.56203549717,
-      "limit_or_stop_ntd": null,
-      "reference_price": 76.69999694824219,
-      "reason": "持續持有",
-      "stop_active": false,
-      "protective_stop": 69.0
+      "action": "NO_ACTION",
+      "signal_date": "2026-12-04",
+      "execute_date": "2026-12-07",
+      "reason": "C26本盤無持股或新進場候選"
     }
   ],
   "target_exposure": 0.0,
@@ -161,7 +146,7 @@
     "overlay_risk": false
   },
   "model_not_broker_account": true,
-  "created_at": "2026-12-04T11:39:25.660455+00:00",
+  "created_at": "2026-12-04T17:10:57.625318+00:00",
   "no_future_execution_prices": true,
-  "forward_asset_sha256": "c687072a811cbc17ba068867fcb01bd8b06eb039d1db5c61b415660ba6b10536"
+  "forward_asset_sha256": "6f991895586d6d143d73de1cf5e3bd09978fdd5f0df85b0cca9eb709d96ecfc8"
 }

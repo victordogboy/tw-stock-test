@@ -33,7 +33,8 @@
     "2026-11-30",
     "2026-12-01",
     "2026-12-02",
-    "2026-12-03"
+    "2026-12-03",
+    "2026-12-04"
   ],
   "boundary_feature_comparisons": {
     "P": {
@@ -98,20 +99,18 @@
     "max_abs_reconstructed_nav_difference": 7.105427357601002e-15,
     "max_reconstructed_stock_weight_pct": 17.717726707165728,
     "max_reconstructed_exposure_pct": 100.00000000000004,
-    "ending_cash_unit": 16.522709958643738,
-    "ending_cash_ntd": 49568129.87593121,
-    "ending_positions": {
-      "2355": 0.00648785401183239
-    }
+    "ending_cash_unit": 17.018125155873292,
+    "ending_cash_ntd": 51054375.46761988,
+    "ending_positions": {}
   },
-  "forward_order_rows": 23,
-  "last_date": "2026-12-03",
+  "forward_order_rows": 24,
+  "last_date": "2026-12-04",
   "source_after_boundary": true,
   "halted_stock_policy": "3714: no OHLC/no execution; last known mark for valuation only",
   "independent_forward_factors": {
     "peer_max_abs_error": 0.0,
     "F5_T5_max_abs_error": 1.4880501553182768e-08,
-    "days": 27,
+    "days": 28,
     "stocks": 233,
     "passed": true
   }
