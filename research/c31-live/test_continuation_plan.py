@@ -39,3 +39,43 @@ class ContinuationTests(unittest.TestCase):
         attach_holding_costs(p,{day:[dict(code='2355',sleeve='core',q=2.)]},[],day)
         self.assertEqual(p['shadow_holdings'][0]['cost_status'],'unreconciled')
         self.assertNotIn('first_buy_price',p['shadow_holdings'][0])
+
+    def test_held_atr_uses_actual_status_and_plan_level(self):
+        from continuation_plan import protection_fields
+        p=protection_fields(dict(standing_stop=78.,atr_stop_enabled=True,
+                                 atr_stop_active=True,atr_stop_active_at_reference=False,
+                                 atr_stop_reference=81.,take_mode='strategy_exit'),92.,None)
+        self.assertEqual(p['stop'],78.)
+        self.assertEqual(p['atr_stop'],92.)
+        self.assertTrue(p['atr_stop_active'])
+        self.assertEqual(p['atr_stop_status'],'active')
+        self.assertIsNone(p['take'])
+
+    def test_missing_is_not_inactive_or_standing_atr_fallback(self):
+        from continuation_plan import protection_fields
+        p=protection_fields({},92.,None)
+        self.assertIsNone(p['stop'])
+        self.assertIsNone(p['atr_stop_active'])
+        self.assertEqual(p['atr_stop_status'],'unknown')
+        self.assertEqual(p['take_mode'],'unknown')
+
+    def test_entry_protection_is_reference_only(self):
+        from continuation_plan import protection_fields
+        p=protection_fields(dict(standing_stop=78.,standing_stop_reference=80.,
+                                 atr_stop_active=False,atr_stop_active_at_reference=True,
+                                 atr_stop_reference=94.,atr_stop_enabled=True),92.,None,True)
+        self.assertEqual(p['stop'],80.)
+        self.assertEqual(p['stop_kind'],'entry_reference')
+        self.assertEqual(p['atr_stop'],94.)
+        self.assertEqual(p['atr_stop_status'],'reference_active')
+
+    def test_inactive_and_disabled_are_distinct(self):
+        from continuation_plan import protection_fields
+        self.assertEqual(protection_fields(dict(atr_stop_active=False),92.)['atr_stop_status'],'inactive')
+        self.assertEqual(protection_fields(dict(atr_stop_enabled=False))['atr_stop_status'],'disabled')
+
+    def test_active_without_price_is_unknown(self):
+        from continuation_plan import protection_fields
+        p=protection_fields(dict(atr_stop_active=True),float('nan'))
+        self.assertEqual(p['atr_stop_status'],'unknown')
+        self.assertIsNone(p['atr_stop_active'])
