@@ -269,6 +269,29 @@ function matchingShadowFills(plan,row,side){
  return completedShadowLedger(plan)?.filter(o=>o.date===plan.trade_date&&o.code===row.code&&o.sleeve===row.sleeve&&o.side===side&&o.filled)??[];
 }
 let quoteTimer;
+function protectionLabel(o){
+ const buy=o.method.startsWith('BUY_'),schema=o.protection_schema===2;
+ const positive=x=>Number.isFinite(x)&&x>0;
+ const reference=positive(o.prior)?o.prior:o.reference;
+ const pctFrom=p=>positive(p)&&positive(reference)?'（'+signedPct(p/reference-1)+'）':'';
+ const lines=[];
+ if(!schema){
+  lines.push('舊版停損參考 '+priceText(o.stop)+pctFrom(o.stop),'ATR 狀態待重新核對');
+ }else{
+  lines.push((buy?'A88 成交前試算 ':'A88 跨日保護 ')+priceText(o.stop)+pctFrom(o.stop));
+  if(o.atr_stop_status==='active')lines.push('ATR 移動停損 '+priceText(o.atr_stop)+pctFrom(o.atr_stop));
+  else if(o.atr_stop_status==='reference_active')lines.push('ATR 成交前試算 '+priceText(o.atr_stop));
+  else if(o.atr_stop_status==='inactive')lines.push('ATR 條件未達'+(positive(o.atr_stop)?'｜參考 '+priceText(o.atr_stop):''));
+  else if(o.atr_stop_status==='disabled')lines.push('ATR 不適用／未配置');
+  else lines.push('ATR 狀態待核');
+ }
+ if(!buy&&positive(reference)&&positive(o.stop)&&o.stop<reference*.9)lines.push('保護價較昨收低逾10%；當日價格帶待核');
+ if(o.take_mode==='strategy_exit')lines.push('固定停利未設定；依策略出場');
+ else if(positive(o.take))lines.push('固定停利 '+priceText(o.take)+(o.atr_stop_active===true?'':'（啟動待核）'));
+ else lines.push('固定停利待核');
+ if(buy)lines.push('成交價不同須重算；非正式保護單');
+ return lines.join('\n');
+}
 function attachPlanQuotes(plan,rows,tableRoot,active){
  clearTimeout(quoteTimer);
  const button=document.createElement('button');button.type='button';button.textContent='更新現價／成交';
@@ -294,17 +317,17 @@ function attachPlanQuotes(plan,rows,tableRoot,active){
    pnlCell.title='估算扣除買入費及賣出費稅；非券商實際損益';
   }
   let message=observationLabel(result,row.method);
-  const side=row.method.startsWith('BUY_')?'BUY':row.method.startsWith('SELL_')?'SELL':null;
+  const side=row.method.startsWith('BUY_')?'BUY':row.method.startsWith('SELL_')||row.method==='HOLD'?'SELL':null;
   const matches=actual.filter(o=>o.date===plan.trade_date&&o.code===row.code&&o.sleeve===row.sleeve&&o.side===side);
   const filled=matches.find(o=>o.filled);
-  if(active&&filled){
+  if((active||side==='SELL')&&filled){
    const time=Number.isInteger(filled.minute)?' '+String(9+Math.floor(filled.minute/60)).padStart(2,'0')+':'+String(filled.minute%60).padStart(2,'0'):filled.type==='STOP_GAP_OPEN'||filled.type==='MARKET_OPEN'?' 開盤':'';
-   message='模型已'+(side==='BUY'?'買入':'賣出')+time+' @ '+priceText(filled.price)+(result?.state==='hit'?'｜Yahoo '+result.minute.slice(0,5)+' 觸價':'');
+   message=(row.method==='HOLD'?'模型賣出紀錄':'模型已'+(side==='BUY'?'買入':'賣出'))+time+' @ '+priceText(filled.price)+(result?.state==='hit'?'｜Yahoo '+result.minute.slice(0,5)+' 觸價':'');
    if(side==='BUY'&&!holding&&filled.price>0){
     const c=tr.cells[3];
     c.textContent=endHolding?.cost_status==='shadow_fills_reconciled'?priceText(endHolding.first_buy_price)+'（'+endHolding.first_buy_date.slice(5)+'）\n均成本 '+priceText(endHolding.cost_basis):'當日成交 '+priceText(filled.price);
    }
-  }else if(active&&matches.length&&matches.every(o=>o.filled===false)){
+  }else if((active||side==='SELL')&&matches.length&&matches.every(o=>o.filled===false)){
    message='底層模型未成交'+(result?.state==='hit'?'｜Yahoo 已觸價':'');
   }else if(active&&side==='BUY'&&ledger){
    message='模型無買入紀錄'+(result?.state==='hit'?'｜Yahoo 已觸價':'');
@@ -315,7 +338,7 @@ function attachPlanQuotes(plan,rows,tableRoot,active){
   let stateCell=actionCell.querySelector('[data-live-state]');
   if(!stateCell){stateCell=document.createElement('small');stateCell.dataset.liveState='1';stateCell.style.cssText='display:block;white-space:normal;color:#52665c;line-height:1.4';actionCell.append(stateCell)}
   if(result?.quote?.official&&result.state==='missing'&&!filled)message+='｜分 K 不足，觸價時間未知';
-  if(row.method==='HOLD'&&sameDay&&result?.quote&&!result.quote.official&&row.stop>0&&result.quote.price<=row.stop)message='現價低於停損，成交待核';
+  if(row.method==='HOLD'&&!filled&&result?.protectiveTouch){const hit=result.protectiveTouch;message+=(hit.legacy?'｜舊版保護參考':'｜保護線')+' '+hit.minute.slice(0,5)+' 觸價，非成交確認'+(hit.incomplete?'（最早可見）':'');}
   if(row.method==='HOLD'&&result?.state==='pending')message='尚未開盤';
   stateCell.textContent=message+(stale?'（上次行情）':'');
  };
@@ -328,7 +351,12 @@ function attachPlanQuotes(plan,rows,tableRoot,active){
    await Promise.all(rows.slice(i,i+3).map(async(row,k)=>{
     const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
     let result,stale=false;
-    try{const data=await yahooBars(row.code,{force,date:plan.trade_date<=today?plan.trade_date:null});stale=data.stale;result=summarizeSession(data.bars,plan.trade_date,row.code,row.method,row.trigger)}
+    try{const data=await yahooBars(row.code,{force,date:plan.trade_date<=today?plan.trade_date:null});stale=data.stale;result=summarizeSession(data.bars,plan.trade_date,row.code,row.method,row.trigger);
+     if(row.method==='HOLD'){
+      const levels=[row.stop,row.protection_schema===2&&row.atr_stop_status==='active'?row.atr_stop:null].filter(x=>Number.isFinite(x)&&x>0);
+      const hits=levels.map(level=>summarizeSession(data.bars,plan.trade_date,row.code,'SELL_STOP',level)).filter(x=>x.state==='hit').sort((a,b)=>a.minute.localeCompare(b.minute));
+      if(hits.length)result.protectiveTouch={...hits[0],legacy:row.protection_schema!==2};
+     }}
     catch{result=summarizeSession([],plan.trade_date,row.code,row.method,row.trigger)}
     if(!result.quote||result.quote.date!==plan.trade_date||result.quote.minute<'13:30:00'){
      const official=await officialClose(row.code,plan.trade_date);
@@ -370,7 +398,7 @@ function renderSizedOrders(plan, closed, expired){
    const cost=hold?(costKnown?priceText(hold.first_buy_price)+'（'+hold.first_buy_date.slice(5)+'）\n均成本 '+priceText(hold.cost_basis):'成本尚未發布'):historicalCost;
    const pnl=costKnown&&hold.mark>0?signedPct(hold.mark*(1-.0044275)/hold.cost_basis-1):'—';
    const qty=buy?(shares===null?'待核':money(shares)+' 股上限'+(limit?'\n'+money(limit.cost)+' 元':'')):(modelShares===null?'—':money(modelShares)+' 股');
-   const protection='停損 '+priceText(o.stop)+'\n停利 '+(o.take>0?priceText(o.take):'依策略')+'\nATR '+(o.atr_stop_active?'啟動 '+priceText(o.atr_stop):'未啟動');
+   const protection=protectionLabel(o);
    const action=buy?(q.gate_open?(methods[o.method]||o.method)+'候選':'不建新倉'):methods[o.method]||o.method;
    const priority=buy?(o.execution_priority??entryQueue.indexOf(o)+1):null;
    const rankLabel=Number.isInteger(o.signal_rank)&&o.signal_rank<999?'｜選股排名 '+o.signal_rank:'';
