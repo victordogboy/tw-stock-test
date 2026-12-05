@@ -14,6 +14,29 @@ ANCHOR_WEIGHT=.812888188905223
 def number(x):
     return float(x) if x is not None and math.isfinite(float(x)) else None
 
+def protection_fields(info, stop=None, take=None, is_entry=False):
+    """Keep standing A88 and gated ATR protection separate, without guessing missing data."""
+    enabled = info.get('atr_stop_enabled')
+    active = info.get('atr_stop_active_at_reference' if is_entry else 'atr_stop_active')
+    level = number(info.get('atr_stop_reference') if is_entry else stop)
+    standing = number(info.get('standing_stop_reference' if is_entry else 'standing_stop'))
+    # A new entry's prices depend on its eventual fill, not an executed order.
+    if enabled is False:
+        status = 'disabled'
+        active = False
+    elif active is False:
+        status = 'inactive'
+    elif active is True and level is not None and level > 0:
+        status = 'reference_active' if is_entry else 'active'
+    else:
+        status = 'unknown'
+        active = None
+    return dict(protection_schema=2, stop=standing,
+                stop_kind='entry_reference' if is_entry else 'standing',
+                atr_stop=level, atr_stop_active=active, atr_stop_status=status,
+                take=number(take), take_mode=info.get('take_mode', 'unknown'))
+
+
 def outer_step(cash,held,reached,prior_target,target,on,ret,exposure):
     opening=cash+held
     weight_start=held/opening
@@ -98,14 +121,13 @@ def build(report,trace,kernel,protection,positions):
         ref=trigger if trigger is not None else number(prior)
         priority=kernel.get('entry_priority',{}).get(code,{}) if method.startswith('BUY_') else {}
         candidates.append(dict(code=code,sleeve='core',category=category,method=method,prior=number(prior),
-                               trigger=trigger,reference=ref,stop=number(info.get('standing_stop') or info.get('standing_stop_reference') or stop),
-                               atr_stop=number(info.get('atr_stop_reference')),atr_stop_active=bool(info.get('atr_stop_active_at_reference')),
-                               take=number(take),take_mode=info.get('take_mode','strategy_exit'),fallback=fallback,
+                               trigger=trigger,reference=ref,fallback=fallback,
+                               **protection_fields(info,stop,take,method.startswith('BUY_')),
                                reason=reason,**priority))
     for (code,sleeve),info in protection.items():
         if sleeve=='reversal':
             candidates.append(dict(code=code,sleeve=sleeve,category='SELL_OR_HOLD',method='HOLD',
-                                   stop=number(info.get('standing_stop')),take_mode='strategy_exit'))
+                                   **protection_fields(dict(info,atr_stop_enabled=False))))
     stockcap=number(kernel.get('entry_stockcap'))
     if stockcap is None or not 0<stockcap<=1:raise ValueError('missing engine entry cap')
     holdings=[]
