@@ -45,7 +45,8 @@ export function evaluate(coverage,shared,checkpoint,priorPlan,priceAudit=null,fu
  require(validPriceAudit&&priceAudit.all_estimates_matched===true&&limitMatched===80,'official_limit_prices_missing');
  const observations=futuresAudit?.schema===1&&futuresAudit.expected_locked_pool===233&&futuresAudit.expected_sessions===10&&futuresAudit.raw_published===false?futuresAudit:null;
  // Observations can validate presence of the locked names, not all listing lifecycle events.
- require(observations?.full_point_in_time_catalog_verified===true&&observations?.complete_observation_days===10,'historical_futures_eligibility_missing');
+ require(observations?.complete_observation_days===10,'locked_pool_futures_observation_missing');
+ require(observations?.full_point_in_time_catalog_verified===true,'dynamic_universe_not_revalidated');
  require(checkpoint.engine_independent_verified===true,'independent_guard_engine_missing');
  require(checkpoint.physical_shares_verified===true,'physical_account_not_reconciled');
  // This version is a diagnostic, not a complete independently replayed account.
@@ -53,7 +54,7 @@ export function evaluate(coverage,shared,checkpoint,priorPlan,priceAudit=null,fu
   anchor,market_as_of:latest??null,market_next_session:next??null,guard_checkpoint_as_of:signal,guard_checkpoint_trade_date:trade,
   missing_replay_sessions:pending,missing_calendar_dates:latest>signal&&!pending.includes(latest)?[latest]:[],
   minute_audit:m,candidate_checks:checks,priority_reconciliation:priority,unallocated_touched_candidates:unallocated,missing_official_limit_pairs:80-limitMatched,price_limit_audit:validPriceAudit?{received:priceAudit.received,matched:limitMatched,expected:80,checked_date:priceAudit.checked_date,all_estimates_matched:priceAudit.all_estimates_matched===true}:null,
-  missing_eligibility_dates:checkpoint.missing_eligibility_dates,futures_observation_audit:observations,issues,conditional_only:true,orders_published:false,execution_ready:false,
+  missing_eligibility_dates:observations?10-observations.complete_observation_days:10,full_dynamic_catalog_verified:observations?.full_point_in_time_catalog_verified===true,futures_observation_audit:observations,issues,conditional_only:true,orders_published:false,execution_ready:false,
   independent_replay_available:false};
 }
 export function readStatus(root=process.cwd()){
