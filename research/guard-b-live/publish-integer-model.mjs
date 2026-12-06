@@ -3,6 +3,7 @@ import {replayLedger} from './integer-replay.mjs';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const prefix='public/r1494a/guard-b/';
 const a=read('research/guard-b-live/integer-checkpoint.json'),l=read(prefix+'price-limit-audit.json'),f=read(prefix+'futures-observation-audit.json'),c=read(prefix+'continuation-status.json');
+if(c.market_as_of!==a.sessions.at(-1)){console.log('Guard B: newer market data, historic model retained; independent event stream unavailable');process.exit(0)}
 if(l.expected!==80||l.matched!==80||l.all_estimates_matched!==true||f.complete_observation_days!==10||!c.priority_reconciliation?.pass||c.minute_audit?.sessions!==34||c.minute_audit?.ohlc_match!==34)throw Error('conditional evidence not verified');
 const models=['frozen_spec','max500_sensitivity'].map(mode=>{
  const days=structuredClone(a.days);
