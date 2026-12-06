@@ -44,6 +44,7 @@ jobs:
             node --check public/r1494a/guard-b/next-session.mjs
             if [ -f public/r1494a/guard-b/original-forward.json ]; then
               node --test research/guard-b-live/next-session.test.mjs
+              node --test research/guard-b-live/integer-continuation.test.mjs
             fi
             node --test research/guard-b-live/check-continuation.test.mjs
             node --check research/guard-b-live/fetch-limit-audit.mjs

@@ -121,7 +121,7 @@ async function preopen() {
   el('guardSignals').textContent = '共用盤前重播未就緒，無法確認訊號日期及交接狀態。';
  }
 }
-el('refresh').onclick = () => Promise.all([ledger(),feed(),preopen(),guardAutoCheck(),guardFrozenBook(),guardRecoverySignal()]);
+el('refresh').onclick = () => Promise.all([ledger(),feed(),preopen(),guardAutoCheck(),guardFrozenBook(),guardRecoverySignal(),guardIntegerBook()]);
 for (const id of ['c26-token-save','c26-token-clear']) el(id)?.addEventListener('click',feed);
 el('strategy').onchange = () => {
  const selected = el('strategy').value;
@@ -251,6 +251,34 @@ async function guardRecoverySignal(){
  }catch{el('guardRecoveryStatus').textContent='復甦每日訊號尚未核實或報告讀取失敗；禁止推定為無交易。';el('guardRecoveryDetails').textContent='';el('guardRecoveryHistory').replaceChildren();}
 }
 guardRecoverySignal();
+
+auditPanel('guardPlan','<h2>整數股接續帳本（模型）</h2><p id="guardIntegerStatus">核對中…</p><div class="scroll"><table id="guardIntegerHoldings"></table></div><a id="guardIntegerDownload" download>下載整數股接續帳本 JSON</a><p>整數股與現金由已核對模型事件重算，並非券商庫存或正式委託。</p>');
+auditPanel('guardOrders','<h2>整數股逐筆交易（模型）</h2><p id="guardIntegerOrdersStatus"></p><div class="scroll"><table id="guardIntegerOrders"></table></div>');
+auditPanel('guardPerformance','<h2>整數股每日資產帳本（模型）</h2><p id="guardIntegerDailyStatus"></p><div class="scroll"><table id="guardIntegerDaily"></table></div>');
+let guardIntegerGeneration=0;
+async function guardIntegerBook(){
+ const gen=++guardIntegerGeneration;
+ const read=async p=>{const r=await fetch(new URL(p,import.meta.url),{cache:'no-store'});if(!r.ok)throw Error('read failed');return r.json()};
+ const statuses=['guardIntegerStatus','guardIntegerOrdersStatus','guardIntegerDailyStatus'];
+ const tables=['guardIntegerHoldings','guardIntegerOrders','guardIntegerDaily'];
+ const clear=()=>{for(const id of tables)el(id).replaceChildren();el('guardIntegerDownload').removeAttribute('href')};
+ clear();for(const id of statuses)el(id).textContent='核對中…';
+ try{
+  const [p,c]=await Promise.all([read('./integer-continuation.json'),read('../c26/data/forward-status.json')]);
+  if(gen!==guardIntegerGeneration)return;
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  if(p.scope!=='conditional_integer_continuation'||p.execution_ready!==false||p.orders_published!==false||p.status!=='conditional_integer_ledger_ready'||p.as_of!==c.full_market_last_verified||p.trade_date!==c.next_exchange_trade_date||p.source_sha256!==c.sha256_gzip||today>p.trade_date)throw Error(p.status==='blocked'?p.reason:'帳本未追上最新行情');
+  const m=p.models.find(x=>x.route==='OLHC'),last=m?.daily?.at(-1);
+  if(!last||last.date!==p.as_of||!Number.isFinite(last.cash)||last.cash<0||!last.holdings.every(h=>Number.isSafeInteger(h.shares)&&h.shares>0)||Math.abs(last.cash+last.stock_value-last.nav)>.01)throw Error('整數股帳本驗證失敗');
+  const msg='資料截至 '+p.as_of+'｜'+p.trade_date+' 盤前｜現金 '+cashfmt(last.cash)+' 元｜資產 '+cashfmt(last.nav)+' 元｜非正式委託';
+  for(const id of statuses)el(id).textContent=msg;
+  auditTable('guardIntegerHoldings',['股票','策略','模型股數','收盤','市值','權重'],last.holdings.map(h=>[h.code+' '+(names[h.code]||''),h.sleeve==='core'?'核心':h.sleeve==='recovery'?'新復甦':'原反彈',h.shares,Number(h.mark).toFixed(2),cashfmt(h.market_value),pct(h.weight)]));
+  auditTable('guardIntegerOrders',['日期','股票','策略','狀態','價格','股數','費用','現金'],m.orders.map(o=>[o.date,o.code+' '+(names[o.code]||''),o.sleeve==='core'?'核心':o.sleeve==='recovery'?'新復甦':'原反彈',o.action==='BUY'?'模型買入':o.action==='SELL'?'模型賣出':'未成交',o.price??'—',o.shares,cashfmt(o.fee),cashfmt(o.cash_after)]));
+  auditTable('guardIntegerDaily',['日期','持股檔數','現金','持股市值','總資產','日報酬','回撤'],m.daily.map(d=>[d.date,d.holdings.length,cashfmt(d.cash),cashfmt(d.stock_value),cashfmt(d.nav),pct(d.daily_return),pct(d.drawdown)]));
+  el('guardIntegerDownload').href=new URL('./integer-continuation.json',import.meta.url);
+ }catch(e){if(gen!==guardIntegerGeneration)return;clear();for(const id of statuses)el(id).textContent='整數股接續未通過｜'+String(e.message);}
+}
+guardIntegerBook();
 
 ledger();
 feed();
