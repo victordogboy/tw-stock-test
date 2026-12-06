@@ -127,6 +127,13 @@ def main():
         plan['shadow_orders']=sorted(orders,key=lambda o:o['date'])
         from continuation_plan import attach_holding_costs
         attach_holding_costs(plan,result['positions'],plan['shadow_orders'],report['signal_date'])
+        # Separate Guard B source contract; a failed contract must not change C31 readiness.
+        from guard_source_state import build_guard_source
+        try:
+            plan['guard_b_source_state']=build_guard_source(trace,result['positions'],plan,ANCHOR,report['signal_date'],report['trade_date'])
+        except Exception as exc:
+            plan['guard_b_source_state']=dict(schema=1,status='blocked',signal_date=report['signal_date'],trade_date=report['trade_date'],error_type=type(exc).__name__,execution_ready=False,orders_published=False)
+            print('Guard B shadow state contract blocked:',type(exc).__name__,flush=True)
         report['checkpoint_plan']=plan
         report['status']='checkpoint_plan_ready'
         evidence.update(status='checkpoint_plan_ready',orders_published=False)
