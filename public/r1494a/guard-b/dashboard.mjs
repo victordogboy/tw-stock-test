@@ -197,7 +197,7 @@ const guardIssueNames={
  shared_source_not_current:'共用核心訊號尚未追上行情',shared_source_replay_not_verified:'共用重播驗證未通過',
  minute_audit_not_matched:'分K稽核不一致',archived_trigger_source_missing:'原始觸發價來源缺失',candidate_source_changed_or_mismatch:'候選或委託來源變更',
  candidate_priority_not_reconciled:'觸價但未見委託的候選尚需確認順位與名額',official_limit_prices_missing:'官方參考價與漲跌停未補齊',
- historical_futures_eligibility_missing:'歷史股期資格未補齊',independent_guard_engine_missing:'獨立Guard B完整引擎尚未完成',physical_account_not_reconciled:'實際整戶股數與資金尚未對帳'};
+ historical_futures_eligibility_missing:'歷史股期資格未補齊',locked_pool_futures_observation_missing:'封存股池股期觀測未齊',dynamic_universe_not_revalidated:'全市場動態股池尚未重驗',independent_guard_engine_missing:'獨立Guard B完整引擎尚未完成',physical_account_not_reconciled:'實際整戶股數與資金尚未對帳'};
 let guardAutoGeneration=0;
 async function guardAutoCheck(){
  const gen=++guardAutoGeneration;
@@ -214,8 +214,8 @@ async function guardAutoCheck(){
   el('guardAutoStatus').textContent=stale?'帳本落後或盤前快照已過期｜禁止當成最新策略':'條件式接續已稽核｜正式委託仍未通過';
   el('guardAutoDates').textContent='共用行情 '+coverage.full_market_last_verified+'｜下一交易日 '+coverage.next_exchange_trade_date+'｜Guard B條件式帳本 '+report.guard_checkpoint_as_of+'｜歷史正式封存至2026-11-20';
   el('guardAutoIssues').textContent='尚待核對：'+report.issues.map(x=>guardIssueNames[x]||x).join('、')+(report.missing_replay_sessions?.length?'；待重播 '+report.missing_replay_sessions.join('、'):'')+(coverage.full_market_last_verified!==report.market_as_of?'；核對報告尚未同步至最新行情':'');
-  el('guardMinuteStatus').textContent='補件分K '+report.minute_audit.ohlc_match+'/'+report.minute_audit.sessions+' 組 OHLC一致｜'+report.minute_audit.bars+' 根｜基礎停損觸發 '+report.minute_audit.base_stop_hits+' 組｜官方價格缺 '+report.missing_official_limit_pairs+' 組、股期資格缺 '+report.missing_eligibility_dates+' 日。';
-  auditTable('guardCandidateAudit',['代碼','原始觸發價','觸價','分K證據','共用來源','觸發價與來源核對'],report.candidate_checks.map(x=>[x.code,x.trigger,x.price_touched?'是':'否',x.minute_evidence?'已取得':'未取得',x.source_status==='BUY_OPEN'?'模擬開盤買入':x.source_status==='NOT_FILLED'?'未觸價':'未見委託紀錄',x.trigger_ok&&x.source_ok?'一致':'待核對']));
+  el('guardMinuteStatus').textContent='補件分K '+report.minute_audit.ohlc_match+'/'+report.minute_audit.sessions+' 組 OHLC一致｜'+report.minute_audit.bars+' 根｜基礎停損觸發 '+report.minute_audit.base_stop_hits+' 組｜官方價格缺 '+report.missing_official_limit_pairs+' 組、封存233檔股期觀測 '+(report.futures_observation_audit?.complete_observation_days??0)+'/10 日；動態股池仍需另驗。';
+  auditTable('guardCandidateAudit',['代碼','原始觸發價','觸價','分K證據','共用來源','觸發價與來源核對'],report.candidate_checks.map(x=>[x.code,x.trigger,x.price_touched?'是':'否',x.minute_evidence?'已取得':'未取得',x.source_status==='BUY_OPEN'?'模擬開盤買入':x.source_status==='NOT_FILLED'?'未觸價':report.priority_reconciliation?.pass&&report.priority_reconciliation.rows.some(y=>y.code===x.code&&y.reason==='below_minimum_notional')?'原公式重建：低於最低委託金額':'未見委託紀錄',x.trigger_ok&&x.source_ok?'一致':'待核對']));
  }catch(e){
   if(gen!==guardAutoGeneration)return;
   el('guardAutoStatus').textContent='自動核對報告無法讀取｜禁止當成最新正式策略';
@@ -224,8 +224,19 @@ async function guardAutoCheck(){
   el('guardCandidateAudit').replaceChildren();
  }
 }
+auditPanel('guardOrders','<h2>整數股模擬帳本（非券商委託）</h2><p id="guardIntegerStatus">讀取中</p><a id="guardIntegerDownload" download="guard-b-integer-model-ledger.json">下載整數股帳本 JSON</a><div class="scroll"><table id="guardIntegerTable"></table></div>');
+async function guardIntegerCheck(){
+ const url=new URL('./integer-model-ledger.json',import.meta.url);
+ el('guardIntegerDownload').href=url;
+ try{
+  const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
+  const a=await r.json();if(a.scope!=='conditional_integer_paper_model'||a.execution_ready!==false)throw Error('格式');
+  el('guardIntegerStatus').textContent='截至 '+a.as_of+' 的歷史條件式模擬；300萬元起算，不是實際券商帳戶，不能自動接續為新訊號。';
+  auditTable('guardIntegerTable',['規則','日期','股數檔數','現金','持股市值','總資產'],a.models.flatMap(m=>m.daily.map(d=>[m.mode==='frozen_spec'?'封存規則':'500元敏感度',d.date,d.holdings.length,...[d.cash,d.stock_value,d.nav].map(v=>Math.round(v).toLocaleString('zh-TW'))])));
+ }catch(e){el('guardIntegerStatus').textContent='帳本尚未發布或無法讀取；不得推定交易狀態。';}
+}
 guardAutoCheck();
-
+guardIntegerCheck();
 
 ledger();
 feed();
