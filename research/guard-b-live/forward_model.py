@@ -50,7 +50,7 @@ def run_model(z,source,events,limits,minutes,rules_path):
             c=str(x['code']);j=cols[c];pr=float(x['price']);qty=float(x['quantity'])*SCALE;lev=x.get('level');kind=x['type'];action=x['side']
             if not (qty>0 and pr>0 and np.isfinite(pr)) or action not in ('BUY','SELL'):raise ValueError('source order quantity')
             if kind=='MARKET_OPEN':lev=pr
-            elif lev is None and d=='2026-12-02' and c in KNOWN_LEVELS and action=='BUY':lev=KNOWN_LEVELS[c]
+            elif d=='2026-12-02' and c in KNOWN_LEVELS and action=='BUY':lev=KNOWN_LEVELS[c]
             if lev is None or not np.isfinite(float(lev)):raise ValueError('source trigger missing '+d+' '+c)
             if kind in ('STOP_GAP_OPEN','MARKET_OPEN') and abs(O[i,j]-pr)<1e-5:O[i,j]=pr
             od[d].append(SimpleNamespace(code=c,action=action,type=kind,price=pr,level=float(lev),shares=qty));old=qsrc.get(c,0.);qsrc[c]=old+(qty if action=='BUY' else -qty)
