@@ -116,7 +116,7 @@ def main():
         for o in pd.read_csv(result['OUT']/'core_orders.csv.gz',dtype={'code':str}).itertuples():
             if ANCHOR<o.date<report['trade_date']:
                 orders.append(dict(date=o.date,signal=o.signal_date,code=o.code,sleeve='core',
-                                   side=o.action,type=o.type,price=numeric(o.price),quantity=numeric(o.shares),filled=bool(o.filled),
+                                   side=o.action,type=o.type,level=numeric(o.level),price=numeric(o.price),quantity=numeric(o.shares),filled=bool(o.filled),
                                    reason=o.reason))
         previous=dict(zip(trace.date.iloc[1:],trace.date.iloc[:-1]))
         for date,minute,code,action,price,qty,value,target_weight in sc['A32_ORDERS']:
