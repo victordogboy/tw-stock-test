@@ -120,7 +120,7 @@ async function preopen() {
   el('guardSignals').textContent = '共用盤前重播未就緒，無法確認訊號日期及交接狀態。';
  }
 }
-el('refresh').onclick = () => Promise.all([ledger(),feed(),preopen(),guardAutoCheck(),guardFrozenBook()]);
+el('refresh').onclick = () => Promise.all([ledger(),feed(),preopen(),guardAutoCheck(),guardFrozenBook(),guardRecoverySignal()]);
 for (const id of ['c26-token-save','c26-token-clear']) el(id)?.addEventListener('click',feed);
 el('strategy').onchange = () => {
  const selected = el('strategy').value;
@@ -199,6 +199,23 @@ async function guardAutoCheck(){
 }
 guardAutoCheck();
 guardFrozenBook();
+
+
+auditPanel('guardPlan','<h2>原版新復甦｜每日獨立訊號計算</h2><p id="guardRecoveryStatus" aria-live="polite">讀取中；尚未核對。</p><p id="guardRecoveryDetails"></p><div class="scroll"><table id="guardRecoveryHistory"></table></div>');
+async function guardRecoverySignal(){
+ try{
+  const get=async p=>{const r=await fetch(new URL(p,import.meta.url),{cache:'no-store'});if(!r.ok)throw Error('not ready');return r.json()};
+  const [p,c]=await Promise.all([get('./recovery-forward.json'),get('../c26/data/forward-status.json')]);
+  if(p.scope!=='frozen_recovery_signal_only'||p.original_checkpoint_parity!==true||p.execution_ready!==false||p.orders_published!==false)throw Error('schema');
+  const fresh=p.signal_date===c.full_market_last_verified&&p.trade_date===c.next_exchange_trade_date&&p.source_sha256===c.sha256_gzip;
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  if(!fresh||today>p.trade_date){el('guardRecoveryStatus').textContent='復甦訊號報告過期；保留 '+p.signal_date+' 歷史核對，不可視為最新策略。';}
+  else el('guardRecoveryStatus').textContent=p.trade_date+'｜原版復甦條件：'+(p.latest.accepted?'成立，候選 '+p.latest.ranked.join('、'):'不成立，無新增復甦事件')+'｜仍需整戶名額與資金撮合。';
+  el('guardRecoveryDetails').textContent='訊號日 '+p.signal_date+'｜當日上漲廣度 '+pct(p.latest.adv)+'｜前日40日回撤 '+pct(p.latest.prior_drawdown40)+'｜前5日最大廣度 '+pct(p.latest.prior5_max_adv)+'｜原11/26事件重現通過。核心開關來自共用重播，非完整獨立交易引擎。';
+  auditTable('guardRecoveryHistory',['訊號日','核心開關','上漲廣度','前日回撤','原規則事件','弱勢RS20排名','配置上限'],p.historical_signals.slice(-20).map(s=>[s.date,s.gate?'開':'關',pct(s.adv),pct(s.prior_drawdown40),s.accepted?'成立':'未成立',s.ranked.join('、')||'—',s.accepted?pct(s.allocation_fraction):'—']));
+ }catch{el('guardRecoveryStatus').textContent='復甦每日訊號尚未核實或報告讀取失敗；禁止推定為無交易。';el('guardRecoveryDetails').textContent='';el('guardRecoveryHistory').replaceChildren();}
+}
+guardRecoverySignal();
 
 ledger();
 feed();
