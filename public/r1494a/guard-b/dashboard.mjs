@@ -3,7 +3,8 @@ import {c30FreeStatus} from '../c30/free-sync.mjs';
 import {evaluatePreopen} from './preopen.mjs';
 
 const main = document.querySelector('main.wrap');
-const hero = main.firstElementChild;
+const hero = document.getElementById('strategy').closest('.row');
+const devicePanel = document.getElementById('c26-device-token-panel');
 const tokenPanel = document.getElementById('finmind-device-panel');
 const section = document.createElement('section');
 main.replaceChildren(hero, section);
@@ -21,6 +22,7 @@ section.innerHTML = `
 <p id="guardSummary" aria-live="polite"></p><p id="guardDay"></p></div>
 <div class="panel"><h2>交易與未成交</h2><p>封存版本只對部分反彈事件重建買單，尚無完整整戶逐筆委託、成交及未成交紀錄。</p></div>`;
 if (tokenPanel) section.append(tokenPanel);
+if (devicePanel) section.append(devicePanel);
 const el = id => document.getElementById(id);
 const pct = value => (100 * value).toFixed(2) + '%';
 let rows = [], generation = 0;
