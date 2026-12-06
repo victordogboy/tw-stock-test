@@ -115,8 +115,27 @@ def run_model(z,source,events,limits,minutes,rules_path):
             k=ds.index(x['date']);prior=anchor if k==0 else ds[k-1];start_risk=s['risk'] if k==0 else float(df.loc[prior,'risk']);eq=x['shares']*start_risk/cd.loc[prior,'nav']*float(g[k])*scale
             ctx.append(dict(x,equivalent_shares=float(eq),source='frozen_core_overlay'))
         rc=[dict(date=d,code=c,action=a,price=pr,quantity=q*scale,reason=why,source='frozen_recovery') for d,c,a,pr,q,_,why in orders]
+        # Only certify opening fills with matching original audit time, no extra
+        # core risk fill, and all contemporaneous opening marks. Intraday events
+        # require a separate chronological contract; never use closing prices.
+        open_execution_evidence=[]
+        for k,d in enumerate(ds):
+            core_today=[x for x in ctx if x['date']==d]
+            recovery_today=[x for x in rc if x['date']==d]
+            if not core_today and not recovery_today:continue
+            if core_today and recovery_today:continue
+            aud=[x for x in au if x[0]==d and x[7]>1e-12 and x[8]=='filled']
+            if len(core_today)!=len(aud) or any(x[1]!=y['code'] or x[2]!=y['action'] or abs(x[4])>1e-12 or abs(x[5]-y['price'])>1e-6 or abs(x[7]-y['shares'])>1e-9 for x,y in zip(aud,core_today)):continue
+            if any(x['reason']!='open' for x in recovery_today):continue
+            fills=core_today+recovery_today
+            names={x['code'] for x in fills}
+            if k:names.update(x['code'] for x in rows[k-1]['holdings'])
+            if any((d,c) not in minutes for c in names):continue
+            marks={c:float(minutes[d,c].iloc[0]['open']) for c in sorted(names)}
+            if any(abs(marks[x['code']]-x['price'])>1e-5 for x in fills):continue
+            open_execution_evidence.append(dict(date=d,marks=marks,orders=[[x['code'],x['action'],x['price']] for x in fills]))
         recovery_exit_state=[dict(code=str(K[j]),pending=str(v['pending']),signal_date=str(v['signal'])) for j,v in pos.items()]
-        out.append(dict(route=route,rows=rows,core_transactions=ctx,recovery_transactions=rc,recovery_exit_state=recovery_exit_state,guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12},outer_state=dict(nav=float(df.nav.iloc[-1]),cash=float(df.cash.iloc[-1]),risk=float(df.risk.iloc[-1]),recovery_names=len(pos),core_count=int(core_counts[route][-1])),next_recovery_candidates=[dict(code=c,allocation_fraction=float(e['allocation_fraction'])/4) for e in events if e['date']==ds[-1] and e['accepted'] for c in e['ranked']]))
+        out.append(dict(route=route,rows=rows,open_execution_evidence=open_execution_evidence,core_transactions=ctx,recovery_transactions=rc,recovery_exit_state=recovery_exit_state,guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12},outer_state=dict(nav=float(df.nav.iloc[-1]),cash=float(df.cash.iloc[-1]),risk=float(df.risk.iloc[-1]),recovery_names=len(pos),core_count=int(core_counts[route][-1])),next_recovery_candidates=[dict(code=c,allocation_fraction=float(e['allocation_fraction'])/4) for e in events if e['date']==ds[-1] and e['accepted'] for c in e['ranked']]))
     missing_minutes=required_all-set(minutes)
     if missing_minutes:raise MissingMinutes(missing_minutes)
     return dict(schema=1,model='Guard10-B',scope='frozen_order_conditional_replay',anchor=anchor,signal_date=ds[-1],trade_date=nxt,execution_ready=False,independent_core_verified=False,orders_published=False,paths=out)

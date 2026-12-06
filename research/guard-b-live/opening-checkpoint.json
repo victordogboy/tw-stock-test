@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "signal_date": "2026-12-04",
+  "source_sha256": "32817be636f2a4709ee5812b9c5caac55875c9ccc1ef0452c1aa089320b80e40",
+  "source": "GuardB_20261207_Minute_Replay_Repair.zip: minute_ohlc_audit.csv, OLHC_core_order_audit.csv, OHLC_core_order_audit.csv and recovery transactions",
+  "days": [
+    {
+      "date": "2026-11-27",
+      "marks": {
+        "2492": 214,
+        "3189": 525,
+        "3532": 181,
+        "6173": 150
+      },
+      "orders": [
+        [
+          "3532",
+          "BUY",
+          181
+        ],
+        [
+          "2492",
+          "BUY",
+          214
+        ],
+        [
+          "6173",
+          "BUY",
+          150
+        ],
+        [
+          "3189",
+          "BUY",
+          525
+        ]
+      ]
+    },
+    {
+      "date": "2026-12-02",
+      "marks": {
+        "1476": 392,
+        "2355": 74.2,
+        "2492": 263,
+        "2618": 47.9,
+        "3189": 625,
+        "3532": 228,
+        "5457": 30.25,
+        "6173": 190
+      },
+      "orders": [
+        [
+          "2355",
+          "BUY",
+          74.2
+        ],
+        [
+          "1476",
+          "BUY",
+          392
+        ],
+        [
+          "5457",
+          "BUY",
+          30.25
+        ]
+      ]
+    }
+  ]
+}
