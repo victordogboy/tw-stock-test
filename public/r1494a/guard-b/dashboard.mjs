@@ -358,8 +358,9 @@ function renderGuardTrades(){
 }
 function guardTradeOptions(){
  const all=[...guardTradeOrders,...guardHistoricalTrades],date=el('guardTradeDate'),oldDate=date.value,m=el('guardTradeMonth'),y=el('guardTradeYear'),prevM=m.value,prevY=y.value;
+ const wasLatest=!oldDate||oldDate===date.options[0]?.value;
  const dates=[...new Set([guardTradeDay,...all.map(o=>o.date)].filter(Boolean))].sort().reverse();
- date.replaceChildren(...dates.map(x=>new Option(x,x)));if(dates.includes(oldDate))date.value=oldDate;
+ date.replaceChildren(...dates.map(x=>new Option(x,x)));if(!wasLatest&&dates.includes(oldDate))date.value=oldDate;
  const years=[...new Set(all.map(o=>o.date.slice(0,4)))].sort().reverse(),months=[...new Set(all.filter(o=>!prevY||o.date.startsWith(prevY)).map(o=>o.date.slice(0,7)))].sort().reverse();
  y.replaceChildren(new Option('全部年度',''),...years.map(x=>new Option(x,x)));if(years.includes(prevY))y.value=prevY;
  m.replaceChildren(new Option('全部月份',''),...months.map(x=>new Option(x,x)));if(months.includes(prevM))m.value=prevM;
