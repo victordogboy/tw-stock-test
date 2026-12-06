@@ -18,6 +18,11 @@ SCALE=2.609923839172142
 SIDE_PRIOR=['2026-11-09','2026-11-10','2026-11-11','2026-11-12','2026-11-17']
 KNOWN_LEVELS={'2355':72.2,'1476':388.,'5457':29.75}
 
+class MissingMinutes(ValueError):
+    def __init__(self,tasks):
+        self.tasks=sorted(tasks)
+        super().__init__(f"missing {len(self.tasks)} stock-day minute inputs")
+
 def run_model(z,source,events,limits,minutes,rules_path):
     """All price arrays end on the signal date. Source fills are original shadow orders.
     Both paths rerun from 11/20 and compare every original source NAV/count.
@@ -61,7 +66,7 @@ def run_model(z,source,events,limits,minutes,rules_path):
     ref=refmatrix;Lo=L;valid=E&np.isfinite(O)&np.isfinite(H)&np.isfinite(Lo)&np.isfinite(C)&np.isfinite(U)&np.isfinite(F)&np.isfinite(ref)&(O>0)&(F>0)&(U>F)
     shadow=pd.DataFrame({'side_value':0.},index=ds);residual=pd.Series(0.,index=ds);reference_nav_seed=pd.Series(np.asarray(source_nav)+REFERENCE_ANCHOR-RAW_ANCHOR,index=[anchor,*ds]);index=D;expo=np.asarray(expo);rank=ranks;rrs={};core_counts={}
     context=dict(globals());context.update(locals());exec(Path(rules_path).read_text(),context)
-    out=[]
+    out=[];required_all=set()
     for route,s in SEEDS.items():
         context['inner_seed']=s['inner'];context['outer_seed']=SimpleNamespace(**s);context['outer_peak']=s['peak'];context['outer_mdd']=s['mdd']
         rec,tx,ev,au,q,basis,pending,stage,restored,prevmark,gap_done,amplified=context['run_recent'](route,.15,0,True,True,'flat',**context['KW'],allocation=('held_rs',.055,1.,1.8))
@@ -84,13 +89,15 @@ def run_model(z,source,events,limits,minutes,rules_path):
         daily,trades,orders,pos,blocked,missing,shortfall,conflict,snaps=context['run_recent_outer'](route,'repeat85','weak20','open',cap,15,.2,.1,.05,caps[:-1],floors[:-1])
         df=pd.DataFrame(daily,columns=['date','nav','cash','risk','recovery_value','names','target','gate','transfer','fee']).set_index('date')
         if missing or shortfall or (df.cash<-1e-9).any():raise ValueError('outer missing/shortfall/cash')
-        scale=3000000/s['nav'];rows=[];allholds=[];required=set()
+        scale=3000000/s['nav'];rows=[];allholds=[];required={(x['date'],str(x['code'])) for x in source['orders']}
         for d,pp in snaps:
             i=ix[d];h=[];nav=float(df.loc[d,'nav']);factor=float(df.loc[d,'risk']/cd.loc[d,'nav']*df.loc[d,'gate']);
             for c,v in hs[d].items():
                 if v<=1e-12:continue
                 required.add((d,c));pr=P[i,cols[c]]
-                if factor>0:h.append(dict(code=c,sleeve='core',quantity=v*factor*scale,mark=pr,weight=v*factor*pr/nav))
+                if factor>0:
+                    b=ct[(ct.code==c)&(ct.date<=d)&(ct.action=='BUY')];last_buy=b.iloc[-1] if len(b) else None
+                    h.append(dict(code=c,sleeve='core',quantity=v*factor*scale,mark=pr,weight=v*factor*pr/nav,last_buy_date=str(last_buy.date) if last_buy is not None else None,last_buy_price=float(last_buy.price) if last_buy is not None else None))
             for j,v in pp.items():
                 c=K[j];required.add((d,c));pr=P[i,j];h.append(dict(code=c,sleeve='recovery',quantity=v['q']*scale,mark=pr,weight=v['q']*pr/nav,entry_date=str(D[v['i']]),entry_price=float(v['buy']),stop=float(context['up'](v['cost']/v['q']*.9/SELL))))
             for x in day_orders(ct,d):required.add((d,str(x['code'])))
@@ -98,9 +105,19 @@ def run_model(z,source,events,limits,minutes,rules_path):
             rows.append(dict(date=d,nav=nav,nav_twd=nav*scale,outer_cash=float(df.loc[d,'cash'])*scale,estimated_cash=nav*(1-sum(x['weight'] for x in h))*scale,holdings=h,drawdown=nav/max(s['peak'],df.loc[:d,'nav'].max())-1,gate=int(df.loc[d,'gate']),target=float(df.loc[d,'target']),guard06_cap=float(caps[ds.index(d)]),guard10_floor=float(floors[ds.index(d)])))
         for d,c,action,pr,qty,cash,reason in orders:required.add((d,c))
         # No silent daily fallback when a core order or holding lacks minute evidence.
-        missing_minutes=sorted(required-set(minutes))
-        if missing_minutes:raise ValueError('required minute evidence missing '+str(missing_minutes[:5]))
-        out.append(dict(route=route,rows=rows,core_transactions=ct.to_dict('records'),recovery_transactions=[dict(date=d,code=c,action=a,price=pr,quantity=q,reason=why) for d,c,a,pr,q,_,why in orders],guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12}))
+        required_all.update(required)
+        for h in rows[-1]['holdings']:
+            c=h['code']
+            if h['sleeve']=='core' and basis.get(c,0)>0:
+                h.update(stop=float(context['up'](basis[c]*.85/SELL)),early_risk_active=True)
+        ctx=[]
+        for x in ct.to_dict('records'):
+            k=ds.index(x['date']);prior=anchor if k==0 else ds[k-1];start_risk=s['risk'] if k==0 else float(df.loc[prior,'risk']);eq=x['shares']*start_risk/cd.loc[prior,'nav']*float(g[k])*scale
+            ctx.append(dict(x,equivalent_shares=float(eq),source='frozen_core_overlay'))
+        rc=[dict(date=d,code=c,action=a,price=pr,quantity=q*scale,reason=why,source='frozen_recovery') for d,c,a,pr,q,_,why in orders]
+        out.append(dict(route=route,rows=rows,core_transactions=ctx,recovery_transactions=rc,guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12},outer_state=dict(nav=float(df.nav.iloc[-1]),cash=float(df.cash.iloc[-1]),risk=float(df.risk.iloc[-1]),recovery_names=len(pos),core_count=int(core_counts[route][-1])),next_recovery_candidates=[dict(code=c,allocation_fraction=float(e['allocation_fraction'])/4) for e in events if e['date']==ds[-1] and e['accepted'] for c in e['ranked']]))
+    missing_minutes=required_all-set(minutes)
+    if missing_minutes:raise MissingMinutes(missing_minutes)
     return dict(schema=1,model='Guard10-B',scope='frozen_order_conditional_replay',anchor=anchor,signal_date=ds[-1],trade_date=nxt,execution_ready=False,independent_core_verified=False,orders_published=False,paths=out)
 
 def day_orders(ct,d):return ct[ct.date==d].to_dict('records')
