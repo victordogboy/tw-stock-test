@@ -15,3 +15,5 @@ test('published plan cannot pass with false freshness or execution status',()=>{
   assert.equal(v.paths[1].positions.filter(x=>x.action==='HOLD_WITH_STOP').length,4);
  }
 });
+
+test('current simple core holdings preserve conditional group risk',()=>{const read=p=>JSON.parse(fs.readFileSync(p,'utf8')),dir='public/r1494a/guard-b/';const p=read(dir+'original-forward.json'),i=read(dir+'integer-continuation.json'),n=read(dir+'next-session.json'),s=read('public/r1494a/c31/forward.json'),c=read('public/r1494a/c26/data/forward-status.json'),r=read(dir+'recovery-forward.json'),a=read(dir+'audit-20261207.json');if(c.full_market_last_verified!=='2026-12-04'||i.status!=='conditional_integer_ledger_ready')return;const x=buildActionPlan(p,i,n,s,c,r,a),core=x.paths[1].positions.filter(h=>h.sleeve==='core');assert.equal(core.filter(h=>h.action==='CORE_CONDITIONAL_HOLD').length,3);assert.equal(core.filter(h=>h.core_preopen.group_candidate).length,2);assert.equal(x.execution_ready,false);});

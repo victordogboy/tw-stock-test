@@ -297,15 +297,15 @@ async function guardActionBook(){
   const close=m.positions.filter(h=>h.action==='SELL_STOP_OR_CLOSE_IF_TRADABLE');
   const incomplete=m.positions.filter(h=>h.action==='CORE_ACTION_REQUIRES_RECONCILIATION');
   el('guardActionTitle').textContent=p.trade_date+' 買賣動作（模型）';
-  el('guardActionStatus').textContent='正式委託未驗證｜新增買入：'+(p.no_new_entry_signal?'無新增訊號':'有條件候選，未完成撮合')+'｜新復甦開盤待賣：'+sells.length+' 檔｜新復甦到期退出：'+close.length+' 檔｜核心完整風控未核實 '+m.positions.filter(h=>h.sleeve==='core').length+' 檔';
+  el('guardActionStatus').textContent='正式委託未驗證｜新增買入：'+(p.no_new_entry_signal?'無新增訊號':'有條件候選，未完成撮合')+'｜新復甦開盤待賣：'+sells.length+' 檔｜新復甦到期退出：'+close.length+' 檔｜核心條件續抱 '+m.positions.filter(h=>h.action==='CORE_CONDITIONAL_HOLD').length+' 檔｜其餘待核 '+m.positions.filter(h=>h.sleeve==='core'&&h.action!=='CORE_CONDITIONAL_HOLD').length+' 檔';
   el('guardActionCash').textContent='模型資產 '+cashfmt(m.model_nav)+' 元｜模型現金 '+cashfmt(m.model_cash)+' 元';
-  const labels={HOLD_WITH_STOP:'續抱／觸價停損',SELL_OPEN_IF_TRADABLE:'開盤可成交則賣',SELL_STOP_OR_CLOSE_IF_TRADABLE:'停損或到期收盤賣',SOURCE_HOLD_CORE_RISK_INCOMPLETE:'共用核心續抱（風控未齊）',CORE_ACTION_REQUIRES_RECONCILIATION:'核心動作待驗證'};
+  const labels={CORE_CONDITIONAL_HOLD:'條件續抱／盤中風控',HOLD_WITH_STOP:'續抱／觸價停損',SELL_OPEN_IF_TRADABLE:'開盤可成交則賣',SELL_STOP_OR_CLOSE_IF_TRADABLE:'停損或到期收盤賣',SOURCE_HOLD_CORE_RISK_INCOMPLETE:'共用核心續抱（風控未齊）',CORE_ACTION_REQUIRES_RECONCILIATION:'核心動作待驗證'};
   const reason={market_failure:'市場失敗',slot_guard:'名額保護',stop:'前次停損未成交',time:'持有期限'};
-  const rows=m.positions.map(h=>[h.code+' '+(names[h.code]||''),h.sleeve==='core'?'核心':'新復甦',labels[h.action]||'待核對',h.shares,Number(h.base_stop).toFixed(2),h.sleeve==='core'?'基礎停損參考；完整提前風控待驗':(h.open_reason?reason[h.open_reason]:'開盤跳空／盤中觸價；第'+h.next_holding_session+'/15交易日')+'；跌停不得假設成交']);
+  const rows=m.positions.map(h=>[h.code+' '+(names[h.code]||''),h.sleeve==='core'?'核心':'新復甦',labels[h.action]||'待核對',h.shares,Number(h.base_stop).toFixed(2),h.action==='CORE_CONDITIONAL_HOLD'?(h.core_preopen.group_candidate?'開盤群組條件成立才減碼25%；其餘依基礎停損':'基礎停損；本次非群組減碼候選'):h.sleeve==='core'?'基礎停損參考；完整提前風控待驗':(h.open_reason?reason[h.open_reason]:'開盤跳空／盤中觸價；第'+h.next_holding_session+'/15交易日')+'；跌停不得假設成交']);
   for(const h of p.core_candidates)rows.push([h.code+' '+(names[h.code]||''),'共用核心候選',h.method,'待撮合',h.stop??'—','原策略候選，非正式委託']);
   for(const h of p.recovery_candidates)rows.push([h.code+' '+(names[h.code]||''),'新復甦候選','開盤條件候選','待撮合','—','未完成整戶撮合']);
   auditTable('guardActionTable',['股票','策略','模型動作','股數','停損參考','退出條件'],rows);
-  el('guardActionNote').textContent='新復甦模型依原規則計算市場失敗、名額、到期及待賣；核心與原反彈仍非完整獨立發單，不能將無新增訊號解讀為全戶無賣單。'+(incomplete.length?' 核心 '+incomplete.length+' 檔存在待核對動作。':'');
+  el('guardActionNote').textContent='單次進場且未經額外風控的核心持股可判定基礎停損與群組條件：至少50%核心市值的股票開盤較官方參考價跌1.5%以上；其中原本虧損且跳空符合的股票，開盤再跌1%且保護價高於基礎停損時，依原規則減碼25%。實際開盤價尚未知；模型不是正式委託，不能將條件續抱視為全日無賣單。'+(incomplete.length?' 核心 '+incomplete.length+' 檔存在待核對動作。':'');
   el('guardActionDownload').href=new URL('./action-plan.json',import.meta.url);
  }catch(e){if(gen!==guardActionGen)return;el('guardActionTitle').textContent='今日買賣動作｜未通過';el('guardActionStatus').textContent='禁止將舊資料視為最新操作：'+String(e.message);}
 }

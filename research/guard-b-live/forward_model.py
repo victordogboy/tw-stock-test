@@ -135,7 +135,17 @@ def run_model(z,source,events,limits,minutes,rules_path):
             if any(abs(marks[x['code']]-x['price'])>1e-5 for x in fills):continue
             open_execution_evidence.append(dict(date=d,marks=marks,orders=[[x['code'],x['action'],x['price']] for x in fills]))
         recovery_exit_state=[dict(code=str(K[j]),pending=str(v['pending']),signal_date=str(v['signal'])) for j,v in pos.items()]
-        out.append(dict(route=route,rows=rows,open_execution_evidence=open_execution_evidence,core_transactions=ctx,recovery_transactions=rc,recovery_exit_state=recovery_exit_state,guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12},outer_state=dict(nav=float(df.nav.iloc[-1]),cash=float(df.cash.iloc[-1]),risk=float(df.risk.iloc[-1]),recovery_names=len(pos),core_count=int(core_counts[route][-1])),next_recovery_candidates=[dict(code=c,allocation_fraction=float(e['allocation_fraction'])/4) for e in events if e['date']==ds[-1] and e['accepted'] for c in e['ranked']]))
+        # Prior-close state only. Complex lifecycles remain unresolved.
+        preopen_holdings=[]
+        simple=not ev and not any(v>1e-12 for v in pending.values())
+        for h in rows[-1]['holdings']:
+            if h['sleeve']!='core':continue
+            c=h['code'];j=cols[c];i=I[-1];buys=ct[(ct.code==c)&(ct.action=='BUY')]
+            if len(buys)!=1 or len(ct[(ct.code==c)&(ct.action=='SELL')]) or c not in prevmark or not np.isfinite([prevmark.get(c,np.nan),rs5[i,j],rs5[i-1,j],C[i,j],C[i-1,j]]).all() or C[i-1,j]<=0:
+                simple=False;continue
+            preopen_holdings.append(dict(code=c,net_mark=float(prevmark[c]),rs5=float(rs5[i,j]),rs5_decay=float(rs5[i,j]-rs5[i-1,j]),prior_return=float(C[i,j]/C[i-1,j]-1),entry_date=h['last_buy_date'],entry_price=h['last_buy_price']))
+        core_preopen_state=dict(date=ds[-1],simple_lifecycle=bool(simple),holdings=preopen_holdings,source='current_frozen_replay')
+        out.append(dict(route=route,rows=rows,core_preopen_state=core_preopen_state,open_execution_evidence=open_execution_evidence,core_transactions=ctx,recovery_transactions=rc,recovery_exit_state=recovery_exit_state,guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12},outer_state=dict(nav=float(df.nav.iloc[-1]),cash=float(df.cash.iloc[-1]),risk=float(df.risk.iloc[-1]),recovery_names=len(pos),core_count=int(core_counts[route][-1])),next_recovery_candidates=[dict(code=c,allocation_fraction=float(e['allocation_fraction'])/4) for e in events if e['date']==ds[-1] and e['accepted'] for c in e['ranked']]))
     missing_minutes=required_all-set(minutes)
     if missing_minutes:raise MissingMinutes(missing_minutes)
     return dict(schema=1,model='Guard10-B',scope='frozen_order_conditional_replay',anchor=anchor,signal_date=ds[-1],trade_date=nxt,execution_ready=False,independent_core_verified=False,orders_published=False,paths=out)

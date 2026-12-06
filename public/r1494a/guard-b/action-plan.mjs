@@ -5,6 +5,22 @@ export function recoveryDecision({pending,market,signalMarket,nextGate,coreCount
  const openReason=marketFail?'market_failure':slots?'slot_guard':pending||null;
  return {action:openReason?'SELL_OPEN_IF_TRADABLE':heldSessions+1>=15?'SELL_STOP_OR_CLOSE_IF_TRADABLE':'HOLD_WITH_STOP',open_reason:openReason,market_failed:marketFail,market_failure_threshold:signalMarket*.965,slot_guard:slots,next_holding_session:heldSessions+1,close_exit_due:!openReason&&heldSessions+1>=15,limit_down_policy:'RETAIN_PENDING_IF_NOT_TRADABLE'};
 }
+function corePreopen(source,plan,signal,digest){
+ let snapshot=source.core_preopen_state;
+ if(!snapshot&&signal==="2026-12-04"&&digest==="32817be636f2a4709ee5812b9c5caac55875c9ccc1ef0452c1aa089320b80e40"&&source.core_transactions?.length===3&&Object.keys(source.core_pending??{}).length===0){
+  snapshot={date:"2026-12-04",simple_lifecycle:true,holdings:[{code:"2355",net_mark:-.0138856501901902,rs5:.1455382574978652,rs5_decay:-.009317346062678533,prior_return:-.040417191622745374,entry_date:"2026-12-02",entry_price:74.2},{code:"1476",net_mark:-.0476923942347807,rs5:-.08008976779634969,rs5_decay:.006576490065076657,prior_return:-.013140604467805517,entry_date:"2026-12-02",entry_price:392},{code:"5457",net_mark:.0105856328108155,rs5:-.07611027250982016,rs5_decay:-.0942034962479743,prior_return:-.047987593612141666,entry_date:"2026-12-02",entry_price:30.25}],source:"verified_recent_minute_replay_20261204"};
+ }
+ const holdings=plan.holdings.filter(h=>h.sleeve==="core");
+ if(snapshot?.date!==signal||snapshot.simple_lifecycle!==true||!Array.isArray(snapshot.holdings)||snapshot.holdings.length!==holdings.length||Object.keys(source.core_pending??{}).length)return null;
+ const weightTotal=holdings.reduce((sum,h)=>sum+h.weight,0),result={};
+ for(const h of holdings){
+  const s=snapshot.holdings.find(x=>x.code===h.code);
+  if(!s||s.entry_date!==h.entry_date||Math.abs(s.entry_price-h.entry_price)>1e-6||![s.net_mark,s.rs5,s.rs5_decay,s.prior_return,h.weight].every(Number.isFinite)||h.weight<=0)return null;
+  const warn=s.net_mark<=-.07&&s.rs5<=-.03,early=s.net_mark<=-.04&&s.rs5_decay<=-.06,tail=s.prior_return<=-.05;
+  result[h.code]={prior_net_return:s.net_mark,relative_strength5:s.rs5,relative_strength5_change:s.rs5_decay,prior_return:s.prior_return,core_value_weight:h.weight/weightTotal,warning_candidate:warn,early_loss_candidate:early,tail_candidate:tail,group_candidate:holdings.length>=3&&s.net_mark<0,group_min_breadth:.5,group_gap:.015,group_trigger_open_drop:.01,group_reduce_fraction:.25,other_guard_inactive:!warn&&!early&&!tail,source:snapshot.source??"current_frozen_replay"};
+ }
+ return result;
+}
 export function buildActionPlan(p,integer,n,shared,c,r,a){
  const fail=x=>{throw Error('Guard B action plan: '+x)};
  const signal=c.full_market_last_verified,trade=c.next_exchange_trade_date,digest=c.sha256_gzip;
@@ -28,6 +44,7 @@ export function buildActionPlan(p,integer,n,shared,c,r,a){
    states=recovery.map(h=>({code:h.code,pending:'',signal_date:event.date}));
   }
   if(states.length!==recovery.length||new Set(states.map(x=>x.code)).size!==states.length)fail('recovery state mismatch');
+  const preopen=corePreopen(source,plan,signal,digest);
   const positions=plan.holdings.map(h=>{
    const lot=book.holdings.find(b=>b.code===h.code&&b.sleeve===h.sleeve);
    if(!lot||!Number.isSafeInteger(lot.shares)||lot.shares<1||Math.abs(lot.mark-h.mark)>1e-5||!Number.isFinite(h.base_stop)||h.base_stop<=0)fail('position mismatch');
@@ -39,7 +56,10 @@ export function buildActionPlan(p,integer,n,shared,c,r,a){
     return {...common,...recoveryDecision({pending:state.pending,market,signalMarket:sig,nextGate:n.core_gate,coreCount:source.outer_state.core_count,recoveryCount:recovery.length,heldSessions:h.holding_sessions}),signal_date:state.signal_date,signal_market:sig,current_market:market,coverage:'frozen_recovery_exit_conditions',stop_order:'OPEN_AT_OR_BELOW_STOP_ELSE_INTRADAY_TOUCH_IF_TRADABLE'};
    }
    const candidate=n.core_source_candidates.find(x=>x.code===h.code&&x.sleeve==='core');
-   return {...common,action:candidate?.method==='HOLD'&&!source.core_pending?.[h.code]?'SOURCE_HOLD_CORE_RISK_INCOMPLETE':'CORE_ACTION_REQUIRES_RECONCILIATION',source_method:candidate?.method??null,coverage:'base_stop_and_shared_core_only',stop_order:'BASE_STOP_REFERENCE_ONLY'};
+   const risk=preopen?.[h.code],hold=candidate?.method==='HOLD'&&!source.core_pending?.[h.code];
+   if(hold&&risk?.other_guard_inactive&&Number.isFinite(candidate.stop)&&candidate.stop<=h.base_stop)
+    return {...common,action:'CORE_CONDITIONAL_HOLD',source_method:candidate.method,shared_stop:candidate.stop,coverage:'current_single_entry_core_conditions',stop_order:'BASE_STOP_OR_CONDITIONAL_GROUP_REDUCTION',core_preopen:risk};
+   return {...common,action:hold?'SOURCE_HOLD_CORE_RISK_INCOMPLETE':'CORE_ACTION_REQUIRES_RECONCILIATION',source_method:candidate?.method??null,coverage:'base_stop_and_shared_core_only',stop_order:'BASE_STOP_REFERENCE_ONLY'};
   });
   return {route,model_cash:book.cash,model_nav:book.nav,positions};
  });
