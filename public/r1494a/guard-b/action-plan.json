@@ -86,7 +86,7 @@
           "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
           "signal_date": "2026-11-26",
           "signal_market": 3.5830643504760524,
-          "current_market": 3.8799537950399947,
+          "current_market": 3.8799537950399943,
           "coverage": "frozen_recovery_exit_conditions",
           "stop_order": "OPEN_AT_OR_BELOW_STOP_ELSE_INTRADAY_TOUCH_IF_TRADABLE"
         },
@@ -110,7 +110,7 @@
           "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
           "signal_date": "2026-11-26",
           "signal_market": 3.5830643504760524,
-          "current_market": 3.8799537950399947,
+          "current_market": 3.8799537950399943,
           "coverage": "frozen_recovery_exit_conditions",
           "stop_order": "OPEN_AT_OR_BELOW_STOP_ELSE_INTRADAY_TOUCH_IF_TRADABLE"
         },
@@ -134,7 +134,7 @@
           "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
           "signal_date": "2026-11-26",
           "signal_market": 3.5830643504760524,
-          "current_market": 3.8799537950399947,
+          "current_market": 3.8799537950399943,
           "coverage": "frozen_recovery_exit_conditions",
           "stop_order": "OPEN_AT_OR_BELOW_STOP_ELSE_INTRADAY_TOUCH_IF_TRADABLE"
         },
@@ -158,7 +158,7 @@
           "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
           "signal_date": "2026-11-26",
           "signal_market": 3.5830643504760524,
-          "current_market": 3.8799537950399947,
+          "current_market": 3.8799537950399943,
           "coverage": "frozen_recovery_exit_conditions",
           "stop_order": "OPEN_AT_OR_BELOW_STOP_ELSE_INTRADAY_TOUCH_IF_TRADABLE"
         }
@@ -234,7 +234,7 @@
           "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
           "signal_date": "2026-11-26",
           "signal_market": 3.5830643504760524,
-          "current_market": 3.8799537950399947,
+          "current_market": 3.8799537950399943,
           "coverage": "frozen_recovery_exit_conditions",
           "stop_order": "OPEN_AT_OR_BELOW_STOP_ELSE_INTRADAY_TOUCH_IF_TRADABLE"
         },
@@ -258,7 +258,7 @@
           "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
           "signal_date": "2026-11-26",
           "signal_market": 3.5830643504760524,
-          "current_market": 3.8799537950399947,
+          "current_market": 3.8799537950399943,
           "coverage": "frozen_recovery_exit_conditions",
           "stop_order": "OPEN_AT_OR_BELOW_STOP_ELSE_INTRADAY_TOUCH_IF_TRADABLE"
         },
@@ -282,7 +282,7 @@
           "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
           "signal_date": "2026-11-26",
           "signal_market": 3.5830643504760524,
-          "current_market": 3.8799537950399947,
+          "current_market": 3.8799537950399943,
           "coverage": "frozen_recovery_exit_conditions",
           "stop_order": "OPEN_AT_OR_BELOW_STOP_ELSE_INTRADAY_TOUCH_IF_TRADABLE"
         },
@@ -306,7 +306,7 @@
           "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
           "signal_date": "2026-11-26",
           "signal_market": 3.5830643504760524,
-          "current_market": 3.8799537950399947,
+          "current_market": 3.8799537950399943,
           "coverage": "frozen_recovery_exit_conditions",
           "stop_order": "OPEN_AT_OR_BELOW_STOP_ELSE_INTRADAY_TOUCH_IF_TRADABLE"
         }
