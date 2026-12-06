@@ -12,6 +12,7 @@ on:
       - 'research/a56-live/**'
       - 'research/c30-live/**'
       - 'research/c31-live/**'
+      - 'research/guard-b-live/recovery_signals.py'
       - 'public/r1494a/c31/dashboard.mjs'
       - 'public/r1494a/c30/runtime-manifest.json'
       - 'tests/c26-forward-stage.test.mjs'
@@ -190,6 +191,29 @@ jobs:
           fs.writeFileSync(file,JSON.stringify(p));
           JS
           fi
+      - name: Compute Guard B original recovery signals on the verified shared feed
+        id: guard_b_recovery
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          source=public/r1494a/c31/forward.json
+          if [ -f .c26-private/c31-forward.json ]; then source=.c26-private/c31-forward.json; fi
+          if node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const path='public/r1494a/guard-b/recovery-forward.json';
+          const c=JSON.parse(fs.readFileSync('public/r1494a/c26/data/forward-status.json'));
+          const p=fs.existsSync(path)?JSON.parse(fs.readFileSync(path)):null;
+          process.exit(p?.signal_date===c.full_market_last_verified&&p?.trade_date===c.next_exchange_trade_date&&p?.source_sha256===c.sha256_gzip&&p?.original_checkpoint_parity===true?0:1);
+          JS
+          then
+            echo 'Guard B recovery signal already checked'
+            exit 0
+          fi
+          node research/c30-live/restore-runtime.mjs "$work/runtime.tgz"
+          tar -xOzf "$work/runtime.tgz" ./market/history.csv.gz > "$work/history.csv.gz"
+          python research/guard-b-live/recovery_signals.py "$work/history.csv.gz" .c26-private/forward-eod.json.gz public/r1494a/c26/data/forward-status.json "$source" .c26-private/guard-b-recovery-forward.json
       - name: Persist and verify private source cache
         id: persist
         continue-on-error: true
@@ -271,6 +295,17 @@ jobs:
           JS
               git add public/r1494a/c31/forward.json
               if [ -d public/r1494a/c31/plans ]; then git add public/r1494a/c31/plans; fi
+            fi
+            if [ "${{ steps.guard_b_recovery.outcome }}" = success ] && [ -f .c26-private/guard-b-recovery-forward.json ]; then
+              node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const src='.c26-private/guard-b-recovery-forward.json', dest='public/r1494a/guard-b/recovery-forward.json';
+          const p=JSON.parse(fs.readFileSync(src)), c=JSON.parse(fs.readFileSync('public/r1494a/c26/data/forward-status.json'));
+          const old=fs.existsSync(dest)?JSON.parse(fs.readFileSync(dest)):null;
+          if(p.scope!=='frozen_recovery_signal_only'||p.original_checkpoint_parity!==true||p.execution_ready!==false||p.orders_published!==false||p.signal_date!==c.full_market_last_verified||p.trade_date!==c.next_exchange_trade_date||p.source_sha256!==c.sha256_gzip)throw Error('Guard B recovery report mismatch');
+          if(!old||p.signal_date>=old.signal_date)fs.copyFileSync(src,dest);
+          JS
+              git add public/r1494a/guard-b/recovery-forward.json
             fi
             if git diff --cached --quiet; then exit 0; fi
             git commit -m "Update C26 source and audited model (replay: $MODEL_OUTCOME)"
