@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "model": "Guard10-B",
+  "status": "conditional_checkpoint_blocked",
+  "anchor": "2026-11-20",
+  "market_as_of": "2026-12-04",
+  "market_next_session": "2026-12-07",
+  "guard_checkpoint_as_of": "2026-12-04",
+  "guard_checkpoint_trade_date": "2026-12-07",
+  "missing_replay_sessions": [],
+  "missing_calendar_dates": [],
+  "minute_audit": {
+    "sessions": 34,
+    "ohlc_match": 34,
+    "bars": 7666,
+    "base_stop_hits": 0,
+    "evidence_sha256": "1491c21063b61e06088db8d0d7ea7cf2501fa530d3eec56da380a371a79ad04f",
+    "audit_sha256": "22ef49aea6f162be39e6d6b9849e8175080892651067672165e4c88bb421c656",
+    "minute_paths_same_daily_replay": true
+  },
+  "candidate_checks": [
+    {
+      "code": "2355",
+      "trigger": 72.2,
+      "trigger_ok": true,
+      "source_ok": true,
+      "price_touched": true,
+      "minute_evidence": true,
+      "source_status": "BUY_OPEN"
+    },
+    {
+      "code": "1476",
+      "trigger": 388,
+      "trigger_ok": true,
+      "source_ok": true,
+      "price_touched": true,
+      "minute_evidence": true,
+      "source_status": "BUY_OPEN"
+    },
+    {
+      "code": "5457",
+      "trigger": 29.75,
+      "trigger_ok": true,
+      "source_ok": true,
+      "price_touched": true,
+      "minute_evidence": true,
+      "source_status": "BUY_OPEN"
+    },
+    {
+      "code": "2412",
+      "trigger": 162.5,
+      "trigger_ok": true,
+      "source_ok": true,
+      "price_touched": true,
+      "minute_evidence": false,
+      "source_status": "NO_SOURCE_INTENT"
+    },
+    {
+      "code": "2618",
+      "trigger": 48.15,
+      "trigger_ok": true,
+      "source_ok": true,
+      "price_touched": false,
+      "minute_evidence": true,
+      "source_status": "NOT_FILLED"
+    },
+    {
+      "code": "2323",
+      "trigger": 11.9,
+      "trigger_ok": true,
+      "source_ok": true,
+      "price_touched": true,
+      "minute_evidence": false,
+      "source_status": "NO_SOURCE_INTENT"
+    },
+    {
+      "code": "3044",
+      "trigger": 532,
+      "trigger_ok": true,
+      "source_ok": true,
+      "price_touched": true,
+      "minute_evidence": false,
+      "source_status": "NO_SOURCE_INTENT"
+    },
+    {
+      "code": "1802",
+      "trigger": 68.9,
+      "trigger_ok": true,
+      "source_ok": true,
+      "price_touched": true,
+      "minute_evidence": false,
+      "source_status": "NO_SOURCE_INTENT"
+    }
+  ],
+  "unallocated_touched_candidates": [
+    "2412",
+    "2323",
+    "3044",
+    "1802"
+  ],
+  "missing_official_limit_pairs": 80,
+  "missing_eligibility_dates": 9,
+  "issues": [
+    "candidate_priority_not_reconciled",
+    "official_limit_prices_missing",
+    "historical_futures_eligibility_missing",
+    "independent_guard_engine_missing",
+    "physical_account_not_reconciled"
+  ],
+  "conditional_only": true,
+  "orders_published": false,
+  "execution_ready": false,
+  "independent_replay_available": false
+}
