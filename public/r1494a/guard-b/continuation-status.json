@@ -98,12 +98,17 @@
     "3044",
     "1802"
   ],
-  "missing_official_limit_pairs": 80,
-  "price_limit_audit": null,
+  "missing_official_limit_pairs": 0,
+  "price_limit_audit": {
+    "received": 80,
+    "matched": 80,
+    "expected": 80,
+    "checked_date": "2026-12-06",
+    "all_estimates_matched": true
+  },
   "missing_eligibility_dates": 9,
   "issues": [
     "candidate_priority_not_reconciled",
-    "official_limit_prices_missing",
     "historical_futures_eligibility_missing",
     "independent_guard_engine_missing",
     "physical_account_not_reconciled"

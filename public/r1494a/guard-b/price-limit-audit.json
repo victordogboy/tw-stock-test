@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "checked_date": "2026-12-06",
+  "source": "FinMind TaiwanStockPriceLimit",
+  "expected": 80,
+  "received": 80,
+  "matched": 80,
+  "results": [
+    {
+      "code": "1476",
+      "received": 10,
+      "missing_dates": [],
+      "match": true,
+      "status": "matched"
+    },
+    {
+      "code": "2355",
+      "received": 10,
+      "missing_dates": [],
+      "match": true,
+      "status": "matched"
+    },
+    {
+      "code": "2492",
+      "received": 10,
+      "missing_dates": [],
+      "match": true,
+      "status": "matched"
+    },
+    {
+      "code": "2618",
+      "received": 10,
+      "missing_dates": [],
+      "match": true,
+      "status": "matched"
+    },
+    {
+      "code": "3189",
+      "received": 10,
+      "missing_dates": [],
+      "match": true,
+      "status": "matched"
+    },
+    {
+      "code": "3532",
+      "received": 10,
+      "missing_dates": [],
+      "match": true,
+      "status": "matched"
+    },
+    {
+      "code": "5457",
+      "received": 10,
+      "missing_dates": [],
+      "match": true,
+      "status": "matched"
+    },
+    {
+      "code": "6173",
+      "received": 10,
+      "missing_dates": [],
+      "match": true,
+      "status": "matched"
+    }
+  ],
+  "all_estimates_matched": true,
+  "raw_published": false
+}
