@@ -11,3 +11,16 @@ test('cross-sleeve cap and passive drift',()=>{let r=run([event('a',0,'1111','co
 test('limit-up and limit-down constraints',()=>{let r=run([event('a',0,'1111','core','BUY',20,100),event('b',1,'1111','core','SELL',20,90,{},90,110)],{'1111':90});assert.equal(r.orders[1].status,'blocked');assert.equal(r.daily[0].holdings[0].shares,20);r=run([event('a',0,'1111','core','BUY',10,110)],{});assert.equal(r.daily[0].cash,10000);});
 test('eight-name hard cap',()=>{let marks={},es=[];for(let k=0;k<9;k++){let code=String(1100+k);marks[code]=100;es.push(event('a'+k,k,code,'core','BUY',1,100,{...marks}));}assert.equal(run(es,marks).orders.at(-1).reason,'position_count');});
 test('oversell, unordered execution and missing causal marks rejected',()=>{assert.throws(()=>run([event('a',0,'1111','core','SELL',1,100)],{}));assert.throws(()=>run([event('a',0,'1111','core','BUY',1,100),event('b',0,'1111','side','BUY',1,100)],{'1111':100}));assert.throws(()=>run([event('a',0,'1111','core','BUY',1,100),event('b',1,'2222','recovery','BUY',1,100)],{'1111':100,'2222':100}));});
+
+test('sell intent persists across unobserved days, locked retries, partial retries and eventual fill',()=>{
+ const input={"anchor":"2026-11-20","seed":10000,"days":[{"date":"2026-11-23","events":[{"id":"buy","sequence":0,"code":"1111","sleeve":"core","action":"BUY","price":100,"lower":90,"upper":110,"marks":{"1111":100},"shares":20}],"marks":{"1111":100}},{"date":"2026-11-24","events":[{"id":"stop","sequence":0,"code":"1111","sleeve":"core","action":"SELL","price":90,"lower":90,"upper":110,"marks":{"1111":90},"shares":20}],"marks":{"1111":90}},{"date":"2026-11-25","events":[],"marks":{"1111":95}},{"date":"2026-11-26","events":[{"id":"retry1","sequence":0,"code":"1111","sleeve":"core","action":"SELL","price":90,"lower":90,"upper":110,"marks":{"1111":90},"shares":20,"retry_of":"2026-11-24:stop"}],"marks":{"1111":90}},{"date":"2026-11-27","events":[{"id":"retry2","sequence":0,"code":"1111","sleeve":"core","action":"SELL","price":100,"lower":90,"upper":110,"marks":{"1111":100},"shares":10,"retry_of":"2026-11-24:stop"}],"marks":{"1111":100}},{"date":"2026-11-30","events":[{"id":"retry3","sequence":0,"code":"1111","sleeve":"core","action":"SELL","price":100,"lower":90,"upper":110,"marks":{"1111":100},"shares":10,"retry_of":"2026-11-24:stop"}],"marks":{}}]};const r=replayPhysical(input);
+ assert.equal(r.daily[1].pending_sells[0].shares,20);
+ assert.equal(r.daily[2].pending_sells[0].shares,20);
+ assert.equal(r.daily[2].holdings[0].shares,20);
+ assert.equal(r.daily[3].pending_sells[0].last_attempt_date,'2026-11-26');
+ assert.equal(r.daily[4].pending_sells[0].shares,10);
+ assert.equal(r.pending_sells.length,0);assert.equal(r.daily.at(-1).holdings.length,0);
+ for(const change of [d=>{delete d[3].events[0].retry_of},d=>{d[3].events[0].retry_of='wrong'},d=>{d[3].events[0].shares=21}]){
+  const x=JSON.parse(JSON.stringify(input));change(x.days);assert.throws(()=>replayPhysical(x));
+ }
+});
