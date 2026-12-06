@@ -33,6 +33,6 @@ for(const code of Object.keys(expected)){
  }catch{results.push({code,received:0,match:false,status:'source_or_validation_error'})}
  await new Promise(r=>setTimeout(r,1100));
 }
-const report={schema:1,source:'FinMind TaiwanStockPriceLimit',expected:80,received:results.reduce((s,r)=>s+r.received,0),matched:results.filter(r=>r.match).length*10,results,all_estimates_matched:results.every(r=>r.match),raw_published:false};
+const report={schema:1,checked_date:new Date().toISOString().slice(0,10),source:'FinMind TaiwanStockPriceLimit',expected:80,received:results.reduce((s,r)=>s+r.received,0),matched:results.filter(r=>r.match).length*10,results,all_estimates_matched:results.every(r=>r.match),raw_published:false};
 fs.writeFileSync('public/r1494a/guard-b/price-limit-audit.json',JSON.stringify(report,null,2)+'\n');
 console.log('Guard B price-limit audit:',JSON.stringify({received:report.received,matched:report.matched,expected:80}));
