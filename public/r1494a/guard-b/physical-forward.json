@@ -538,6 +538,7 @@
           "reason": "not_touched"
         }
       ],
+      "pending_sells": [],
       "route": "OHLC"
     },
     {
@@ -1065,6 +1066,7 @@
           "reason": "not_touched"
         }
       ],
+      "pending_sells": [],
       "route": "OLHC"
     }
   ]
