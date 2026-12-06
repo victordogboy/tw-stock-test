@@ -339,6 +339,8 @@ jobs:
             fi
             if [ -f public/r1494a/guard-b/original-forward.json ]; then
               if node research/guard-b-live/publish-next-session.mjs; then
+                node research/guard-b-live/publish-integer-continuation.mjs
+                git add public/r1494a/guard-b/integer-continuation.json
                 if [ -f public/r1494a/guard-b/next-session.json ]; then
                   git add public/r1494a/guard-b/next-session.json public/r1494a/guard-b/plans
                 fi

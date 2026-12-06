@@ -111,6 +111,9 @@ def main():
             x['conditional_allocation_max_twd']=max(0.,min(x['allocation_fraction']*4*state['nav'],state['cash']-.20*state['nav'],state['cash']))/4*last['nav_twd']/state['nav']
         path['next_recovery_allowed_by_inventory']=not state['recovery_names'] and (not nextgate or state['core_count']<=4)
     result.update(source_sha256=cov['sha256_gzip'],original_checkpoint_parity=True,minute_stock_days=len(minutes),price_limit_pairs=len(limits),next_core_source=dict(gate=nextgate,outer_target=plan['outer_next_target'],candidates=plan['candidates'],reversal_watch=plan['reversal_watch']),limits_verified_against_vendor=True,original_side_replay_supported=False,physical_account_verified=False)
+    # Publish only the bounds associated with model fills, never full vendor history.
+    fill_pairs={(x['date'],str(x['code'])) for path in result['paths'] for x in [*path['core_transactions'],*path['recovery_transactions']]}
+    result['fill_limit_evidence']=[dict(date=d,code=c,lower=limits[d,c][2],upper=limits[d,c][1]) for d,c in sorted(fill_pairs)]
     a.output.write_text(json.dumps(result,allow_nan=False,separators=(',',':'))+'\n')
     print('Guard B original-rule conditional replay:',result['signal_date'],'next:',nxt,'minute stock-days:',len(minutes),'dual-path historical parity passed')
 
