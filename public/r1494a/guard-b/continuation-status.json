@@ -180,7 +180,8 @@
     "checked_date": "2026-12-06",
     "all_estimates_matched": true
   },
-  "missing_eligibility_dates": 9,
+  "missing_eligibility_dates": 0,
+  "full_dynamic_catalog_verified": false,
   "futures_observation_audit": {
     "schema": 1,
     "checked_date": "2026-12-06",
@@ -269,7 +270,7 @@
     ]
   },
   "issues": [
-    "historical_futures_eligibility_missing",
+    "dynamic_universe_not_revalidated",
     "independent_guard_engine_missing",
     "physical_account_not_reconciled"
   ],
