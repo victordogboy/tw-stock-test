@@ -61,7 +61,7 @@ jobs:
           const guardPath='public/r1494a/guard-b/original-forward.json';
           let guard=null;
           try { guard=readJson(guardPath); } catch {}
-          const guardCurrent=guard?.scope==='frozen_order_conditional_replay'&&guard?.signal_date===coverage.full_market_last_verified&&guard?.trade_date===coverage.next_exchange_trade_date&&guard?.source_sha256===coverage.sha256_gzip&&guard?.original_checkpoint_parity===true&&guard?.paths?.length===2;
+          const guardCurrent=guard?.scope==='frozen_order_conditional_replay'&&guard?.signal_date===coverage.full_market_last_verified&&guard?.trade_date===coverage.next_exchange_trade_date&&guard?.source_sha256===coverage.sha256_gzip&&guard?.original_checkpoint_parity===true&&guard?.paths?.length===2&&guard.paths.every(x=>Array.isArray(x.recovery_exit_state))&&Array.isArray(guard.fill_limit_evidence);
           let decision=refreshDecision({event:process.env.EVENT_NAME,cron:process.env.CRON,queue,status,c30,c31});
           // Guard B has its own retry requirement even when the other accounts are current.
           // Retry the expensive conditional replay once per scheduled hour, not every 15 minutes.
@@ -218,7 +218,7 @@ jobs:
           const path='public/r1494a/guard-b/original-forward.json';
           const c=JSON.parse(fs.readFileSync('public/r1494a/c26/data/forward-status.json'));
           const p=fs.existsSync(path)?JSON.parse(fs.readFileSync(path)):null;
-          process.exit(p?.signal_date===c.full_market_last_verified&&p?.trade_date===c.next_exchange_trade_date&&p?.source_sha256===c.sha256_gzip&&p?.original_checkpoint_parity===true?0:1);
+          process.exit(p?.signal_date===c.full_market_last_verified&&p?.trade_date===c.next_exchange_trade_date&&p?.source_sha256===c.sha256_gzip&&p?.original_checkpoint_parity===true&&p.paths?.every(x=>Array.isArray(x.recovery_exit_state))&&Array.isArray(p.fill_limit_evidence)?0:1);
           JS
           then
             echo 'Guard B original model already checked'
@@ -341,6 +341,9 @@ jobs:
               if node research/guard-b-live/publish-next-session.mjs; then
                 node research/guard-b-live/publish-integer-continuation.mjs
                 git add public/r1494a/guard-b/integer-continuation.json
+                node research/guard-b-live/publish-action-plan.mjs
+                git add public/r1494a/guard-b/action-plan.json
+                if [ -d public/r1494a/guard-b/action-plans ]; then git add public/r1494a/guard-b/action-plans; fi
                 if [ -f public/r1494a/guard-b/next-session.json ]; then
                   git add public/r1494a/guard-b/next-session.json public/r1494a/guard-b/plans
                 fi
