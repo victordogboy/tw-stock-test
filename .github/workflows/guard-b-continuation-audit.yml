@@ -51,9 +51,20 @@ jobs:
             then
               node research/guard-b-live/fetch-limit-audit.mjs
             fi
+            node --check research/guard-b-live/fetch-futures-audit.mjs
+            if ! node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const p='public/r1494a/guard-b/futures-observation-audit.json';
+          const r=fs.existsSync(p)?JSON.parse(fs.readFileSync(p)):null;
+          process.exit(process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'&&r&&(r.complete_observation_days===10||r.checked_date===new Date().toISOString().slice(0,10))?0:1);
+          JS
+            then
+              node research/guard-b-live/fetch-futures-audit.mjs
+            fi
             node research/guard-b-live/check-continuation.mjs
             git add public/r1494a/guard-b/continuation-status.json
             if [ -f public/r1494a/guard-b/price-limit-audit.json ]; then git add public/r1494a/guard-b/price-limit-audit.json; fi
+            if [ -f public/r1494a/guard-b/futures-observation-audit.json ]; then git add public/r1494a/guard-b/futures-observation-audit.json; fi
             if git diff --cached --quiet; then exit 0; fi
             git commit -m 'Update Guard B independent continuation audit status'
             if git push origin HEAD:main; then exit 0; fi
