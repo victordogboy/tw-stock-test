@@ -16,7 +16,7 @@ hero.querySelector('#heroDescription').textContent = '每筆反彈配置前日�
 hero.querySelector('#strategy').value = 'GuardB';
 section.innerHTML = `
 <nav id="guardNav"><button class="active" data-guard="guardPlan">持股與隔日計畫</button><button data-guard="guardPerformance">歷史模擬績效</button><button data-guard="guardOrders">交易與未成交</button><button data-guard="guardRules">規則與資料</button></nav>
-<section id="guardPlan" class="tab active"><div class="panel"><h2 id="guardPlanTitle">持股與隔日計畫</h2><p id="guardSignals">讀取盤前訊號中…</p><p>整戶委託待核對。11/20 後 Guard B 核心風控成交與復甦部位仍缺逐股對帳，買賣股數、停損與可用現金待確認。</p><p id="guardFeed" aria-live="polite"></p></div></section>
+<section id="guardPlan" class="tab active"><div class="panel"><h2 id="guardPlanTitle">持股與隔日計畫</h2><p id="guardSignals">讀取盤前訊號中…</p><p>Guard B 獨立正式委託尚未通過驗證。下方為12/4截止的條件式重播，非券商成交；每日核對狀態另列。</p><p id="guardFeed" aria-live="polite"></p></div></section>
 <section id="guardPerformance" class="tab"><div class="panel"><h2>歷史模擬績效</h2><p>封存期間 2016/11/21 至 2026/11/20，含交易成本。淨值以期初 1 計算。</p>
 <label>日內路徑 <select id="guardRoute"><option>OHLC</option><option>OLHC</option></select></label>
 <label>交易日 <select id="guardDate"></select></label> <a id="guardDownload" download>下載此路徑完整帳本 CSV</a>
@@ -120,7 +120,7 @@ async function preopen() {
   el('guardSignals').textContent = '共用盤前重播未就緒，無法確認訊號日期及交接狀態。';
  }
 }
-el('refresh').onclick = () => Promise.all([ledger(),feed(),preopen()]);
+el('refresh').onclick = () => Promise.all([ledger(),feed(),preopen(),guardAutoCheck()]);
 for (const id of ['c26-token-save','c26-token-clear']) el(id)?.addEventListener('click',feed);
 el('strategy').onchange = () => {
  const selected = el('strategy').value;
@@ -162,9 +162,9 @@ const auditTable=(id,heads,data)=>{
  table.replaceChildren(head,body);
 };
 auditPanel('guardPlan','<h2>2026/12/07 盤前｜接續重播（非正式委託）</h2><p><strong>資料截止 2026/12/04；這是固定稽核快照，不會隨共用行情更新自動變成最新交易單。</strong></p><label>日內路徑 <select id="auditRoute"><option>OLHC</option><option>OHLC</option></select></label> <label>研究情境 <select id="auditMode"><option value="frozen_spec">原封存規則</option><option value="max500_sensitivity">500元上限（敏感度）</option></select></label><p id="auditSummary"></p><p>核心開關開啟；共用新增核心候選0檔；原反彈未啟動；新復甦無新增訊號；Guard 06上限及Guard 10交接下限未啟動。</p><div class="scroll"><table id="auditHoldTable"></table></div><p>股數僅為11/20淨值重設300萬元的理論小數等效股數，不是券商股數。核心另有提前風控；復甦另有市場失敗或15交易日退出。跌停不保證成交；停利未設定固定價格，依策略退出。</p><button id="auditHoldDownload">下載此情境持股 CSV</button>');
-auditPanel('guardOrders','<h2>11/23～12/4 接續模擬逐筆紀錄</h2><p id="auditOrderTitle"></p><p>模擬開盤成交，未核實精確時間、官方漲跌停與歷史股期資格；非券商實際成交。長榮航未成交來自共用來源，觸發價尚未獨立驗證。</p><div class="scroll"><table id="auditOrderTable"></table></div><button id="auditOrderDownload">下載此情境逐筆 CSV</button>');
+auditPanel('guardOrders','<h2>11/23～12/4 接續模擬逐筆紀錄</h2><p id="auditOrderTitle"></p><p>模擬開盤成交，未核實精確時間、官方漲跌停與歷史股期資格；非券商實際成交。長榮航12/2觸發48.15，分K最高48.00，確認未觸價。其他四個觸價候選未見共用發單紀錄，名額與排名仍待核對。</p><div class="scroll"><table id="auditOrderTable"></table></div><button id="auditOrderDownload">下載此情境逐筆 CSV</button>');
 auditPanel('guardPerformance','<h2>11/23～12/4 接續模擬帳本（與十年封存分開）</h2><p id="auditDailyTitle"></p><div class="scroll"><table id="auditDailyTable"></table></div><button id="auditDailyDownload">下載此情境逐日 CSV</button>');
-auditPanel('guardRules','<h2>12/7 接續重播待核實項目</h2><p>34組個股／日期分K、80組官方參考價與漲跌停、9個交易日歷史股期資格、獨立核心觸發價與完整發單規則、原反彈監看、實盤現金持股及整戶實際股數。資料日期更新不等於交易帳本已重播。</p><p>來源：C31_GuardB_20261207_Forward_Audit.zip；共用C31 checkpoint（blob 047a3b2a81f2c14a53134fb4388444494e822bd8）。兩路徑均未額外模擬賣出。500元情境僅拒絕景碩，不遞補，也未重新驗證十年績效。</p>');
+auditPanel('guardRules','<h2>12/7 接續重播待核實項目</h2><p>34組分K已完成OHLC及核心雙路徑重播核對；80組官方參考價與漲跌停、9個交易日歷史股期資格、獨立核心觸發價與完整發單規則、原反彈監看、實盤現金持股及整戶實際股數。資料日期更新不等於交易帳本已重播。</p><p>來源：C31_GuardB_20261207_Forward_Audit.zip；共用C31 checkpoint（blob 047a3b2a81f2c14a53134fb4388444494e822bd8）。兩路徑均未額外模擬賣出。500元情境僅拒絕景碩，不遞補，也未重新驗證十年績效。</p>');
 function auditDownload(kind,heads,data){
  const escapeCSV=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const content='\uFEFF'+[heads,...data].map(row=>row.map(escapeCSV).join(',')).join('\r\n');
@@ -180,7 +180,7 @@ function renderAudit(){
  const hdata=auditHoldings.filter(h=>!cap||h[0]!=='3189').map(h=>[h[0]+' '+h[1],h[2],h[3],h[4],h[5],h[6],h[qty].toFixed(2),pct(h[cap?10:9]),pct(h[11]),'條件式續抱／風控仍有效']);
  const oheads=['日期','股票','策略','狀態','價格','等效股數(非券商)','原因'];
  const odata=auditHoldings.map(h=>[h[3],h[0]+' '+h[1],h[2],cap&&h[0]==='3189'?'未成交':'模擬買入',h[4],cap&&h[0]==='3189'?'0':h[qty].toFixed(2),cap&&h[0]==='3189'?'超過500元（敏感度）':h[2]==='核心'?'共用核心開盤來源重播':'封存復甦開盤規則']);
- odata.push(['2026-12-02','2618 長榮航','核心','未成交','—','0','共用來源未觸價；觸發價待核實']);odata.sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]));
+ odata.push(['2026-12-02','2618 長榮航','核心','未成交','—','0','原始觸發48.15；分K最高48.00，確認未觸價']);odata.sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]));
  const dheads=['日期','淨值','回撤','收盤曝險','外層目標','外層現金(淨值單位)','估計總現金(淨值單位)','持股數'];
  const ddata=rows.map((r,i)=>[auditDates[i],r[0].toFixed(8),pct(r[1]),pct(r[2]),pct(r[3]),r[4].toFixed(8),r[5].toFixed(8),r[6]]);
  for(const [id,heads,data,btn,kind] of [['auditHoldTable',hheads,hdata,'auditHoldDownload','holdings'],['auditOrderTable',oheads,odata,'auditOrderDownload','orders'],['auditDailyTable',dheads,ddata,'auditDailyDownload','daily']]){
@@ -188,6 +188,44 @@ function renderAudit(){
  }
 }
 el('auditRoute').onchange=renderAudit;el('auditMode').onchange=renderAudit;renderAudit();
+
+auditPanel('guardPlan','<h2>每日自動接續核對</h2><p id="guardAutoStatus" aria-live="polite">正在核對共用行情與獨立帳本日期；未核實前禁止當成正式委託。</p><p id="guardAutoDates"></p><p id="guardAutoIssues"></p><p id="guardMinuteStatus"></p><a href="/c30/stop-audit/?v=guardb20261207">補資料工具</a> · <a id="guardAutoDownload" download>下載自動核對報告 JSON</a>');
+auditPanel('guardOrders','<h2>12/2 原始核心候選觸價稽核</h2><p>八檔候選不等於八筆實際委託。無來源委託者不可視為已成交。</p><div class="scroll"><table id="guardCandidateAudit"></table></div>');
+const guardIssueNames={
+ invalid_checkpoint:'接續點格式異常',invalid_market_calendar:'交易日曆異常',private_market_cache_not_verified:'私有行情快取尚未驗證',
+ invalid_market_sessions:'交易日順序或完整性異常',checkpoint_sessions_mismatch:'接續區間交易日不一致',guard_checkpoint_not_current:'Guard B帳本尚未追上行情',
+ shared_source_not_current:'共用核心訊號尚未追上行情',shared_source_replay_not_verified:'共用重播驗證未通過',
+ minute_audit_not_matched:'分K稽核不一致',archived_trigger_source_missing:'原始觸發價來源缺失',candidate_source_changed_or_mismatch:'候選或委託來源變更',
+ candidate_priority_not_reconciled:'觸價但未見委託的候選尚需確認順位與名額',official_limit_prices_missing:'官方參考價與漲跌停未補齊',
+ historical_futures_eligibility_missing:'歷史股期資格未補齊',independent_guard_engine_missing:'獨立Guard B完整引擎尚未完成',physical_account_not_reconciled:'實際整戶股數與資金尚未對帳'};
+let guardAutoGeneration=0;
+async function guardAutoCheck(){
+ const gen=++guardAutoGeneration;
+ el('guardAutoStatus').textContent='核對中｜未驗證為正式委託';
+ const reportUrl=new URL('./continuation-status.json',import.meta.url);
+ el('guardAutoDownload').href=reportUrl;
+ try{
+  const read=async url=>{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
+  const [report,coverage]=await Promise.all([read(reportUrl),read(new URL('../c26/data/forward-status.json',import.meta.url))]);
+  if(gen!==guardAutoGeneration)return;
+  if(report.model!=='Guard10-B'||report.execution_ready!==false||report.orders_published!==false||!Array.isArray(report.issues)||!Array.isArray(report.candidate_checks))throw Error('報告格式不符');
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const stale=coverage.full_market_last_verified!==report.guard_checkpoint_as_of||coverage.next_exchange_trade_date!==report.guard_checkpoint_trade_date||today>report.guard_checkpoint_trade_date;
+  el('guardAutoStatus').textContent=stale?'帳本落後或盤前快照已過期｜禁止當成最新策略':'條件式接續已稽核｜正式委託仍未通過';
+  el('guardAutoDates').textContent='共用行情 '+coverage.full_market_last_verified+'｜下一交易日 '+coverage.next_exchange_trade_date+'｜Guard B條件式帳本 '+report.guard_checkpoint_as_of+'｜歷史正式封存至2026-11-20';
+  el('guardAutoIssues').textContent='尚待核對：'+report.issues.map(x=>guardIssueNames[x]||x).join('、')+(report.missing_replay_sessions?.length?'；待重播 '+report.missing_replay_sessions.join('、'):'')+(coverage.full_market_last_verified!==report.market_as_of?'；核對報告尚未同步至最新行情':'');
+  el('guardMinuteStatus').textContent='補件分K '+report.minute_audit.ohlc_match+'/'+report.minute_audit.sessions+' 組 OHLC一致｜'+report.minute_audit.bars+' 根｜基礎停損觸發 '+report.minute_audit.base_stop_hits+' 組｜官方價格缺 '+report.missing_official_limit_pairs+' 組、股期資格缺 '+report.missing_eligibility_dates+' 日。';
+  auditTable('guardCandidateAudit',['代碼','原始觸發價','觸價','分K證據','共用來源','觸發價與來源核對'],report.candidate_checks.map(x=>[x.code,x.trigger,x.price_touched?'是':'否',x.minute_evidence?'已取得':'未取得',x.source_status==='BUY_OPEN'?'模擬開盤買入':x.source_status==='NOT_FILLED'?'未觸價':'未見委託紀錄',x.trigger_ok&&x.source_ok?'一致':'待核對']));
+ }catch(e){
+  if(gen!==guardAutoGeneration)return;
+  el('guardAutoStatus').textContent='自動核對報告無法讀取｜禁止當成最新正式策略';
+  el('guardAutoDates').textContent='舊12/7條件式快照只供歷史查閱。';
+  el('guardAutoIssues').textContent='';el('guardMinuteStatus').textContent='';
+  el('guardCandidateAudit').replaceChildren();
+ }
+}
+guardAutoCheck();
+
 
 ledger();
 feed();
