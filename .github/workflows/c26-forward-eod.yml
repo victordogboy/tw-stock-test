@@ -337,6 +337,15 @@ jobs:
           JS
               git add public/r1494a/guard-b/original-forward.json
             fi
+            if [ -f public/r1494a/guard-b/original-forward.json ]; then
+              if node research/guard-b-live/publish-next-session.mjs; then
+                if [ -f public/r1494a/guard-b/next-session.json ]; then
+                  git add public/r1494a/guard-b/next-session.json public/r1494a/guard-b/plans
+                fi
+              else
+                echo '::warning::Guard B conditional plan validation failed; other models are not rolled back.'
+              fi
+            fi
             if git diff --cached --quiet; then exit 0; fi
             git commit -m "Update C26 source and audited model (replay: $MODEL_OUTCOME)"
             if git push origin HEAD:main; then exit 0; fi
@@ -389,7 +398,11 @@ jobs:
             console.error('::error::Guard B original replay is unresolved for the latest verified close. Historical snapshots are not current orders.');
             process.exitCode=1;
           } else {
-            console.log('Guard B conditional replay verified; independent trading engine and physical account reconciliation remain separate requirements.');
+            let plan=null;
+            try { plan=JSON.parse(fs.readFileSync('public/r1494a/guard-b/next-session.json')); } catch {}
+            if(plan?.scope!=='verified_conditional_next_session'||plan?.signal_date!==p.signal_date||plan?.trade_date!==p.trade_date||plan?.source_sha256!==p.source_sha256||plan?.execution_ready!==false||plan?.orders_published!==false){
+              console.error('::error::Guard B dated conditional plan was not published.');process.exitCode=1;
+            } else console.log('Guard B conditional replay and next-session plan verified; independent trading engine and physical account reconciliation remain separate requirements.');
           }
           JS
       - name: Report storage failure without discarding source coverage

@@ -1,6 +1,7 @@
 import {c30FreeStatus} from '../c30/free-sync.mjs';
 
 import {evaluatePreopen} from './preopen.mjs';
+import {buildNextSession} from './next-session.mjs';
 
 const main = document.querySelector('main.wrap');
 const hero = document.getElementById('strategy').closest('.row');
@@ -16,7 +17,7 @@ hero.querySelector('#heroDescription').textContent = '每筆反彈配置前日�
 hero.querySelector('#strategy').value = 'GuardB';
 section.innerHTML = `
 <nav id="guardNav"><button class="active" data-guard="guardPlan">持股與隔日計畫</button><button data-guard="guardPerformance">歷史模擬績效</button><button data-guard="guardOrders">交易與未成交</button><button data-guard="guardRules">規則與資料</button></nav>
-<section id="guardPlan" class="tab active"><div class="panel"><h2 id="guardPlanTitle">持股與隔日計畫</h2><p id="guardSignals">讀取盤前訊號中…</p><p>Guard B 獨立正式委託尚未通過驗證。下方為12/4截止的條件式重播，非券商成交；每日核對狀態另列。</p><p id="guardFeed" aria-live="polite"></p></div></section>
+<section id="guardPlan" class="tab active"><div class="panel"><h2 id="guardPlanTitle">持股與隔日計畫</h2><p id="guardSignals">讀取盤前訊號中…</p><p>原規則每日重播與下一交易日條件計畫；等效股數非券商成交，正式委託驗證狀態另列。</p><p id="guardFeed" aria-live="polite"></p></div></section>
 <section id="guardPerformance" class="tab"><div class="panel"><h2>歷史模擬績效</h2><p>封存期間 2016/11/21 至 2026/11/20，含交易成本。淨值以期初 1 計算。</p>
 <label>日內路徑 <select id="guardRoute"><option>OHLC</option><option>OLHC</option></select></label>
 <label>交易日 <select id="guardDate"></select></label> <a id="guardDownload" download>下載此路徑完整帳本 CSV</a>
@@ -140,18 +141,25 @@ const auditTable=(id,heads,data)=>{
 
 const names={'2355':'敬鵬','1476':'儒鴻','5457':'宣德','3532':'台勝科','2492':'華新科','6173':'信昌電','3189':'景碩','2618':'長榮航'};
 const baseStops={'2355':63.5,'1476':335.5,'5457':25.9,'3532':164,'2492':194,'6173':136,'3189':475.5};
+auditPanel('guardPlan','<h2 id="guardVerifiedPlanTitle">下一交易日條件計畫</h2><p id="guardVerifiedPlanStatus">讀取中…</p><a id="guardVerifiedPlanDownload" download>下載當日模型計畫 JSON</a><div class="scroll"><table id="guardVerifiedPlanTable"></table></div><p>基礎停損不等於完整盤中指令；等效股數不應直接作為券商委託股數。</p>');
 auditPanel('guardPlan','<h2>Guard B 原封存規則｜接續帳本</h2><p id="guardFrozenStatus">讀取帳本中</p><p id="guardOriginalNext"></p><div class="scroll"><table id="guardFrozenHoldings"></table></div><p>基礎停損是封存模型參考；核心另有提前風控，復甦另有市場失敗或15交易日退出。此帳本為條件式模型，非正式委託。</p>');
 auditPanel('guardOrders','<h2>Guard B 原規則逐筆模型交易</h2><p id="guardFrozenOrdersStatus"></p><div class="scroll"><table id="guardFrozenOrders"></table></div>');
 auditPanel('guardPerformance','<h2>Guard B 原規則接續每日帳本</h2><p id="guardFrozenDailyStatus"></p><div class="scroll"><table id="guardFrozenDaily"></table></div>');
 const cashfmt=n=>Math.round(n).toLocaleString('zh-TW');
 async function guardOriginalForward(){
  const read=async p=>{const r=await fetch(new URL(p,import.meta.url),{cache:'no-store'});if(!r.ok)throw Error('not ready');return r.json()};
- const [p,c]=await Promise.all([read('./original-forward.json'),read('../c26/data/forward-status.json')]);
+ const [p,c,r]=await Promise.all([read('./original-forward.json'),read('../c26/data/forward-status.json'),read('./recovery-forward.json')]);
+ const plan=buildNextSession(p,c,r);
  if(p.scope!=='frozen_order_conditional_replay'||p.original_checkpoint_parity!==true||p.execution_ready!==false||p.orders_published!==false||p.signal_date!==c.full_market_last_verified||p.trade_date!==c.next_exchange_trade_date||p.source_sha256!==c.sha256_gzip||p.paths?.length!==2)throw Error('not verified');
  const m=p.paths.find(x=>x.route==='OLHC'),last=m?.rows?.at(-1);if(last?.date!==p.signal_date)throw Error('date mismatch');
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  if(today>p.trade_date)throw Error('stale');
  const txt='截止 '+p.signal_date+'｜原規則雙路徑核對（顯示 OLHC）｜300萬元基準｜虛擬風險帳戶、非券商委託';
+ el('guardVerifiedPlanTitle').textContent=plan.trade_date+' 盤前條件計畫｜已重播';
+ el('guardVerifiedPlanStatus').textContent=(plan.no_new_entry_signal?'無新增進場訊號':'存在條件候選，需整戶撮合')+'｜核心開關 '+(plan.core_gate?'開':'關')+'｜原反彈 '+(plan.original_reversal_watch?'監看':'未啟動')+'｜新復甦 '+(plan.recovery_signal.accepted?'成立':'不成立')+'｜非正式委託';
+ const route=plan.paths.find(x=>x.route==='OLHC');
+ auditTable('guardVerifiedPlanTable',['股票','策略','條件','等效股數','基礎停損','停利／退出'],route.holdings.map(h=>[h.code+' '+(names[h.code]||''),h.sleeve==='core'?'核心':'新復甦','延續模型持股',h.model_quantity.toFixed(2),h.base_stop,h.sleeve==='core'?'原策略退出／提前風控':'市場失敗或15交易日（已持有 '+h.holding_sessions+' 日）']));
+ el('guardVerifiedPlanDownload').href=new URL('./next-session.json',import.meta.url);
  el('guardFrozenStatus').textContent=txt+'｜'+last.holdings.length+'檔｜估計現金 '+cashfmt(last.estimated_cash)+' 元｜總資產 '+cashfmt(last.nav_twd)+' 元';
  el('guardFrozenOrdersStatus').textContent=el('guardFrozenDailyStatus').textContent=txt;
  auditTable('guardFrozenHoldings',['股票','來源','等效股數','買入日','買入價','收盤','基礎停損','權重'],last.holdings.map(h=>[h.code+' '+(names[h.code]||''),h.sleeve==='core'?'核心':'新復甦',Number(h.quantity).toFixed(2),h.entry_date??h.last_buy_date??'—',h.entry_price??h.last_buy_price??'—',h.mark,h.stop??'待驗',pct(h.weight)]));
@@ -161,7 +169,7 @@ async function guardOriginalForward(){
  el('guardOriginalNext').textContent=p.trade_date+' 原規則條件：Guard06上限 '+pct(m.guard06_cap_next)+'、Guard10下限 '+pct(m.guard10_floor_next)+'；復甦候選 '+(m.next_recovery_candidates.map(x=>x.code).join('、')||'無新增事件')+'；核心候選仍以共用來源為準，非正式委託。';
 }
 async function guardFrozenBook(){
- try{await guardOriginalForward();return;}catch{el('guardOriginalNext').textContent='自動接續尚未通過最新日期／來源校驗；以下只保留已核對歷史帳本。';}
+ try{await guardOriginalForward();return;}catch{el('guardOriginalNext').textContent='自動接續尚未通過最新日期／來源校驗；以下只保留已核對歷史帳本。';el('guardVerifiedPlanTitle').textContent='下一交易日條件計畫尚未驗證';el('guardVerifiedPlanStatus').textContent='不可推定為無交易。';el('guardVerifiedPlanTable').replaceChildren();el('guardVerifiedPlanDownload').removeAttribute('href');}
  const reportUrl=new URL('./integer-model-ledger.json',import.meta.url);
  try{
   const r=await fetch(reportUrl,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
