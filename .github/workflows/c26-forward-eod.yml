@@ -13,6 +13,9 @@ on:
       - 'research/c30-live/**'
       - 'research/c31-live/**'
       - 'research/guard-b-live/recovery_signals.py'
+      - 'research/guard-b-live/forward_model.py'
+      - 'research/guard-b-live/frozen_rules_extracted.py'
+      - 'research/guard-b-live/run_forward.py'
       - 'public/r1494a/c31/dashboard.mjs'
       - 'public/r1494a/c30/runtime-manifest.json'
       - 'tests/c26-forward-stage.test.mjs'
@@ -191,9 +194,11 @@ jobs:
           fs.writeFileSync(file,JSON.stringify(p));
           JS
           fi
-      - name: Compute Guard B original recovery signals on the verified shared feed
+      - name: Replay Guard B original rules on verified shared inputs
         id: guard_b_recovery
         continue-on-error: true
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
         run: |
           set -euo pipefail
           work=$(mktemp -d)
@@ -202,18 +207,24 @@ jobs:
           if [ -f .c26-private/c31-forward.json ]; then source=.c26-private/c31-forward.json; fi
           if node --input-type=module <<'JS'
           import fs from 'node:fs';
-          const path='public/r1494a/guard-b/recovery-forward.json';
+          const path='public/r1494a/guard-b/original-forward.json';
           const c=JSON.parse(fs.readFileSync('public/r1494a/c26/data/forward-status.json'));
           const p=fs.existsSync(path)?JSON.parse(fs.readFileSync(path)):null;
           process.exit(p?.signal_date===c.full_market_last_verified&&p?.trade_date===c.next_exchange_trade_date&&p?.source_sha256===c.sha256_gzip&&p?.original_checkpoint_parity===true?0:1);
           JS
           then
-            echo 'Guard B recovery signal already checked'
+            echo 'Guard B original model already checked'
             exit 0
           fi
+          rm -f .c26-private/guard-b-original-forward.json .c26-private/guard-b-recovery-forward.json
+          python -m py_compile research/guard-b-live/{recovery_signals,forward_model,frozen_rules_extracted,run_forward}.py
           node research/c30-live/restore-runtime.mjs "$work/runtime.tgz"
           tar -xOzf "$work/runtime.tgz" ./market/history.csv.gz > "$work/history.csv.gz"
           python research/guard-b-live/recovery_signals.py "$work/history.csv.gz" .c26-private/forward-eod.json.gz public/r1494a/c26/data/forward-status.json "$source" .c26-private/guard-b-recovery-forward.json
+          if ! python research/guard-b-live/run_forward.py "$work/history.csv.gz" .c26-private/forward-eod.json.gz public/r1494a/c26/data/forward-status.json "$source" .c26-private/guard-b-recovery-forward.json .c26-private/guard-b-original-forward.json; then
+            rm -f .c26-private/guard-b-original-forward.json
+            echo '::warning::Guard B original replay blocked; retaining the last validated model.'
+          fi
       - name: Persist and verify private source cache
         id: persist
         continue-on-error: true
@@ -306,6 +317,17 @@ jobs:
           if(!old||p.signal_date>=old.signal_date)fs.copyFileSync(src,dest);
           JS
               git add public/r1494a/guard-b/recovery-forward.json
+            fi
+            if [ "${{ steps.guard_b_recovery.outcome }}" = success ] && [ -f .c26-private/guard-b-original-forward.json ]; then
+              node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const src='.c26-private/guard-b-original-forward.json',dest='public/r1494a/guard-b/original-forward.json';
+          const p=JSON.parse(fs.readFileSync(src)), c=JSON.parse(fs.readFileSync('public/r1494a/c26/data/forward-status.json'));
+          const old=fs.existsSync(dest)?JSON.parse(fs.readFileSync(dest)):null;
+          if(p.scope!=='frozen_order_conditional_replay'||p.original_checkpoint_parity!==true||p.execution_ready!==false||p.signal_date!==c.full_market_last_verified||p.trade_date!==c.next_exchange_trade_date||p.source_sha256!==c.sha256_gzip||p.paths?.length!==2||p.paths.some(x=>x.rows?.at(-1)?.date!==p.signal_date))throw Error('Guard B original replay report mismatch');
+          if(!old||p.signal_date>=old.signal_date)fs.copyFileSync(src,dest);
+          JS
+              git add public/r1494a/guard-b/original-forward.json
             fi
             if git diff --cached --quiet; then exit 0; fi
             git commit -m "Update C26 source and audited model (replay: $MODEL_OUTCOME)"
