@@ -96,32 +96,32 @@
     "pass": true,
     "method": "archived_flat_opening_budget_reconstruction",
     "source_trace_captured": false,
-    "scale": 2.609923839172136,
-    "seed_native_nav": 21.015439436920648,
+    "scale": 2.609923839172142,
+    "seed_native_nav": 21.015439436920598,
     "target": 0.2835,
     "rows": [
       {
         "rank": 1,
         "code": "2355",
         "reason": "fill",
-        "qty": 0.03535290205596849,
-        "available_notional": 2.623185332552862,
+        "qty": 0.03535290205596841,
+        "available_notional": 2.623185332552856,
         "min_notional": 0.0033333333333333335
       },
       {
         "rank": 2,
         "code": "1476",
         "reason": "fill",
-        "qty": 0.006690606951898369,
-        "available_notional": 2.6227179251441606,
+        "qty": 0.006690606951898353,
+        "available_notional": 2.6227179251441544,
         "min_notional": 0.0033333333333333335
       },
       {
         "rank": 3,
         "code": "5457",
         "reason": "fill",
-        "qty": 0.023432692815921898,
-        "available_notional": 0.7088389576816374,
+        "qty": 0.02343269281592184,
+        "available_notional": 0.7088389576816356,
         "min_notional": 0.0033333333333333335
       },
       {
