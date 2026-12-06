@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
+import {replayLedger} from './integer-replay.mjs';
+const base=JSON.parse(fs.readFileSync(new URL('./integer-checkpoint.json',import.meta.url)));
+const run=fn=>{const a=structuredClone(base);fn(a);return replayLedger({...a,mode:'frozen_spec'})};
+test('known book parity',()=>{const x=run(()=>{});assert.ok(Math.abs(x.daily.at(-1).nav-3290811.1854979144)<.001);assert.equal(x.daily.at(-1).holdings.length,7);assert.equal(x.orders.length,8);assert.equal(x.execution_ready,false)});
+test('missing date rejected',()=>assert.throws(()=>run(a=>a.days.pop()),/calendar/));
+test('duplicate rejected',()=>assert.throws(()=>run(a=>a.days[4].events.push(a.days[4].events[0])),/duplicate event/));
+test('limit up rejected',()=>assert.throws(()=>run(a=>a.days[4].events[0].price=a.days[4].events[0].upper),/blocked buy/));
+test('oversell rejected',()=>assert.throws(()=>run(a=>a.days[4].events[0].action='SELL'),/oversell/));
+test('negative cash rejected',()=>assert.throws(()=>run(a=>a.days[4].events[0].quantity=3000000),/negative cash/));
+test('missing mark rejected',()=>assert.throws(()=>run(a=>delete a.days[4].marks['3532']),/inventory/));
+test('closing overweight rejected',()=>assert.throws(()=>run(a=>a.days[4].marks['3532']=10000),/closing weight/));
