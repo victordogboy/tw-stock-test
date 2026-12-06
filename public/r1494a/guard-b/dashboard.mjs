@@ -140,18 +140,35 @@ const auditTable=(id,heads,data)=>{
 
 const names={'2355':'敬鵬','1476':'儒鴻','5457':'宣德','3532':'台勝科','2492':'華新科','6173':'信昌電','3189':'景碩','2618':'長榮航'};
 const baseStops={'2355':63.5,'1476':335.5,'5457':25.9,'3532':164,'2492':194,'6173':136,'3189':475.5};
-auditPanel('guardPlan','<h2>Guard B 原封存規則｜接續帳本</h2><p id="guardFrozenStatus">讀取帳本中</p><div class="scroll"><table id="guardFrozenHoldings"></table></div><p>基礎停損是封存模型參考；核心另有提前風控，復甦另有市場失敗或15交易日退出。此帳本為條件式模型，非正式委託。</p>');
+auditPanel('guardPlan','<h2>Guard B 原封存規則｜接續帳本</h2><p id="guardFrozenStatus">讀取帳本中</p><p id="guardOriginalNext"></p><div class="scroll"><table id="guardFrozenHoldings"></table></div><p>基礎停損是封存模型參考；核心另有提前風控，復甦另有市場失敗或15交易日退出。此帳本為條件式模型，非正式委託。</p>');
 auditPanel('guardOrders','<h2>Guard B 原規則逐筆模型交易</h2><p id="guardFrozenOrdersStatus"></p><div class="scroll"><table id="guardFrozenOrders"></table></div>');
 auditPanel('guardPerformance','<h2>Guard B 原規則接續每日帳本</h2><p id="guardFrozenDailyStatus"></p><div class="scroll"><table id="guardFrozenDaily"></table></div>');
 const cashfmt=n=>Math.round(n).toLocaleString('zh-TW');
+async function guardOriginalForward(){
+ const read=async p=>{const r=await fetch(new URL(p,import.meta.url),{cache:'no-store'});if(!r.ok)throw Error('not ready');return r.json()};
+ const [p,c]=await Promise.all([read('./original-forward.json'),read('../c26/data/forward-status.json')]);
+ if(p.scope!=='frozen_order_conditional_replay'||p.original_checkpoint_parity!==true||p.execution_ready!==false||p.orders_published!==false||p.signal_date!==c.full_market_last_verified||p.trade_date!==c.next_exchange_trade_date||p.source_sha256!==c.sha256_gzip||p.paths?.length!==2)throw Error('not verified');
+ const m=p.paths.find(x=>x.route==='OLHC'),last=m?.rows?.at(-1);if(last?.date!==p.signal_date)throw Error('date mismatch');
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ if(today>p.trade_date)throw Error('stale');
+ const txt='截止 '+p.signal_date+'｜原規則雙路徑核對（顯示 OLHC）｜300萬元基準｜虛擬風險帳戶、非券商委託';
+ el('guardFrozenStatus').textContent=txt+'｜'+last.holdings.length+'檔｜估計現金 '+cashfmt(last.estimated_cash)+' 元｜總資產 '+cashfmt(last.nav_twd)+' 元';
+ el('guardFrozenOrdersStatus').textContent=el('guardFrozenDailyStatus').textContent=txt;
+ auditTable('guardFrozenHoldings',['股票','來源','等效股數','買入日','買入價','收盤','基礎停損','權重'],last.holdings.map(h=>[h.code+' '+(names[h.code]||''),h.sleeve==='core'?'核心':'新復甦',Number(h.quantity).toFixed(2),h.entry_date??h.last_buy_date??'—',h.entry_price??h.last_buy_price??'—',h.mark,h.stop??'待驗',pct(h.weight)]));
+ const tx=[...m.core_transactions,...m.recovery_transactions].sort((a,b)=>a.date.localeCompare(b.date));
+ auditTable('guardFrozenOrders',['日期','股票','策略','狀態','價格','等效股數','原因'],tx.map(o=>[o.date,o.code+' '+(names[o.code]||''),o.source==='frozen_core_overlay'?'核心':'新復甦',o.action==='BUY'?'模型買入':o.action==='SELL'?'模型賣出':o.action,o.price??'—',Number(o.equivalent_shares??o.quantity??0).toFixed(2),o.reason??'原規則']));
+ auditTable('guardFrozenDaily',['日期','持股檔數','估計現金','等效市值','總資產','日報酬','回撤'],m.rows.map((d,i)=>[d.date,d.holdings.length,cashfmt(d.estimated_cash),cashfmt(d.nav_twd-d.estimated_cash),cashfmt(d.nav_twd),pct(d.nav_twd/(i?m.rows[i-1].nav_twd:3000000)-1),pct(d.drawdown)]));
+ el('guardOriginalNext').textContent=p.trade_date+' 原規則條件：Guard06上限 '+pct(m.guard06_cap_next)+'、Guard10下限 '+pct(m.guard10_floor_next)+'；復甦候選 '+(m.next_recovery_candidates.map(x=>x.code).join('、')||'無新增事件')+'；核心候選仍以共用來源為準，非正式委託。';
+}
 async function guardFrozenBook(){
+ try{await guardOriginalForward();return;}catch{el('guardOriginalNext').textContent='自動接續尚未通過最新日期／來源校驗；以下只保留已核對歷史帳本。';}
  const reportUrl=new URL('./integer-model-ledger.json',import.meta.url);
  try{
   const r=await fetch(reportUrl,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
   const b=await r.json();const m=b.models?.find(x=>x.mode==='frozen_spec');
   if(b.scope!=='conditional_integer_paper_model'||b.execution_ready!==false||!m||m.as_of!==b.as_of)throw Error('ledger schema');
   const last=m.daily.at(-1);
-  const txt='截止 '+b.as_of+'｜原規則整數股模型｜300萬元基準｜非券商委託';
+  const txt='歷史快照（非最新自動策略）｜截止 '+b.as_of+'｜原規則整數股模型｜300萬元基準｜非券商委託';
   el('guardFrozenStatus').textContent=txt+'｜'+last.holdings.length+'檔｜現金 '+cashfmt(last.cash)+' 元｜總資產 '+cashfmt(last.nav)+' 元';
   el('guardFrozenOrdersStatus').textContent=el('guardFrozenDailyStatus').textContent=txt;
   auditTable('guardFrozenHoldings',['股票','來源','模型股數','買入日','買入價','收盤','基礎停損','權重'],last.holdings.map(h=>{
