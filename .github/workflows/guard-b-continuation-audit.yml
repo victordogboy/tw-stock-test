@@ -1,0 +1,49 @@
+name: Guard B continuation audit
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["C26 automatic original-engine replay and next-session plan"]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - 'research/guard-b-live/**'
+      - 'public/r1494a/guard-b/audit-*.json'
+      - '.github/workflows/guard-b-continuation-audit.yml'
+  schedule:
+    - cron: '20 11 * * 1-5'
+permissions:
+  contents: write
+concurrency:
+  group: guard-b-continuation-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test and publish Guard B readiness only
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            node --check research/guard-b-live/check-continuation.mjs
+            node --test research/guard-b-live/check-continuation.test.mjs
+            node research/guard-b-live/check-continuation.mjs
+            git add public/r1494a/guard-b/continuation-status.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m 'Update Guard B independent continuation audit status'
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 2
+          done
+          exit 1
