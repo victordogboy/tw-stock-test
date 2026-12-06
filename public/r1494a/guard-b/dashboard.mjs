@@ -1,4 +1,5 @@
 import {c30FreeStatus} from '../c30/free-sync.mjs';
+import {yahooBars,summarizeSession,officialClose} from '../c30/plan-live.mjs?v=20261203-json2';
 
 import {evaluatePreopen} from './preopen.mjs';
 import {buildNextSession} from './next-session.mjs';
@@ -16,41 +17,32 @@ hero.querySelector('.eyebrow').textContent = 'C31 Alpha & Capital V1';
 hero.querySelector('#heroDescription').textContent = '每日盤前計畫、持股與停損';
 hero.querySelector('#strategy').value = 'GuardB';
 section.innerHTML = `
-<nav id="guardNav"><button class="active" data-guard="guardPlan">今日操作</button><button data-guard="guardPerformance">歷史模擬績效</button><button data-guard="guardOrders">交易與未成交</button><button data-guard="guardRules">規則與資料</button></nav>
-<section id="guardPlan" class="tab active"><div class="panel" id="guardActionPanel"><h2 id="guardActionTitle">今日買賣動作｜尚未核對</h2><p id="guardActionStatus" aria-live="polite">讀取中…</p><p id="guardActionCash"></p><div id="guardActionKpis" class="guard-kpis"></div><div id="guardActionTable" class="guard-stock-list"></div><details id="guardActionDetails"><summary>盤中風控條件與模型限制</summary><p id="guardActionNote"></p><a id="guardActionDownload" download>下載條件動作 JSON</a></details></div><details class="panel"><summary>共用訊號與研究稽核（展開查看）</summary><h2 id="guardPlanTitle">持股與隔日計畫</h2><p id="guardSignals">讀取盤前訊號中…</p><p>原規則每日重播與下一交易日條件計畫；等效股數非券商成交，正式委託驗證狀態另列。</p><p id="guardFeed" aria-live="polite"></p></details><details class="panel" id="guardPlanResearch"><summary>詳細帳本、訊號與資料核對（研究用）</summary></details></section>
+<nav id="guardNav"><button class="active" data-guard="guardPlan">持股與隔日計畫</button><button data-guard="guardPerformance">歷史模擬績效</button><button data-guard="guardOrders">交易與未成交</button><button data-guard="guardRules">規則與資料</button></nav>
+<section id="guardPlan" class="tab active"><div class="panel" id="guardActionPanel"><h2 id="guardActionTitle">今日買賣動作｜尚未核對</h2><p id="guardActionStatus" aria-live="polite">讀取中…</p><p id="guardActionCash"></p><div id="guardActionKpis"></div><div class="row" style="margin:10px 0"><button id="guardQuoteRefresh">更新現價／觸價</button><small id="guardQuoteStatus"></small></div><div class="scroll"><table id="guardActionTable"></table></div><details id="guardActionDetails"><summary>盤中風控條件與模型限制</summary><p id="guardActionNote"></p><a id="guardActionDownload" download>下載條件動作 JSON</a></details></div><details class="panel" id="guardSharedResearch"><summary>共用訊號與研究稽核（展開查看）</summary><h2 id="guardPlanTitle">持股與隔日計畫</h2><p id="guardSignals">讀取盤前訊號中…</p><p>原規則每日重播與下一交易日條件計畫；等效股數非券商成交，正式委託驗證狀態另列。</p><p id="guardFeed" aria-live="polite"></p></details></section>
 <section id="guardPerformance" class="tab"><div class="panel"><h2>歷史模擬績效</h2><p>封存期間 2016/11/21 至 2026/11/20，含交易成本。淨值以期初 1 計算。</p>
 <label>日內路徑 <select id="guardRoute"><option>OHLC</option><option>OLHC</option></select></label>
 <label>交易日 <select id="guardDate"></select></label> <a id="guardDownload" download>下載此路徑完整帳本 CSV</a>
-<p id="guardSummary" aria-live="polite"></p><p id="guardDay"></p><h3>年度績效</h3><div class="scroll"><table><thead><tr><th>年度</th><th>報酬</th><th>年末淨值</th></tr></thead><tbody id="guardYears"></tbody></table></div><h3>每月績效</h3><label>年度 <select id="guardYear"></select></label><div class="scroll"><table><thead><tr><th>月份</th><th>報酬</th><th>月末淨值</th></tr></thead><tbody id="guardMonths"></tbody></table></div></div></section>
-<section id="guardOrders" class="tab"><div class="panel"><h2>交易與未成交</h2><p>Guard B 的完整整戶逐筆委託及未成交資料尚未重建。封存研究只對部分反彈事件重建買單，無法將 C31 的逐筆委託視為 Guard B 的交易紀錄。</p></div></section>
-<section id="guardRules" class="tab"><div class="panel"><h2>規則與資料</h2><p>反彈條件式重建買單每筆配置前日內層淨值 12.5%。原反彈持倉時資金交接目標下限 100%，最多延續 10 個交易日，使用前三日市場報酬確認，Guard 06 過熱轉弱上限優先。</p><p>共用 C31 的 FinMind 行情資料與原 Ratio175 重播。Guard B 歷史帳本截至 2026/11/20。期末後尚需逐筆持股與資金對帳，盤前頁只顯示已核對條件。</p><p id="guardSource"></p></div></section>`;
-if (tokenPanel) section.append(tokenPanel);
-if (devicePanel) section.append(devicePanel);
+<p id="guardSummary" aria-live="polite"></p><p id="guardDay"></p><h3>累積淨值（封存期間）</h3><canvas id="guardCurve" width="1000" height="260" style="width:100%;height:auto"></canvas><small>Guard B 原始封存淨值，對數刻度；接續帳本另列，不強行拼接。</small><h3>年度績效</h3><div class="scroll"><table><thead><tr><th>年度</th><th>報酬</th><th>年末淨值</th></tr></thead><tbody id="guardYears"></tbody></table></div><h3>每月績效</h3><label>年度 <select id="guardYear"></select></label><div class="scroll"><table><thead><tr><th>月份</th><th>報酬</th><th>月末淨值</th></tr></thead><tbody id="guardMonths"></tbody></table></div></div></section>
+<section id="guardOrders" class="tab"><div class="panel"><h2>交易與未成交</h2><p id="guardOrderSummary">讀取模型交易紀錄中…</p><div class="controls"><input id="guardTradeSearch" placeholder="股票代碼或名稱"><select id="guardTradeMonth"><option value="">全部月份</option></select><select id="guardTradeFilter"><option value="">全部委託</option><option value="BUY">買入</option><option value="SELL">賣出</option><option value="NOT_FILLED">未成交</option></select><button id="guardTradeCsv">匯出目前篩選 CSV</button></div><div class="scroll"><table id="guardTradesMain"></table></div></div></section>
+<section id="guardRules" class="tab"><div class="panel"><h2>規則與資料</h2><p>反彈條件式重建買單每筆配置前日內層淨值 12.5%。原反彈持倉時資金交接目標下限 100%，最多延續 10 個交易日，使用前三日市場報酬確認，Guard 06 過熱轉弱上限優先。</p><p>共用 C31 的 FinMind 行情資料與原 Ratio175 重播。Guard B 歷史帳本截至 2026/11/20。期末後尚需逐筆持股與資金對帳，盤前頁只顯示已核對條件。</p><p id="guardSource"></p></div><details class="panel" id="guardPlanResearch"><summary>詳細帳本、訊號與資料核對（研究用）</summary></details></section>`;
+const rules=section.querySelector('#guardRules');
+rules.append(section.querySelector('#guardSharedResearch'));
+if (tokenPanel) rules.prepend(tokenPanel);
+if (devicePanel) rules.prepend(devicePanel);
 
 const guardStyle=document.createElement('style');
 guardStyle.textContent=`
-#guardActionPanel{padding:18px;line-height:1.55}
-#guardActionPanel h2{font-size:21px;margin:0 0 8px}
-#guardActionPanel p{font-size:14px;margin:8px 0}
-.guard-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
-.guard-kpi{border:1px solid #d7e1dc;border-radius:10px;padding:10px;background:#f5faf7;color:#193e32}
-.guard-kpi small{display:block;font-size:12px}.guard-kpi strong{display:block;font-size:24px}
-.guard-warning{border-left:3px solid #a46516;padding:8px 10px;background:#fff7e7;color:#76440c}
-.guard-stock-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
-.guard-stock{border:1px solid #dce5e0;border-radius:10px;padding:12px;min-width:0;background:#fff}
-.guard-stock-top{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
-.guard-stock-top strong{font-size:17px;color:#173d32}
-.guard-stock small{font-size:12px;color:#596b63}
-.guard-stock-action{font-size:14px;font-weight:700;margin:6px 0;color:#1e6653}
-.guard-stock-action.sell{color:#a43932}.guard-stock-action.unknown{color:#98610a}
-.guard-stock-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:9px 0}
-.guard-stock-values small{display:block}.guard-stock-values b{font-size:16px;white-space:nowrap;color:#203b33}
-.guard-stock-values .guard-stop b{color:#a43932}
-.guard-stock-note{font-size:13px;color:#384d43;overflow-wrap:anywhere}
-#guardPlan details summary{cursor:pointer;font-size:14px;padding:4px 0;font-weight:600}
-#guardNav{display:flex;flex-wrap:wrap;gap:6px}
-#guardNav button{white-space:nowrap}
-@media(max-width:620px){#guardActionPanel{padding:12px}.guard-stock-list{grid-template-columns:1fr}.guard-stock{padding:11px}#guardActionPanel h2{font-size:19px}.guard-kpi{padding:8px}.guard-kpi strong{font-size:21px}.guard-stock-values b{font-size:16px}#guardNav button{font-size:13px}}
+#guardActionTable{min-width:650px;width:100%;font-size:13px}
+#guardActionTable td,#guardActionTable th{white-space:pre-line;vertical-align:top;padding:8px 6px}
+#guardActionTable td:nth-child(2){text-align:left}
+#guardActionKpis{margin:10px 0}
+#guardActionStatus{font-size:12px;color:#75501e}
+#guardActionDetails{margin-top:12px}
+#guardTradesMain{min-width:610px}
+#guardTradesMain td{white-space:pre-line}
+#guardRules details summary{cursor:pointer}
+#guardNav{gap:20px;overflow:auto;flex-wrap:nowrap}
+#guardNav button{flex-shrink:0}
 `;
 document.head.append(guardStyle);
 
@@ -94,6 +86,13 @@ function renderPeriods() {
  };
  el('guardYear').onchange();
 }
+function drawGuardCurve(){
+ const canvas=el('guardCurve'),ctx=canvas.getContext('2d'),v=rows.map(r=>Math.log(Number(r.nav)));
+ if(!v.length||v.some(x=>!Number.isFinite(x)))return;
+ const lo=Math.min(...v),hi=Math.max(...v);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.beginPath();ctx.strokeStyle='#18694f';ctx.lineWidth=2;
+ v.forEach((n,i)=>{const x=10+(canvas.width-20)*i/Math.max(1,v.length-1),y=canvas.height-10-(canvas.height-20)*(n-lo)/Math.max(1e-12,hi-lo);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});
+ ctx.stroke();
+}
 function showDay() {
  const r = rows[el('guardDate').value];
  el('guardDay').textContent = r ? `${r.date}｜淨值 ${Number(r.nav).toFixed(4)}｜回撤 ${pct(r.dd)}｜收盤曝險 ${pct(r.exposure)}｜外層配置目標 ${pct(r.target)}` : '';
@@ -115,7 +114,7 @@ async function ledger() {
   const data = lines.map(line => Object.fromEntries(line.split(',').map((v,i)=>[keys[i],v])));
   if (data.length !== 2437 || data.at(-1).date !== '2026-11-20') throw Error();
   rows = data;
-  renderPeriods();
+  renderPeriods();drawGuardCurve();
   const dates = rows.map((row, i) => new Option(row.date, String(i))).reverse();
   el('guardDate').replaceChildren(...dates);
   el('guardSummary').textContent = '全期報酬 '+pct(rows.at(-1).nav / rows[0].nav - 1)+'｜最大回撤 '+pct(Math.min(...rows.map(r=>Number(r.dd))));
@@ -168,6 +167,8 @@ const auditTable=(id,heads,data)=>{
 };
 
 const names={'2355':'敬鵬','1476':'儒鴻','5457':'宣德','3532':'台勝科','2492':'華新科','6173':'信昌電','3189':'景碩','2618':'長榮航'};
+fetch(new URL('../c30/stock-names.json',import.meta.url)).then(r=>r.ok?r.json():{}).then(n=>Object.assign(names,n)).catch(()=>{});
+const stockLabel=code=>names[code]?names[code]+' ('+code+')':String(code);
 const baseStops={'2355':63.5,'1476':335.5,'5457':25.9,'3532':164,'2492':194,'6173':136,'3189':475.5};
 auditPanel('guardPlan','<h2 id="guardVerifiedPlanTitle">下一交易日條件計畫</h2><p id="guardVerifiedPlanStatus">讀取中…</p><a id="guardVerifiedPlanDownload" download>下載當日模型計畫 JSON</a><div class="scroll"><table id="guardVerifiedPlanTable"></table></div><p>基礎停損不等於完整盤中指令；等效股數不應直接作為券商委託股數。</p>');
 auditPanel('guardPlan','<h2>Guard B 原封存規則｜接續帳本</h2><p id="guardFrozenStatus">讀取帳本中</p><p id="guardOriginalNext"></p><div class="scroll"><table id="guardFrozenHoldings"></table></div><p>基礎停損是封存模型參考；核心另有提前風控，復甦另有市場失敗或15交易日退出。此帳本為條件式模型，非正式委託。</p>');
@@ -283,6 +284,18 @@ guardRecoverySignal();
 auditPanel('guardPlan','<h2>整數股接續帳本（模型）</h2><p id="guardIntegerStatus">核對中…</p><div class="scroll"><table id="guardIntegerHoldings"></table></div><a id="guardIntegerDownload" download>下載整數股接續帳本 JSON</a><p>整數股與現金由已核對模型事件重算，並非券商庫存或正式委託。</p>');
 auditPanel('guardOrders','<h2>整數股逐筆交易（模型）</h2><p id="guardIntegerOrdersStatus"></p><div class="scroll"><table id="guardIntegerOrders"></table></div>');
 auditPanel('guardPerformance','<h2>整數股每日資產帳本（模型）</h2><p id="guardIntegerDailyStatus"></p><div class="scroll"><table id="guardIntegerDaily"></table></div>');
+let guardTradeOrders=[];
+const guardTradeHeaders=['成交或委託日','標的／部位','動作／原因','模型價格','股數','金額（元）','費用（元）'];
+function guardTradeRows(){
+ const q=el('guardTradeSearch').value.trim(),month=el('guardTradeMonth').value,filter=el('guardTradeFilter').value;
+ return guardTradeOrders.filter(o=>(!q||stockLabel(o.code).includes(q))&&(!month||o.date.startsWith(month))&&(!filter||o.action===filter))
+ .sort((a,b)=>b.date.localeCompare(a.date)).map(o=>[o.date,stockLabel(o.code)+'\n'+(o.sleeve==='core'?'核心':o.sleeve==='recovery'?'新復甦':'原反彈'),o.action==='BUY'?'買入／模型成交':o.action==='SELL'?'賣出／模型成交':'未成交'+(o.reason==='not_touched'?'／未觸價':''),o.price??'—',o.shares,cashfmt(o.gross??0),cashfmt(o.fee??0)]);
+}
+function renderGuardTrades(){auditTable('guardTradesMain',guardTradeHeaders,guardTradeRows())}
+function updateGuardTrades(orders,day){guardTradeOrders=orders;const m=el('guardTradeMonth'),prev=m.value;const months=[...new Set(orders.map(o=>o.date.slice(0,7)))].sort().reverse();m.replaceChildren(new Option('全部月份',''),...months.map(x=>new Option(x,x)));if(months.includes(prev))m.value=prev;
+ el('guardOrderSummary').textContent=day?'接續帳本截至 '+day+'｜模型委託 '+orders.length+' 筆（非券商成交）。十年完整整戶逐筆尚未驗收。':'最新交易帳本核對中或未通過。';renderGuardTrades();}
+el('guardTradeSearch').oninput=el('guardTradeMonth').onchange=el('guardTradeFilter').onchange=renderGuardTrades;
+el('guardTradeCsv').onclick=()=>{const data=[guardTradeHeaders,...guardTradeRows()].map(r=>r.map(c=>'"'+String(c??'').replaceAll('"','""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+data],{type:'text/csv;charset=utf-8'}));a.download='GuardB_交易紀錄.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 let guardIntegerGeneration=0;
 async function guardIntegerBook(){
  const gen=++guardIntegerGeneration;
@@ -290,7 +303,7 @@ async function guardIntegerBook(){
  const statuses=['guardIntegerStatus','guardIntegerOrdersStatus','guardIntegerDailyStatus'];
  const tables=['guardIntegerHoldings','guardIntegerOrders','guardIntegerDaily'];
  const clear=()=>{for(const id of tables)el(id).replaceChildren();el('guardIntegerDownload').removeAttribute('href')};
- clear();for(const id of statuses)el(id).textContent='核對中…';
+ clear();updateGuardTrades([],null);for(const id of statuses)el(id).textContent='核對中…';
  try{
   const [p,c]=await Promise.all([read('./integer-continuation.json'),read('../c26/data/forward-status.json')]);
   if(gen!==guardIntegerGeneration)return;
@@ -301,6 +314,7 @@ async function guardIntegerBook(){
   const msg='資料截至 '+p.as_of+'｜'+p.trade_date+' 盤前｜現金 '+cashfmt(last.cash)+' 元｜資產 '+cashfmt(last.nav)+' 元｜非正式委託';
   for(const id of statuses)el(id).textContent=msg;
   auditTable('guardIntegerHoldings',['股票','策略','模型股數','收盤','市值','權重'],last.holdings.map(h=>[h.code+' '+(names[h.code]||''),h.sleeve==='core'?'核心':h.sleeve==='recovery'?'新復甦':'原反彈',h.shares,Number(h.mark).toFixed(2),cashfmt(h.market_value),pct(h.weight)]));
+  updateGuardTrades(m.orders,p.as_of);
   auditTable('guardIntegerOrders',['日期','股票','策略','狀態','價格','股數','費用','現金'],m.orders.map(o=>[o.date,o.code+' '+(names[o.code]||''),o.sleeve==='core'?'核心':o.sleeve==='recovery'?'新復甦':'原反彈',o.action==='BUY'?'模型買入':o.action==='SELL'?'模型賣出':'未成交',o.price??'—',o.shares,cashfmt(o.fee),cashfmt(o.cash_after)]));
   auditTable('guardIntegerDaily',['日期','持股檔數','現金','持股市值','總資產','日報酬','回撤'],m.daily.map(d=>[d.date,d.holdings.length,cashfmt(d.cash),cashfmt(d.stock_value),cashfmt(d.nav),pct(d.daily_return),pct(d.drawdown)]));
   el('guardIntegerDownload').href=new URL('./integer-continuation.json',import.meta.url);
@@ -308,8 +322,9 @@ async function guardIntegerBook(){
 }
 guardIntegerBook();
 
-let guardActionGen=0;
+let guardActionGen=0,guardQuoteTimer;
 async function guardActionBook(){
+ clearTimeout(guardQuoteTimer);el('guardQuoteRefresh').disabled=true;el('guardQuoteStatus').textContent='';
  const gen=++guardActionGen,read=async p=>{const r=await fetch(new URL(p,import.meta.url),{cache:'no-store'});if(!r.ok)throw Error('讀取失敗');return r.json()};
  el('guardActionTitle').textContent='今日買賣動作｜核對中';
  el('guardActionStatus').textContent='正式交易指令尚未驗證';
@@ -325,45 +340,49 @@ async function guardActionBook(){
   const closes=m.positions.filter(h=>h.action==='SELL_STOP_OR_CLOSE_IF_TRADABLE');
   const holds=m.positions.filter(h=>['CORE_CONDITIONAL_HOLD','HOLD_WITH_STOP'].includes(h.action));
   const incomplete=m.positions.length-sells.length-closes.length-holds.length;
-  const buyCount=p.core_candidates.filter(h=>String(h.method).startsWith('BUY')).length+p.recovery_candidates.length;
-  el('guardActionTitle').textContent=p.trade_date+' 盤前操作計畫';
-  const status=el('guardActionStatus');
-  status.className='guard-warning';
-  status.textContent='模型計畫｜尚未通過正式下單驗收。以下股數為模擬帳戶，不是券商庫存。';
-  el('guardActionCash').textContent='行情截至 '+p.signal_date+'｜總資產 '+cashfmt(m.model_nav)+' 元｜現金 '+cashfmt(m.model_cash)+' 元';
-  const make=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
-  for(const [label,val] of [['新增買入',p.no_new_entry_signal?'0 檔':buyCount?buyCount+' 候選':'待確認'],['預定開盤賣出',incomplete?'待確認':sells.length+' 檔'],['條件續抱',holds.length+' 檔']]){
-   const k=make('div','guard-kpi');k.append(make('small','',label),make('strong','',val));el('guardActionKpis').append(k);
-  }
-  if(closes.length||incomplete)status.textContent+='｜收盤到期退出 '+closes.length+' 檔、動作待核 '+incomplete+' 檔。';
-  const fmt=v=>Number.isFinite(v)?Number(v.toFixed(2)).toLocaleString('zh-TW',{maximumFractionDigits:2}):'—';
-  const reason={market_failure:'市場失敗',slot_guard:'名額保護',stop:'前次停損未成交',time:'持有期限'};
-  const label={CORE_CONDITIONAL_HOLD:'條件續抱',HOLD_WITH_STOP:'條件續抱',SELL_OPEN_IF_TRADABLE:'開盤可成交則賣',SELL_STOP_OR_CLOSE_IF_TRADABLE:'停損或到期收盤賣',SOURCE_HOLD_CORE_RISK_INCOMPLETE:'風控待核對',CORE_ACTION_REQUIRES_RECONCILIATION:'動作待核對'};
-  const sorted=[...m.positions].sort((a,b)=>Number(!['SELL_OPEN_IF_TRADABLE','SELL_STOP_OR_CLOSE_IF_TRADABLE'].includes(a.action))-Number(!['SELL_OPEN_IF_TRADABLE','SELL_STOP_OR_CLOSE_IF_TRADABLE'].includes(b.action)));
-  for(const h of sorted){
-   const card=make('article','guard-stock'),top=make('div','guard-stock-top');
-   top.append(make('strong','', (names[h.code]||'股票')+' '+h.code),make('small','',h.sleeve==='core'?'核心':'新復甦'));card.append(top);
-   const kind=label[h.action]||'待核對';
-   card.append(make('div','guard-stock-action'+(kind.includes('賣')?' sell':kind.includes('待核')?' unknown':''),kind));
-   const values=make('div','guard-stock-values');
-   for(const [key,v,cls] of [['持股（股）',Number.isSafeInteger(h.shares)?h.shares.toLocaleString('zh-TW'):'待確認',''],['昨收',fmt(h.prior_close),''],['基礎停損',fmt(h.base_stop),'guard-stop']]){
-    const box=make('div',cls);box.append(make('small','',key),make('b','',v));values.append(box);
-   }
-   card.append(values);
-   let note;
-   if(h.action==='CORE_CONDITIONAL_HOLD')note=h.core_preopen?.group_candidate?'開盤群組條件成立且再跌1%時，模型減碼25%。否則依基礎停損。':'依基礎停損；本次非群組減碼候選。';
-   else if(h.action==='HOLD_WITH_STOP')note='觸及停損價時，模型賣出；第 '+h.next_holding_session+'/15 個交易日。';
-   else if(h.action==='SELL_OPEN_IF_TRADABLE')note='原因：'+(reason[h.open_reason]||'原策略退出')+'；跌停未成交保留待賣。';
-   else if(h.action==='SELL_STOP_OR_CLOSE_IF_TRADABLE')note='盤中未停損則到期收盤退出；跌停不假設成交。';
-   else note='完整交易條件尚未核實，不視為正式指令。';
-   card.append(make('div','guard-stock-note',note));el('guardActionTable').append(card);
-  }
-  for(const h of [...p.core_candidates,...p.recovery_candidates]){
-   const card=make('article','guard-stock');card.append(make('strong','', (names[h.code]||'股票')+' '+h.code),make('div','guard-stock-action unknown','候選｜尚未確認股數'),make('div','guard-stock-note',(h.method||'開盤條件候選')+(Number.isFinite(h.trigger)?'｜觸發價 '+fmt(h.trigger):'')+'｜尚未完成整戶撮合'));el('guardActionTable').append(card);
-  }
-  el('guardActionNote').textContent='群組減碼條件：至少50%核心市值的股票開盤較官方參考價跌1.5%以上；原本虧損且符合跳空條件的股票，若開盤再跌1%且保護價高於基礎停損，模型減碼25%。不預先假設成交。新復甦依市場失敗、名額、15交易日及停損規則退出。原反彈及整戶盤中撮合尚未完成驗收。';
+  const buys=p.core_candidates.filter(h=>String(h.method).startsWith('BUY_')).length+p.recovery_candidates.length;
+  el('guardActionTitle').textContent='隔日盤前計畫';
+  el('guardActionStatus').textContent='盤前計畫 '+p.trade_date+'｜模型試算，非券商庫存；正式交易驗收尚未完成。';
+  el('guardActionCash').textContent='行情截至 '+p.signal_date+'｜帳戶 '+cashfmt(m.model_nav)+' 元｜可用模型現金 '+cashfmt(m.model_cash)+' 元';
+  el('guardActionKpis').textContent='條件續抱 '+holds.length+' 檔｜買入候選 '+(p.no_new_entry_signal?'0 檔':buys?buys+' 檔':'待確認')+'｜預定開盤賣出 '+(incomplete?'待確認':sells.length+' 檔')+(closes.length?'｜到期退出 '+closes.length+' 檔':'')+(incomplete?'｜待核對 '+incomplete+' 檔':'');
+  const fmt=v=>Number.isFinite(v)?v.toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+  const methods={BUY_STOP_BREAKOUT:'突破買入候選',BUY_LIMIT_PULLBACK:'回踩買入候選',BUY_OPEN:'開盤買入候選',BUY_MOC:'尾盤買入候選',SELL_OPEN:'開盤賣出候選',SELL_LIMIT:'限價賣出候選',SELL_MOC:'尾盤賣出候選'};
+  const label={CORE_CONDITIONAL_HOLD:'續抱（有條件）',HOLD_WITH_STOP:'續抱（有條件）',SELL_OPEN_IF_TRADABLE:'開盤可成交則賣',SELL_STOP_OR_CLOSE_IF_TRADABLE:'停損或到期收盤賣',SOURCE_HOLD_CORE_RISK_INCOMPLETE:'風控待核對',CORE_ACTION_REQUIRES_RECONCILIATION:'動作待核對'};
+  const positions=[...m.positions].sort((a,b)=>Number(!a.action.startsWith('SELL'))-Number(!b.action.startsWith('SELL')));
+  const views=positions.map(h=>{
+   const cost=h.entry_price>0?h.entry_price*1.0014275:null;
+   const pnl=mark=>cost&&mark>0?((mark*.9955725/cost-1)*100).toFixed(2)+'%':'—';
+   const extra=h.core_preopen?.group_candidate?'\n群組條件成立減碼25%':h.sleeve==='recovery'&&h.next_holding_session?'\n第 '+h.next_holding_session+'/15 交易日':'';
+   return {code:h.code,method:h.action==='SELL_OPEN_IF_TRADABLE'?'SELL_OPEN':'SELL_STOP',level:h.base_stop,pnl,holding:true,row:[stockLabel(h.code)+'\n'+(h.sleeve==='core'?'核心':'新復甦')+'｜昨收 '+fmt(h.prior_close),label[h.action]||'待核對','—',fmt(h.entry_price)+(h.entry_date?'（'+h.entry_date.slice(5)+'）':'')+'\n估算均成本 '+fmt(cost),pnl(h.prior_close),Number.isSafeInteger(h.shares)?cashfmt(h.shares)+' 股':'待核對','基礎停損 '+fmt(h.base_stop)+'\n停利 依策略'+extra]};
+  });
+  for(const h of [...p.core_candidates,...p.recovery_candidates])views.push({code:h.code,method:h.method||'BUY_OPEN',level:h.trigger,holding:false,row:[stockLabel(h.code),methods[h.method]||'條件候選',fmt(h.trigger),'—','—','待撮合','停損 '+fmt(h.stop)+'\n停利 依策略']});
+  auditTable('guardActionTable',['標的／行情','今日動作','買入觸發價','首次買入／均成本','估算淨損益','股數','停損／停利'],views.map(v=>v.row));
+  const btn=el('guardQuoteRefresh');btn.disabled=!views.length;el('guardQuoteStatus').textContent='Yahoo 分K｜僅觀察觸價，非成交';
+  clearTimeout(guardQuoteTimer);
+  const refreshQuotes=async(force=false)=>{
+   if(gen!==guardActionGen||btn.disabled||document.hidden)return;
+   clearTimeout(guardQuoteTimer);btn.disabled=true;let count=0;
+   try{
+    for(let k=0;k<views.length;k+=3){
+     await Promise.all(views.slice(k,k+3).map(async(v,j)=>{
+      let q;try{const data=await yahooBars(v.code,{force,date:p.trade_date<=today?p.trade_date:null});q=summarizeSession(data.bars,p.trade_date,v.code,v.method,v.level)}catch{q=summarizeSession([],p.trade_date,v.code,v.method,v.level)}
+      if(!q.quote||q.quote.date!==p.trade_date||q.quote.minute<'13:30:00'){const close=await officialClose(v.code,p.trade_date).catch(()=>null);if(close)q={...q,quote:{...close,official:true}}}
+      if(gen!==guardActionGen)return;
+      const tr=el('guardActionTable').tBodies[0]?.rows[k+j];if(!tr)return;
+      const same=q.quote?.date===p.trade_date;
+      tr.cells[0].textContent=v.row[0]+(same?'\n'+(q.quote.official?'官方收盤 ':'現價 ')+fmt(q.quote.price)+'｜'+(q.quote.minute||''):'');
+      tr.cells[1].textContent=v.row[1]+'\n'+(q.state==='pending'?'尚未開盤':q.state==='hit'?'Yahoo '+q.minute.slice(0,5)+' 觸價，成交待核':q.state==='missing'?'分K尚未取得':q.state==='not_seen'?'尚未觀察到觸價':'行情觀察中');
+      if(same&&v.holding)tr.cells[4].textContent=v.pnl(q.quote.price);
+      count++;el('guardQuoteStatus').textContent='Yahoo '+count+'/'+views.length+' 檔｜非券商成交';
+     }));
+     if(gen!==guardActionGen)return;
+    }
+   }finally{if(gen===guardActionGen){btn.disabled=!views.length;const now=new Date(Date.now()+28800000).toISOString();if(now.slice(0,10)===p.trade_date&&now.slice(11,16)>='09:00'&&now.slice(11,16)<'13:35')guardQuoteTimer=setTimeout(()=>refreshQuotes(true),60000)}}
+  };
+  btn.onclick=()=>refreshQuotes(true);refreshQuotes();
+  el('guardActionNote').textContent='群組減碼：至少50%核心市值的股票開盤較官方參考價跌1.5%以上；原本虧損且符合跳空條件者，再跌開盤價1%且保護價高於基礎停損時減碼25%。新復甦依市場失敗、名額、15交易日及停損規則退出。未成交不得假定成交。原反彈與整戶盤中撮合尚未完成驗收。均成本及淨損益依首次買價及費稅估算，不代表券商帳戶。';
   el('guardActionDownload').href=new URL('./action-plan.json',import.meta.url);
- }catch(e){if(gen!==guardActionGen)return;el('guardActionTitle').textContent='今日買賣動作｜未通過';el('guardActionStatus').textContent='禁止將舊資料視為最新操作：'+String(e.message);}
+ }catch(e){if(gen!==guardActionGen)return;el('guardActionTitle').textContent='今日買賣動作｜未通過';el('guardActionStatus').textContent='最新計畫尚未通過：'+String(e.message);el('guardQuoteRefresh').disabled=true;}
 }
 guardActionBook();
 
