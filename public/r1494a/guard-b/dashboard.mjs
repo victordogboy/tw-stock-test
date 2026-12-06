@@ -158,8 +158,17 @@ async function guardOriginalForward(){
  el('guardVerifiedPlanTitle').textContent=plan.trade_date+' 盤前條件計畫｜已重播';
  el('guardVerifiedPlanStatus').textContent=(plan.no_new_entry_signal?'無新增進場訊號':'存在條件候選，需整戶撮合')+'｜核心開關 '+(plan.core_gate?'開':'關')+'｜原反彈 '+(plan.original_reversal_watch?'監看':'未啟動')+'｜新復甦 '+(plan.recovery_signal.accepted?'成立':'不成立')+'｜非正式委託';
  const route=plan.paths.find(x=>x.route==='OLHC');
- auditTable('guardVerifiedPlanTable',['股票','策略','條件','等效股數','基礎停損','停利／退出'],route.holdings.map(h=>[h.code+' '+(names[h.code]||''),h.sleeve==='core'?'核心':'新復甦','延續模型持股',h.model_quantity.toFixed(2),h.base_stop,h.sleeve==='core'?'原策略退出／提前風控':'市場失敗或15交易日（已持有 '+h.holding_sessions+' 日）']));
- el('guardVerifiedPlanDownload').href=new URL('./next-session.json',import.meta.url);
+ const nextRows=route.holdings.map(h=>[h.code+' '+(names[h.code]||''),h.sleeve==='core'?'核心':'新復甦','延續模型持股',h.model_quantity.toFixed(2),h.base_stop.toFixed(2),h.sleeve==='core'?'原策略退出／提前風控':'市場失敗或15交易日（已持有 '+h.holding_sessions+' 日）']);
+ for(const h of plan.core_source_candidates.filter(x=>x.method!=='HOLD')){
+  nextRows.push([h.code+' '+(names[h.code]||''),'共用核心候選',h.method+(h.trigger!=null?'｜觸發 '+h.trigger:''),'待獨立撮合',h.stop??'待驗','非 Guard B 已發單']);
+ }
+ for(const h of route.recovery_candidates){
+  nextRows.push([h.code+' '+(names[h.code]||''),'新復甦候選',route.recovery_inventory_allows?'次日開盤條件':'庫存限制未通過','待獨立撮合','待成交計算','非正式委託']);
+ }
+ auditTable('guardVerifiedPlanTable',['股票','策略','條件','等效股數','基礎停損','停利／退出'],nextRows);
+ const archived=await read('./next-session.json').catch(()=>null);
+ if(archived?.scope===plan.scope&&archived.trade_date===plan.trade_date&&archived.signal_date===plan.signal_date&&archived.source_sha256===plan.source_sha256&&archived.execution_ready===false&&archived.orders_published===false)el('guardVerifiedPlanDownload').href=new URL('./next-session.json',import.meta.url);
+ else el('guardVerifiedPlanDownload').removeAttribute('href');
  el('guardFrozenStatus').textContent=txt+'｜'+last.holdings.length+'檔｜估計現金 '+cashfmt(last.estimated_cash)+' 元｜總資產 '+cashfmt(last.nav_twd)+' 元';
  el('guardFrozenOrdersStatus').textContent=el('guardFrozenDailyStatus').textContent=txt;
  auditTable('guardFrozenHoldings',['股票','來源','等效股數','買入日','買入價','收盤','基礎停損','權重'],last.holdings.map(h=>[h.code+' '+(names[h.code]||''),h.sleeve==='core'?'核心':'新復甦',Number(h.quantity).toFixed(2),h.entry_date??h.last_buy_date??'—',h.entry_price??h.last_buy_price??'—',h.mark,h.stop??'待驗',pct(h.weight)]));
@@ -204,14 +213,15 @@ async function guardAutoCheck(){
  el('guardAutoDownload').href=reportUrl;
  try{
   const read=async url=>{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
-  const [report,coverage]=await Promise.all([read(reportUrl),read(new URL('../c26/data/forward-status.json',import.meta.url))]);
+  const [report,coverage,plan]=await Promise.all([read(reportUrl),read(new URL('../c26/data/forward-status.json',import.meta.url)),read(new URL('./next-session.json',import.meta.url)).catch(()=>null)]);
   if(gen!==guardAutoGeneration)return;
   if(report.model!=='Guard10-B'||report.execution_ready!==false||report.orders_published!==false||!Array.isArray(report.issues)||!Array.isArray(report.candidate_checks))throw Error('報告格式不符');
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const stale=coverage.full_market_last_verified!==report.guard_checkpoint_as_of||coverage.next_exchange_trade_date!==report.guard_checkpoint_trade_date||today>report.guard_checkpoint_trade_date;
-  el('guardAutoStatus').textContent=stale?'帳本落後或盤前快照已過期｜禁止當成最新策略':'條件式接續已稽核｜正式委託仍未通過';
-  el('guardAutoDates').textContent='共用行情 '+coverage.full_market_last_verified+'｜下一交易日 '+coverage.next_exchange_trade_date+'｜Guard B條件式帳本 '+report.guard_checkpoint_as_of+'｜歷史正式封存至2026-11-20';
-  el('guardAutoIssues').textContent='尚待核對：'+report.issues.map(x=>guardIssueNames[x]||x).join('、')+(report.missing_replay_sessions?.length?'；待重播 '+report.missing_replay_sessions.join('、'):'')+(coverage.full_market_last_verified!==report.market_as_of?'；核對報告尚未同步至最新行情':'');
+  const planCurrent=plan?.scope==='verified_conditional_next_session'&&plan.signal_date===coverage.full_market_last_verified&&plan.trade_date===coverage.next_exchange_trade_date&&plan.source_sha256===coverage.sha256_gzip&&plan.execution_ready===false&&plan.orders_published===false&&today<=plan.trade_date;
+  el('guardAutoStatus').textContent=planCurrent?'最新條件計畫已產生並封存｜正式委託仍未通過':stale?'帳本落後或盤前快照已過期｜禁止當成最新策略':'條件式接續已稽核｜正式委託仍未通過';
+  el('guardAutoDates').textContent='共用行情 '+coverage.full_market_last_verified+'｜下一交易日 '+coverage.next_exchange_trade_date+'｜Guard B最新條件計畫 '+(planCurrent?plan.trade_date:'未通過')+'｜初始接續稽核 '+report.guard_checkpoint_as_of+'｜十年歷史封存至2026-11-20';
+  el('guardAutoIssues').textContent='初始接續稽核／正式下單限制：'+report.issues.map(x=>guardIssueNames[x]||x).join('、')+(report.missing_replay_sessions?.length?'；待重播 '+report.missing_replay_sessions.join('、'):'')+(coverage.full_market_last_verified!==report.market_as_of?'；核對報告尚未同步至最新行情':'');
   el('guardMinuteStatus').textContent='補件分K '+report.minute_audit.ohlc_match+'/'+report.minute_audit.sessions+' 組 OHLC一致｜'+report.minute_audit.bars+' 根｜基礎停損觸發 '+report.minute_audit.base_stop_hits+' 組｜官方價格缺 '+report.missing_official_limit_pairs+' 組、封存233檔股期觀測 '+(report.futures_observation_audit?.complete_observation_days??0)+'/10 日；動態股池仍需另驗。';
   auditTable('guardCandidateAudit',['代碼','原始觸發價','觸價','分K證據','共用來源','觸發價與來源核對'],report.candidate_checks.map(x=>[x.code,x.trigger,x.price_touched?'是':'否',x.minute_evidence?'已取得':'未取得',x.source_status==='BUY_OPEN'?'模擬開盤買入':x.source_status==='NOT_FILLED'?'未觸價':report.priority_reconciliation?.pass&&report.priority_reconciliation.rows.some(y=>y.code===x.code&&y.reason==='below_minimum_notional')?'原公式重建：低於最低委託金額':'未見委託紀錄',x.trigger_ok&&x.source_ok?'一致':'待核對']));
  }catch(e){

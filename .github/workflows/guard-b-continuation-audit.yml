@@ -40,6 +40,11 @@ jobs:
             git fetch origin main
             git reset --hard origin/main
             node --check research/guard-b-live/check-continuation.mjs
+            node --check public/r1494a/guard-b/dashboard.mjs
+            node --check public/r1494a/guard-b/next-session.mjs
+            if [ -f public/r1494a/guard-b/original-forward.json ]; then
+              node --test research/guard-b-live/next-session.test.mjs
+            fi
             node --test research/guard-b-live/check-continuation.test.mjs
             node --check research/guard-b-live/fetch-limit-audit.mjs
             if ! node --input-type=module <<'JS'
