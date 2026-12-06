@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const iso=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
-export function evaluate(coverage,shared,checkpoint,priorPlan){
+export function evaluate(coverage,shared,checkpoint,priorPlan,priceAudit=null){
  const issues=[], require=(test,code)=>{if(!test)issues.push(code)};
  const anchor=checkpoint.anchor, signal=checkpoint.signal_date, trade=checkpoint.trade_date;
  const latest=coverage.full_market_last_verified, next=coverage.next_exchange_trade_date;
@@ -38,7 +38,9 @@ export function evaluate(coverage,shared,checkpoint,priorPlan){
  require(checks.length===8&&checks.every(c=>c.trigger_ok&&c.source_ok),'candidate_source_changed_or_mismatch');
  const unallocated=checks.filter(c=>c.price_touched&&c.source_status==='NO_SOURCE_INTENT').map(c=>c.code);
  require(!unallocated.length,'candidate_priority_not_reconciled');
- require(checkpoint.missing_official_limit_pairs===0,'official_limit_prices_missing');
+ const validPriceAudit=priceAudit?.schema===1&&priceAudit.expected===80&&priceAudit.raw_published===false&&Number.isInteger(priceAudit.matched)&&priceAudit.matched>=0&&priceAudit.matched<=80&&Number.isInteger(priceAudit.received)&&priceAudit.received>=priceAudit.matched&&priceAudit.received<=80;
+ const limitMatched=validPriceAudit?priceAudit.matched:0;
+ require(validPriceAudit&&priceAudit.all_estimates_matched===true&&limitMatched===80,'official_limit_prices_missing');
  require(checkpoint.missing_eligibility_dates===0,'historical_futures_eligibility_missing');
  require(checkpoint.engine_independent_verified===true,'independent_guard_engine_missing');
  require(checkpoint.physical_shares_verified===true,'physical_account_not_reconciled');
@@ -46,13 +48,14 @@ export function evaluate(coverage,shared,checkpoint,priorPlan){
  return {schema:1,model:'Guard10-B',status:latest>signal?'stale_checkpoint_blocked':'conditional_checkpoint_blocked',
   anchor,market_as_of:latest??null,market_next_session:next??null,guard_checkpoint_as_of:signal,guard_checkpoint_trade_date:trade,
   missing_replay_sessions:pending,missing_calendar_dates:latest>signal&&!pending.includes(latest)?[latest]:[],
-  minute_audit:m,candidate_checks:checks,unallocated_touched_candidates:unallocated,missing_official_limit_pairs:checkpoint.missing_official_limit_pairs,
+  minute_audit:m,candidate_checks:checks,unallocated_touched_candidates:unallocated,missing_official_limit_pairs:80-limitMatched,price_limit_audit:validPriceAudit?{received:priceAudit.received,matched:limitMatched,expected:80,checked_date:priceAudit.checked_date,all_estimates_matched:priceAudit.all_estimates_matched===true}:null,
   missing_eligibility_dates:checkpoint.missing_eligibility_dates,issues,conditional_only:true,orders_published:false,execution_ready:false,
   independent_replay_available:false};
 }
 export function readStatus(root=process.cwd()){
  const read=p=>JSON.parse(fs.readFileSync(path.join(root,p),'utf8'));
- return evaluate(read('public/r1494a/c26/data/forward-status.json'),read('public/r1494a/c31/forward.json'),read('public/r1494a/guard-b/audit-20261207.json'),read('public/r1494a/c31/plans/2026-12-02.json'));
+ const limit='public/r1494a/guard-b/price-limit-audit.json';
+ return evaluate(read('public/r1494a/c26/data/forward-status.json'),read('public/r1494a/c31/forward.json'),read('public/r1494a/guard-b/audit-20261207.json'),read('public/r1494a/c31/plans/2026-12-02.json'),fs.existsSync(path.join(root,limit))?read(limit):null);
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const report=readStatus();const destination='public/r1494a/guard-b/continuation-status.json';
