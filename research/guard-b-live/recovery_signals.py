@@ -71,7 +71,7 @@ def load_inputs(history, feed, coverage, shared, root):
     if hashlib.sha256(data).hexdigest()!=coverage['sha256_gzip']:
         raise ValueError('private feed hash mismatch')
     raw = json.loads(gzip.decompress(data))
-    columns = ['date','stock_id','close','high','low','volume_shares','trading_money_twd']
+    columns = ['date','stock_id','open','close','high','low','volume_shares','trading_money_twd']
     hist = []
     for chunk in pd.read_csv(history, usecols=columns, dtype={'stock_id':str,**{k:'float32' for k in columns[2:]}},chunksize=200000):
         hist.append(chunk[chunk.stock_id.isin(pool)])
@@ -82,13 +82,13 @@ def load_inputs(history, feed, coverage, shared, root):
         codes=[str(x['stock_id']) for x in rr]
         if len(set(codes))!=len(codes) or sum(x.isdigit() and len(x)==4 for x in codes)<1500:
             raise ValueError('full-market input incomplete')
-        tail.extend((d,str(x['stock_id']),x['close'],x['max'],x['min'],x['Trading_Volume'],x['Trading_money'])
+        tail.extend((d,str(x['stock_id']),x['open'],x['close'],x['max'],x['min'],x['Trading_Volume'],x['Trading_money'])
                     for x in rr if str(x['stock_id']) in pool and x['close']>0)
     data = pd.concat([*hist,pd.DataFrame(tail,columns=columns)],ignore_index=True)
     data = data[data.date<=latest].drop_duplicates(['date','stock_id'],keep='last')
     def pivot(col):
         return data.pivot(index='date',columns='stock_id',values=col).reindex(columns=pool).astype('float32')
-    c,h,l,v,a = (pivot(k) for k in columns[2:])
+    o,c,h,l,v,a = (pivot(k) for k in columns[2:])
     if list(c.loc[ANCHOR:].index)!=[ANCHOR,*sessions]:
         raise ValueError('actual trading calendar mismatch')
     valid = (c>0)&(h>=l)&(c<=h+.001)&(c>=l-.001)
@@ -118,10 +118,11 @@ def load_inputs(history, feed, coverage, shared, root):
         nextgate=False
     else:
         raise ValueError('shared gate unresolved')
-    return p,base,executable,h,m,gates,sessions,nextgate,nxt,plan
+    features=dict(D=p.index.to_numpy(),K=p.columns.to_numpy(),O=o.loc[keep].to_numpy(),H=h.to_numpy(),L=l.loc[keep].to_numpy(),C=c.loc[keep].to_numpy(),P=p.to_numpy(),EMA20=c.ewm(span=20,min_periods=20,adjust=False).mean().loc[keep].to_numpy(),E=executable.to_numpy(),market=m.to_numpy())
+    return p,base,executable,h,m,gates,sessions,nextgate,nxt,plan,features
 
 def compute(history,feed,coverage,shared,root):
-    p,b,e,h,m,g,dates,nextgate,nxt,plan=load_inputs(history,feed,coverage,shared,root)
+    p,b,e,h,m,g,dates,nextgate,nxt,plan,_=load_inputs(history,feed,coverage,shared,root)
     rows=recover_signals(p,b,e,h,m,g,dates)
     accepted=[r for r in rows if r['accepted']]
     # Known historical holdout: same signal, order, cap and breadth as the
