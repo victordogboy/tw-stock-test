@@ -118,6 +118,18 @@
               7.430861006210507,
               1.7647161292469984
             ]
+          },
+          "restoration": {
+            "scope": "frozen_core_restore_eligibility",
+            "execution_ready": false,
+            "orders_published": false,
+            "status": "ineligible",
+            "reason": "prior_close_below_reduction_price",
+            "kind": "temporary_group_restore",
+            "prior_sale_date": "2026-12-07",
+            "prior_sale_price": 70.9,
+            "prior_close": 67,
+            "remaining_reduced_inner_units": 0.025000904894955534
           }
         },
         {
@@ -198,6 +210,13 @@
               7.429536952036986,
               0
             ]
+          },
+          "restoration": {
+            "scope": "frozen_core_restore_eligibility",
+            "execution_ready": false,
+            "orders_published": false,
+            "status": "none",
+            "reason": "no_restore_inventory"
           }
         },
         {
@@ -275,6 +294,13 @@
               3.392108173912211,
               0
             ]
+          },
+          "restoration": {
+            "scope": "frozen_core_restore_eligibility",
+            "execution_ready": false,
+            "orders_published": false,
+            "status": "none",
+            "reason": "no_restore_inventory"
           }
         },
         {
@@ -477,6 +503,18 @@
               7.377155926795415,
               1.7519619921709455
             ]
+          },
+          "restoration": {
+            "scope": "frozen_core_restore_eligibility",
+            "execution_ready": false,
+            "orders_published": false,
+            "status": "ineligible",
+            "reason": "prior_close_below_reduction_price",
+            "kind": "temporary_group_restore",
+            "prior_sale_date": "2026-12-07",
+            "prior_sale_price": 70.9,
+            "prior_close": 67,
+            "remaining_reduced_inner_units": 0.024820215795575182
           }
         },
         {
@@ -557,6 +595,13 @@
               7.375841441961769,
               0
             ]
+          },
+          "restoration": {
+            "scope": "frozen_core_restore_eligibility",
+            "execution_ready": false,
+            "orders_published": false,
+            "status": "none",
+            "reason": "no_restore_inventory"
           }
         },
         {
@@ -634,6 +679,13 @@
               3.367592382443055,
               0
             ]
+          },
+          "restoration": {
+            "scope": "frozen_core_restore_eligibility",
+            "execution_ready": false,
+            "orders_published": false,
+            "status": "none",
+            "reason": "no_restore_inventory"
           }
         },
         {
