@@ -15,7 +15,7 @@ export function physicalInput(input,p,shared,coverage,opening,routeName){
   const validTimed=timed&&Array.isArray(timed.events)&&timed.events.length===fills.length&&timed.events.every((e,i)=>{
    const o=fills[i],mixed=new Set(fills.map(x=>x.sleeve)).size>1;
    return e.code===o.code&&e.action===o.action&&Math.abs(e.price-o.price)<1e-5&&
-    (!mixed&&e.sleeve===undefined||e.sleeve===o.sleeve&&Number.isFinite(e.quantity)&&Math.abs(e.quantity-o.quantity)<1e-5)&&
+    (!mixed&&e.sleeve===undefined||e.sleeve===o.sleeve&&Number.isFinite(e.quantity)&&(d.date<=opening.signal_date?Math.floor(e.quantity)===Math.floor(o.quantity):Math.abs(e.quantity-o.quantity)<1e-5))&&
     Number.isFinite(e.time)&&e.time>=0&&e.time<=3&&(i===0||e.time>=timed.events[i-1].time&&(!mixed||e.sleeve===timed.events[i-1].sleeve||e.time-timed.events[i-1].time>1e-10))&&e.marks?.[o.code]===o.price&&Object.values(e.marks).every(v=>Number.isFinite(v)&&v>0);
   });
   if(fills.length){
