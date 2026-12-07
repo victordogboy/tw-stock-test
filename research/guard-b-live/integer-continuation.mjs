@@ -1,4 +1,22 @@
 /** Strict conditional integer projection; never treats an outer capital transfer as a stock fill. */
+// New model days may contain both sleeves. Use independently reconstructed
+// minute-path timestamps only, and preserve checkpoint order verbatim.
+export function orderChronology(events,proof,{checkpoint=false}={}){
+ const mixed=new Set(events.map(x=>x.sleeve)).size>1;
+ if(checkpoint){if(mixed)throw Error('cross-sleeve checkpoint chronology missing');return events}
+ const enriched=Array.isArray(proof?.events)&&proof.events.length===events.length&&proof.events.every(x=>typeof x.sleeve==='string'&&Number.isFinite(x.quantity));
+ if(!enriched){if(mixed)throw Error('cross-sleeve order chronology missing');return events}
+ const pending=events.slice(),out=[];
+ let previous=null;
+ for(const x of proof.events){
+  if(!Number.isFinite(x.time)||x.time<0||x.time>3||(previous&&x.time<previous.time-1e-10)||(previous&&x.sleeve!==previous.sleeve&&Math.abs(x.time-previous.time)<=1e-10))throw Error('invalid event chronology');
+  const i=pending.findIndex(e=>e.code===x.code&&e.sleeve===x.sleeve&&e.action===x.action&&Math.abs(e.price-x.price)<1e-5&&Math.abs(e.qty-x.quantity)<1e-5);
+  if(i<0)throw Error('chronology fill mismatch');
+  out.push(pending.splice(i,1)[0]);previous=x;
+ }
+ if(pending.length)throw Error('chronology event missing');
+ return out;
+}
 export function extendIntegerInput(checkpoint, p, coverage, routeName='OLHC'){
  const fail=(d,m)=>{throw Error('integer continuation '+d+': '+m)};
  if(p.scope!=='frozen_order_conditional_replay'||p.original_checkpoint_parity!==true||p.execution_ready!==false||p.orders_published!==false||p.limits_verified_against_vendor!==true||p.signal_date!==coverage.full_market_last_verified||p.trade_date!==coverage.next_exchange_trade_date||p.source_sha256!==coverage.sha256_gzip||coverage.private_storage_verified!==true||coverage.private_storage_as_of!==p.signal_date)fail(p.signal_date,'unverified source');
@@ -14,8 +32,9 @@ export function extendIntegerInput(checkpoint, p, coverage, routeName='OLHC'){
  let fractionalCash=checkpoint.seed;
  const near=(a,b,tol=1e-5)=>Math.abs(a-b)<=tol;
  for(const [i,row] of rows.entries()){
-  const d=row.date,old=checkpoint.days[i],events=tx.filter(x=>x.date===d);
-  if(new Set(events.map(x=>x.sleeve)).size>1)fail(d,'cross-sleeve order chronology missing');
+  const d=row.date,old=checkpoint.days[i],sourceEvents=tx.filter(x=>x.date===d);
+  let events;
+  try{events=orderChronology(sourceEvents,route.intraday_execution_evidence?.find(x=>x.date===d),{checkpoint:!!old})}catch(e){fail(d,e.message)}
   const marks=Object.fromEntries(row.holdings.map(h=>[h.code,h.mark]));
   if(old){
    const filled=old.events.filter(x=>x.action!=='NOT_FILLED');
