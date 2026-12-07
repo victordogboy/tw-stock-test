@@ -38,7 +38,7 @@ async function validateGzip(body){
  for(const d of dates){const v=parsed.days[d];if(!v||!Array.isArray(v.price)||v.price.length>233||!Array.isArray(v.institutional)||!Array.isArray(v.source_errors)||typeof v.price_valid!=='number')throw Error('C26 source schema incomplete '+d)}
  return {lock_id:LOCK,pool_sha256:POOL,source_as_of:latest,available_days:valid,staged_days:dates.filter(d=>d>='2026-10-28').length,first_date:dates[0],last_date:dates.at(-1),size_bytes:body.byteLength,sha256:await sha256(body),generated_at:parsed.generated_at||null,stored_at:new Date().toISOString(),model_ready:false};
 }
-export async function c26PrivateFeedRoute(request,env){
+export async function c26PrivateFeedRoute(request,env,fetchImpl=fetch){
  const path=new URL(request.url).pathname;
  const m=/^\/api\/c26\/private-feed(?:\/(status|finmind|runtime))?$/.exec(path);
  if(!m)return json({error:'Not found'},404);
@@ -61,6 +61,31 @@ export async function c26PrivateFeedRoute(request,env){
   // OIDC credentials authorize storage only and must never be sent to FinMind.
   if(!deviceValid&&!secretValid)return json({error:'FinMind user credential required'},403);
   let query;try{query=await request.json()}catch{return json({error:'Invalid request'},400)}
+  // Reuse the existing owner-authenticated FinMind path for the current Guard B
+  // opening protection. Only the current, verified core inventory is allowed;
+  // no arbitrary licensed data, no new database, no public raw vendor rows.
+  if(query.dataset==='TaiwanStockPriceLimit'){
+   const u=new URL(request.url),origin=request.headers.get('origin');
+   if(origin&&origin!==u.origin)return json({error:'Cross-origin rejected'},403);
+   const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10),code=query.data_id;
+   if(query.date!==today||typeof code!=='string'||!/^\d{4}$/.test(code))return json({error:'Only the current trading date and core stock code are allowed'},400);
+   let plan,coverage;
+   try{
+    const read=async path=>{const r=await env.ASSETS.fetch(new Request('https://assets.internal'+path));if(!r.ok)throw Error();return r.json()};
+    [plan,coverage]=await Promise.all([read('/r1494a/guard-b/action-plan.json'),read('/r1494a/c26/data/forward-status.json')]);
+   }catch{return json({error:'Guard B current plan unavailable'},503)}
+   const route=plan.paths?.find(x=>x.route==='OLHC');
+   if(plan.model!=='Guard10-B'||plan.scope!=='conditional_action_plan'||plan.status!=='conditional_actions_ready'||plan.execution_ready!==false||plan.orders_published!==false||plan.trade_date!==today||plan.trade_date!==coverage.next_exchange_trade_date||plan.signal_date!==coverage.full_market_last_verified||plan.source_sha256!==coverage.sha256_gzip||coverage.private_storage_verified!==true||coverage.private_storage_as_of!==plan.signal_date||!route?.positions?.some(x=>x.code===code&&x.sleeve==='core'&&x.risk_seed))return json({error:'Guard B current core position not verified'},409);
+   const q=new URLSearchParams({dataset:query.dataset,data_id:code,start_date:today,end_date:today});
+   let raw;
+   try{const r=await fetchImpl('https://api.finmindtrade.com/api/v4/data?'+q,{headers:{Authorization:'Bearer '+bearer,Accept:'application/json'},signal:AbortSignal.timeout(18000),redirect:'error',cache:'no-store'});if(!r.ok)return json({error:'FinMind price-limit data unavailable'},502);raw=await r.json()}catch{return json({error:'FinMind price-limit data unavailable'},502)}
+   if(raw?.status!==200||!Array.isArray(raw.data))return json({error:'FinMind price-limit data unavailable'},502);
+   const rows=raw.data.filter(x=>x.date===today&&String(x.stock_id)===code);
+   if(rows.length!==1)return json({error:'Official price limits not yet available'},409);
+   const row=rows[0],reference=Number(row.reference_price),lower=Number(row.limit_down),upper=Number(row.limit_up);
+   if(![reference,lower,upper].every(x=>Number.isFinite(x)&&x>0)||!(lower<=reference&&reference<=upper&&lower<upper))return json({error:'Invalid official price limits'},422);
+   return json({status:200,date:today,code,reference,lower,upper,reference_source:'FinMind TaiwanStockPriceLimit'});
+  }
   const datasets=new Set(['TaiwanStockTradingDate','TaiwanStockPrice','TaiwanStockInstitutionalInvestorsBuySell','TaiwanStockMarginPurchaseShortSale','TaiwanStockSecuritiesLending']);
   if(!datasets.has(query.dataset))return json({error:'Unsupported dataset'},400);
   const q=new URLSearchParams({dataset:query.dataset});
