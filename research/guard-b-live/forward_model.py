@@ -159,7 +159,6 @@ def run_model(z,source,events,limits,minutes,rules_path):
             core_today=[x for x in ctx if x['date']==d]
             recovery_today=[x for x in rc if x['date']==d]
             if not core_today and not recovery_today:continue
-            if core_today and recovery_today:continue  # cross-sleeve order unknown
             timed=[];used=set()
             for x in core_today:
                 candidates=[]
@@ -185,7 +184,13 @@ def run_model(z,source,events,limits,minutes,rules_path):
                     if t is None:break
                     timed.append((x,t))
                 if len(timed)!=len(core_today)+len(recovery_today):continue
-                if any(not 0<=t<=3 or not np.isfinite(t) for _,t in timed) or any(timed[j][1]<timed[j-1][1]-1e-10 for j in range(1,len(timed))):continue
+                if any(not 0<=t<=3 or not np.isfinite(t) for _,t in timed):continue
+                if any(timed[j][1]<timed[j-1][1]-1e-10 for j in range(1,len(core_today))):continue
+                # Original sleeves have independent cash accounts. A mixed day
+                # can only be projected into one integer model when the relative
+                # order is unambiguous; never invent a tie-breaking policy.
+                if any(abs(a[1]-b[1])<=1e-10 for a in timed[:len(core_today)] for b in timed[len(core_today):]):continue
+                timed.sort(key=lambda x:x[1])
                 names={x['code'] for x in (rows[k-1]['holdings'] if k else [])}
                 events_proof=[]
                 for x,t in timed:
@@ -195,8 +200,11 @@ def run_model(z,source,events,limits,minutes,rules_path):
                     if any(not np.isfinite(v) or v<=0 for v in marks.values()):break
                     if abs(marks[x['code']]-float(x['price']))>1e-5:break
                     marks[x['code']]=float(x['price'])
-                    events_proof.append(dict(code=x['code'],action=x['action'],price=float(x['price']),time=t,marks=marks))
-                    if x['action']=='SELL' and not any(h['code']==x['code'] for h in rows[k]['holdings']):names.discard(x['code'])
+                    sleeve='core' if x['source']=='frozen_core_overlay' else 'recovery'
+                    quantity=float(x['equivalent_shares'] if sleeve=='core' else x['quantity'])
+                    events_proof.append(dict(code=x['code'],sleeve=sleeve,action=x['action'],quantity=quantity,price=float(x['price']),time=t,marks=marks))
+                    # Retain already-seen names in marks. Removing a symbol using
+                    # its end-of-day inventory would look ahead past later fills.
                 if len(events_proof)==len(timed):intraday_execution_evidence.append(dict(date=d,events=events_proof))
         recovery_exit_state=[dict(code=str(K[j]),pending=str(v['pending']),signal_date=str(v['signal'])) for j,v in pos.items()]
         # Freeze the actual core lifecycle, including partial sells and add-ons.
