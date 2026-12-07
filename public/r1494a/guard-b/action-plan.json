@@ -13,6 +13,13 @@
   "no_new_entry_signal": true,
   "core_gate": true,
   "reversal_watch": false,
+  "original_reversal_screen": {
+    "schema": 1,
+    "status": "unverified",
+    "reason": "source_missing",
+    "execution_ready": false,
+    "orders_published": false
+  },
   "core_candidates": [],
   "recovery_candidates": [],
   "paths": [
