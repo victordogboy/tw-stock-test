@@ -182,11 +182,14 @@ async function guardBAuditDataRoute(request, upstreamFetch=fetch) {
  const globals=new Set(['TaiwanStockTradingDate','TaiwanFutOptDailyInfo']);
  const daily=new Set(['TaiwanFuturesDaily','TaiwanStockPrice','TaiwanStockPriceAdj']);
  const settlement=ds==='TaiwanFuturesFinalSettlementPrice';
- if(!globals.has(ds)&&!daily.has(ds)&&!settlement)return reply(400,{status:400,error:'dataset_not_allowed'});
+ if(!globals.has(ds)&&!daily.has(ds)&&!settlement&&ds!=='TaiwanStockPriceLimit')return reply(400,{status:400,error:'dataset_not_allowed'});
  const code=u.searchParams.get('data_id');
  const pool=new Set('1101,1102,1210,1216,1301,1303,1312,1314,1319,1326,1402,1440,1476,1477,1503,1504,1513,1536,1560,1565,1590,1605,1609,1717,1718,1722,1795,1802,1904,1905,1907,1909,2002,2006,2027,2049,2059,2105,2201,2231,2301,2303,2308,2312,2313,2317,2323,2324,2327,2328,2330,2331,2332,2337,2338,2340,2344,2345,2347,2352,2353,2354,2355,2356,2357,2360,2368,2371,2376,2377,2379,2382,2383,2385,2388,2392,2393,2401,2404,2408,2409,2412,2439,2441,2449,2454,2455,2457,2458,2474,2481,2485,2486,2489,2492,2498,2515,2520,2542,2548,2603,2605,2606,2609,2610,2615,2618,2633,2634,2801,2834,2880,2881,2882,2883,2884,2885,2886,2887,2890,2891,2892,2913,2915,3005,3006,3008,3017,3019,3034,3035,3036,3037,3042,3044,3045,3078,3081,3105,3152,3189,3211,3227,3231,3260,3264,3293,3324,3374,3376,3380,3406,3443,3481,3529,3532,3533,3552,3653,3661,3673,3680,3691,3702,3706,3711,3714,4123,4128,4162,4736,4743,4904,4919,4938,4958,5009,5269,5274,5347,5388,5425,5457,5483,5534,5871,5880,5904,6005,6116,6121,6139,6147,6153,6173,6176,6182,6188,6213,6239,6245,6257,6269,6271,6274,6278,6279,6282,6285,6414,6443,6488,6510,6547,6669,6770,8039,8044,8046,8069,8086,8112,8150,8163,8299,8358,8436,9904,9914,9938,9939,9945,9958'.split(','));
  const byStock=!!code;
- if(byStock&&(ds!=='TaiwanStockPrice'||!pool.has(code)||start!=='2025-11-01'||end!=='2026-12-04'))return reply(400,{status:400,error:'invalid_stock_warmup_scope'});
+ const cashGroups=[["2022-09-07","2022-09-07",["2603"]],["2018-10-31","2019-01-03",["8489","2375"]],["2020-03-17","2020-05-22",["6523","5227","6558"]],["2022-06-30","2022-09-01",["1453","3675","3228","4968"]],["2025-04-01","2025-06-09",["2314","6515","3466","3379"]]];
+ const cashReplay=byStock&&['TaiwanStockPriceLimit','TaiwanStockPriceAdj'].includes(ds)&&cashGroups.some(([a,b,codes])=>a===start&&b===end&&codes.includes(code));
+ const originalWarmup=byStock&&ds==='TaiwanStockPrice'&&pool.has(code)&&start==='2025-11-01'&&end==='2026-12-04';
+ if((byStock&&!cashReplay&&!originalWarmup)||(!byStock&&ds==='TaiwanStockPriceLimit'))return reply(400,{status:400,error:'invalid_stock_scope'});
  const q=new URLSearchParams({dataset:ds});if(byStock)q.set('data_id',code);
  const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
  if(globals.has(ds)){
@@ -213,7 +216,7 @@ async function guardBAuditDataRoute(request, upstreamFetch=fetch) {
  if(!res.ok||status!==200){const failure=[401,402,403,429].includes(res.status)?res.status:[401,402,403,429].includes(status)?status:502;return reply(failure,{status:failure,error:'finmind_request_failed',upstream_http:res.status,upstream_status:Number.isFinite(status)?status:null});}
  if(!Array.isArray(raw.data))return reply(502,{status:502,error:'invalid_schema'});
  if(!raw.data.length)return reply(422,{status:422,error:'empty_unverified'});
- const required=ds==='TaiwanStockTradingDate'?['date']:ds==='TaiwanFutOptDailyInfo'?['code','type','name']:ds==='TaiwanFuturesDaily'?['date','futures_id','contract_date','volume','open_interest']:settlement?['date','futures_id','underlying_code','contract_month']:['date','stock_id','close','max','min','Trading_Volume','Trading_money'];
+ const required=ds==='TaiwanStockTradingDate'?['date']:ds==='TaiwanFutOptDailyInfo'?['code','type','name']:ds==='TaiwanFuturesDaily'?['date','futures_id','contract_date','volume','open_interest']:settlement?['date','futures_id','underlying_code','contract_month']:ds==='TaiwanStockPriceLimit'?['date','stock_id','reference_price','limit_up','limit_down']:['date','stock_id','close','max','min','Trading_Volume','Trading_money'];
  if(raw.data.some(row=>!row||required.some(k=>!Object.hasOwn(row,k))))return reply(422,{status:422,error:'missing_required_columns',required});
  if(!globals.has(ds)&&raw.data.some(r=>!validDate(r.date)||r.date<start||r.date>end))return reply(422,{status:422,error:'date_scope_mismatch'});
  if(ds==='TaiwanFuturesDaily'&&new Set(raw.data.map(r=>r.futures_id)).size<2)return reply(422,{status:422,error:'not_all_market_evidence'});
