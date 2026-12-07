@@ -39,7 +39,7 @@ jobs:
           for attempt in 1 2 3; do
             git fetch origin main
             git reset --hard origin/main
-            python3 -m unittest discover -s research/guard-b-live -p test_recovery_event_time.py -v
+            python3 -m unittest discover -s research/guard-b-live -p 'test_*.py' -v
             node --check research/guard-b-live/check-continuation.mjs
             node --check public/r1494a/guard-b/dashboard.mjs
             node --check public/r1494a/guard-b/next-session.mjs
