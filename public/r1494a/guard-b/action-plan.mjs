@@ -5,6 +5,19 @@ export function recoveryDecision({pending,market,signalMarket,nextGate,coreCount
  const openReason=marketFail?'market_failure':slots?'slot_guard':pending||null;
  return {action:openReason?'SELL_OPEN_IF_TRADABLE':heldSessions+1>=15?'SELL_STOP_OR_CLOSE_IF_TRADABLE':'HOLD_WITH_STOP',open_reason:openReason,market_failed:marketFail,market_failure_threshold:signalMarket*.965,slot_guard:slots,next_holding_session:heldSessions+1,close_exit_due:!openReason&&heldSessions+1>=15,limit_down_policy:'RETAIN_PENDING_IF_NOT_TRADABLE'};
 }
+// Frozen outer risk allocation and physical stock exposure are distinct.
+export function allocationDiagnostic(source,book,n,shared){
+ const x=source.outer_state,row=source.rows?.at(-1);
+ const values=[x?.nav,x?.cash,x?.risk,n.core_source_target,source.guard06_cap_next,source.guard10_floor_next,shared?.checkpoint_plan?.inner_target,book?.nav,book?.cash];
+ if(!values.every(Number.isFinite)||x.nav<=0||book.nav<=0||x.cash<0||x.risk<0||book.cash<0||!Array.isArray(row?.holdings)||!Array.isArray(book?.holdings))return null;
+ const sum=(rows,sleeve,key)=>rows.filter(h=>h.sleeve===sleeve).reduce((a,h)=>a+h[key],0);
+ const rec=sum(row.holdings,'recovery','weight'),core=sum(row.holdings,'core','weight'),outer=x.risk/x.nav;
+ if(![rec,core,outer].every(v=>Number.isFinite(v)&&v>=0&&v<=1)||Math.abs((x.cash+x.risk)/x.nav+rec-1)>1e-7||core>outer+1e-7)return null;
+ const gate=n.core_gate,raw=n.core_source_target,inner=shared.checkpoint_plan.inner_target,cap=source.guard06_cap_next,floor=source.guard10_floor_next;
+ if(typeof gate!=='boolean'||![raw,inner,cap,floor].every(v=>v>=0&&v<=1))return null;
+ const target=Math.min(gate?Math.max(raw,floor):Math.min(raw,.2),rec>0?Math.max(0,1-rec-.05):1,gate?cap:1);
+ return {scope:'prior_close_indicative_not_next_open_order',outer_risk_fraction:outer,outer_cash_fraction:x.cash/x.nav,actual_core_fraction:core,actual_recovery_fraction:rec,inner_core_fraction:outer>0?core/outer:0,source_inner_target:inner,source_outer_target:raw,guard06_cap:cap,guard10_floor:floor,coexistence_reserve:.05,indicative_outer_target:target,indicative_stock_target:gate?target*inner:0,integer_core_fraction:sum(book.holdings,'core','market_value')/book.nav,integer_recovery_fraction:sum(book.holdings,'recovery','market_value')/book.nav,integer_cash_fraction:book.cash/book.nav,execution_ready:false};
+}
 function corePreopen(source,plan,signal,digest){
  let snapshot=source.core_preopen_state;
  if(!snapshot&&signal==="2026-12-04"&&digest==="32817be636f2a4709ee5812b9c5caac55875c9ccc1ef0452c1aa089320b80e40"&&source.core_transactions?.length===3&&Object.keys(source.core_pending??{}).length===0){
@@ -77,7 +90,7 @@ export function buildActionPlan(p,integer,n,shared,c,r,a){
     return {...common,action:'CORE_CONDITIONAL_HOLD',source_method:candidate.method,shared_stop:candidate.stop,coverage:'current_single_entry_core_conditions',stop_order:'BASE_STOP_OR_CONDITIONAL_GROUP_REDUCTION',core_preopen:risk};
    return {...common,action:hold?'SOURCE_HOLD_CORE_RISK_INCOMPLETE':'CORE_ACTION_REQUIRES_RECONCILIATION',source_method:candidate?.method??null,coverage:'base_stop_and_shared_core_only',stop_order:'BASE_STOP_REFERENCE_ONLY'};
   });
-  return {route,model_cash:book.cash,model_nav:book.nav,positions};
+  return {route,model_cash:book.cash,model_nav:book.nav,allocation:allocationDiagnostic(source,book,n,shared),positions};
  });
  return {schema:1,model:'Guard10-B',scope:'conditional_action_plan',status:'conditional_actions_ready',signal_date:signal,trade_date:trade,source_sha256:digest,execution_ready:false,orders_published:false,independent_core_verified:false,physical_account_verified:false,no_new_entry_signal:n.no_new_entry_signal,core_gate:n.core_gate,reversal_watch:n.original_reversal_watch,core_candidates:n.core_source_candidates.filter(x=>x.method!=='HOLD'),recovery_candidates:n.paths.find(x=>x.route==='OLHC').recovery_candidates,paths:routes,blockers:['independent_core_and_original_reversal_not_verified','full_core_intraday_risk_not_verified','unified_physical_account_not_verified','dynamic_universe_not_revalidated']};
 }
