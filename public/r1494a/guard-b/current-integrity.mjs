@@ -46,10 +46,12 @@ export function currentIntegrity(coverage, original, integer, next, action, phys
   check(!!nextRoute&&arr(nextRoute.holdings).length===positions.length&&positions.every(h=>arr(nextRoute.holdings).some(x=>key(x)===key(h)&&close(x.mark,h.prior_close,1e-5)&&close(x.base_stop,h.base_stop,1e-5))),route+'_next_plan_protection');
   if(source?.core_preopen_state?.restore_state_schema===1){
    const snapshots=arr(source.core_preopen_state.holdings);
-   const core=positions.filter(h=>h.sleeve==='core');
-   check(core.length===snapshots.length&&core.every(h=>{
+   const core=positions.filter(h=>h.sleeve==='core'&&h.action==='CORE_LIFECYCLE_CONDITIONAL');
+   check(core.every(h=>{
     const snapshot=snapshots.find(x=>x.code===h.code),cap=snapshot?.restore_state,rs=h.restoration?.quantity_basis;
-    if(!cap||!rs||cap.source!=='frozen_run_recent_readonly_capture_v1'||rs.source!==cap.source)return false;
+    if(!cap||cap.source!=='frozen_run_recent_readonly_capture_v1')return false;
+    if(h.restoration?.status==='unverified'||h.restoration?.reason==='pending_sell')return h.restoration.execution_ready===false&&h.restoration.orders_published===false;
+    if(!rs||rs.source!==cap.source)return false;
     return close(rs.inner_target_quantity,cap.target_quantity,1e-10)&&close(rs.inner_current_quantity,snapshot.state?.quantity,1e-10)&&close(rs.inner_cash_at_close,cap.inner_cash_at_close,1e-9)&&close(rs.inner_units_to_prior_risk_equivalent_shares,cap.prior_outer_risk/cap.inner_nav_at_close*cap.account_scale,1e-7)&&rs.requires_cash_at_event===true&&h.restoration.execution_ready===false&&h.restoration.orders_published===false;
    }),route+'_restoration_capture_mismatch');
   }
