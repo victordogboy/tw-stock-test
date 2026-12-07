@@ -84,8 +84,11 @@ export function buildActionPlan(p,integer,n,shared,c,r,a){
    }
    const candidate=n.core_source_candidates.find(x=>x.code===h.code&&x.sleeve==='core');
    const risk=preopen?.[h.code],hold=candidate?.method==='HOLD'&&!source.core_pending?.[h.code];
-   if(hold&&risk?.guards)
-    return {...common,action:'CORE_LIFECYCLE_CONDITIONAL',source_method:candidate.method,shared_stop:candidate.stop,coverage:'frozen_core_lifecycle_snapshot',stop_order:'FROZEN_CORE_INTRADAY_SEQUENCE_REQUIRED',core_preopen:risk};
+   if(hold&&risk?.guards){
+    const s=source.core_preopen_state.holdings.find(x=>x.code===h.code),st=s.state;
+    const risk_seed={net_mark:s.net_mark,rs5:s.rs5,rs5_decay:s.rs5_decay,prior_return:s.prior_return,entry_age_next:s.entry_age_next,weight:h.weight,basis:st.basis,quantity:st.quantity,pending:st.pending,stage:st.stage,block:st.block,gap_done:st.gap_done,tail_done:st.tail_done,restored:st.restored,amplified:st.amplified,cycle_risk:st.cycle_risk??null};
+    return {...common,action:'CORE_LIFECYCLE_CONDITIONAL',source_method:candidate.method,shared_stop:candidate.stop,coverage:'frozen_core_lifecycle_snapshot',stop_order:'FROZEN_CORE_INTRADAY_SEQUENCE_REQUIRED',core_preopen:risk,risk_seed};
+   }
    if(hold&&risk?.other_guard_inactive&&Number.isFinite(candidate.stop)&&candidate.stop<=h.base_stop)
     return {...common,action:'CORE_CONDITIONAL_HOLD',source_method:candidate.method,shared_stop:candidate.stop,coverage:'current_single_entry_core_conditions',stop_order:'BASE_STOP_OR_CONDITIONAL_GROUP_REDUCTION',core_preopen:risk};
    return {...common,action:hold?'SOURCE_HOLD_CORE_RISK_INCOMPLETE':'CORE_ACTION_REQUIRES_RECONCILIATION',source_method:candidate?.method??null,coverage:'base_stop_and_shared_core_only',stop_order:'BASE_STOP_REFERENCE_ONLY'};
