@@ -23,6 +23,23 @@ class MissingMinutes(ValueError):
         self.tasks=sorted(tasks)
         super().__init__(f"missing {len(self.tasks)} stock-day minute inputs")
 
+def recovery_event_time(order, path, cross, price_at, lower, upper):
+    """Certify a frozen recovery event against its validated minute path."""
+    reason=order['reason'];action=order['action'];price=float(order['price'])
+    if not all(np.isfinite(v) for v in (price,lower,upper)) or not 0<lower<upper or not lower<=price<=upper or (action=='BUY' and price>=upper-1e-7) or (action=='SELL' and price<=lower+1e-7):
+        return None
+    if (reason=='open' and action=='BUY') or (reason in ('gap_stop','market_failure','slot_guard') and action=='SELL'):
+        hit=(0.,float(path[0]))
+    elif reason=='time' and action=='SELL':
+        hit=(0.,float(path[0])) if order.get('pending_at_open') else (3.,float(path[-1]))
+    elif reason=='stop' and action=='SELL':
+        hit=(0.,float(path[0])) if order.get('pending_at_open') else cross(path,price,False)
+    else:
+        return None
+    if hit is None or abs(float(hit[1])-price)>1e-5 or abs(float(price_at(path,hit[0]))-price)>1e-5:
+        return None
+    return float(hit[0])
+
 def run_model(z,source,events,limits,minutes,rules_path):
     """All price arrays end on the signal date. Source fills are original shadow orders.
     Both paths rerun from 11/20 and compare every original source NAV/count.
@@ -156,8 +173,18 @@ def run_model(z,source,events,limits,minutes,rules_path):
                 if len(candidates)!=1:break
                 kind,n,t=candidates[0];used.add((kind,n));timed.append((x,t))
             else:
-                if len(timed)!=len(core_today) or any(x['reason']!='open' for x in recovery_today):continue
-                timed.extend((x,0.) for x in recovery_today)
+                if len(timed)!=len(core_today):continue
+                # Validate the recovery execution reason against the minute path.
+                prior_recovery=snaps[k-1][1] if k else {}
+                for x in recovery_today:
+                    c=x['code'];j=cols[c]
+                    if (d,c) not in minutes:break
+                    path=context['MinutePath'](d,c,route)
+                    pending_at_open=bool(prior_recovery.get(j,{}).get('pending'))
+                    t=recovery_event_time(dict(x,pending_at_open=pending_at_open),path,context['cross'],context['price_at'],limits[d,c][2],limits[d,c][1])
+                    if t is None:break
+                    timed.append((x,t))
+                if len(timed)!=len(core_today)+len(recovery_today):continue
                 if any(not 0<=t<=3 or not np.isfinite(t) for _,t in timed) or any(timed[j][1]<timed[j-1][1]-1e-10 for j in range(1,len(timed))):continue
                 names={x['code'] for x in (rows[k-1]['holdings'] if k else [])}
                 events_proof=[]
@@ -166,6 +193,7 @@ def run_model(z,source,events,limits,minutes,rules_path):
                     if any((d,c) not in minutes for c in names):break
                     marks={c:float(context['price_at'](context['MinutePath'](d,c,route),t)) for c in sorted(names)}
                     if any(not np.isfinite(v) or v<=0 for v in marks.values()):break
+                    if abs(marks[x['code']]-float(x['price']))>1e-5:break
                     marks[x['code']]=float(x['price'])
                     events_proof.append(dict(code=x['code'],action=x['action'],price=float(x['price']),time=t,marks=marks))
                     if x['action']=='SELL' and not any(h['code']==x['code'] for h in rows[k]['holdings']):names.discard(x['code'])
