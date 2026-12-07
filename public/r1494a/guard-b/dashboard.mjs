@@ -583,10 +583,12 @@ async function guardActionBook(){
       if(!q.quote||q.quote.date!==p.trade_date||q.quote.minute<'13:30:00'){const close=await officialClose(v.code,p.trade_date).catch(()=>null);if(close)q={...q,quote:{...close,official:true}}}
       if(gen!==guardActionGen)return;
       const tr=el('guardActionTable').tBodies[0]?.rows[k+j];if(!tr)return;
+      // Reset derived intraday cells before attempting fresh protection evidence.
+      tr.cells[6].textContent=v.row[6];
       const same=q.quote?.date===p.trade_date;
       tr.cells[0].textContent=v.row[0]+(same?'\n'+(q.quote.official?'官方收盤 ':'現價 ')+fmt(q.quote.price)+'｜'+(q.quote.minute||''):'');
       tr.cells[1].textContent=v.row[1]+'\n'+(q.state==='pending'?'尚未開盤':q.state==='hit'?'Yahoo '+q.minute.slice(0,5)+(v.riskIncomplete?' 觸及觀察價｜賣出動作待確認':' 觸價，成交待核'):q.state==='missing'?'分K尚未取得':q.state==='not_seen'?(v.riskIncomplete?'基礎觀察價尚未觸及':'尚未觀察到觸價'):'行情觀察中');
-      if(same&&v.holding)tr.cells[4].textContent=v.pnl(q.quote.price);
+      tr.cells[4].textContent=same&&v.holding?v.pnl(q.quote.price):v.row[4];
       if(same)count++;
       el('guardQuoteStatus').textContent='計畫日行情 '+count+'/'+views.length+' 檔｜含 Yahoo 與官方收盤資料';
      }));
