@@ -5,7 +5,7 @@ html,body{max-width:100%;overflow-x:hidden}main,section{width:100%;min-width:0;m
 </style><main><h1>C30-P3 十年回測資料缺口補齊器</h1><p>原台光電（2383）補檔工具 · 2016–2026 BacktestDB · 99 項缺口 · 修正版 P3.2</p><p>只更新原補檔工具，不修改 C30 或 A56 策略。79 項 FinMind；2018 年 20 筆分K走外部資料，6 筆優先。</p>
 <section id="gbPITPanel"><h2>最新任務｜Guard B 歷史股期股池＋ADV 分母驗證（修正版 V3｜233檔逐股下載）</h2>
 <p>不改策略參數。使用原頁 FinMind Token，與既有共用回測資料庫合併，保留舊任務及本機進度。</p>
-<h3>③ 最新研究｜Guard B 歷史現股動態股池（28項）</h3><p>已利用共用資料庫完成十年復甦訊號研究。只補14檔候選股票缺少的官方參考價／漲跌停與還原日K；不需重抓ADV或股期。</p><button id="gbPITCash">開始／繼續動態現股28項補件</button><button id="gbPITZipCash">下載動態現股 ZIP</button><p id="gbPITCashStatus" aria-live="polite">讀取本機進度中</p><h3>① 優先：ADV 分母（2026/11/23～12/04）</h3><p>下載每日全市場原始與還原日K、成交股數、成交金額；研究端用原始233檔及原始篩選條件逐檔重算分母。完整歷史初始化優先沿用既有資料庫。暖機改為固定233檔逐股查詢一年日K，不再下載大量無關權證及全市場日行情；舊資料保留。</p>
+<h3>④ 最新｜Guard B 動態現股核心策略法人補件</h3><p>只下載原核心策略必要的法人寬表：外資、投信、自營商避險買賣股數。2015/12/21～2026/11/20，保留初始化資料。單日全市場查詢，伺服器保留四位數候選證券原始列，不補零；完成後仍需逐日核對候選股覆蓋率。既有 ADV、股期與28項復甦資料不用重抓。</p><label>核心補件年度 <select id="gbPITCoreYear"><option value="all">全部年度</option></select></label><button id="gbPITCore">開始／繼續動態現股法人補件</button><button id="gbPITZipCore">下載核心法人 ZIP（依年度）</button><p id="gbPITCoreStatus" aria-live="polite">讀取本機進度中</p><small>建議先選2026年確認可下載，再選其他年度；每完成一年即可匯出。全市場查詢需符合FinMind會員權限。ZIP內包含已取得資料與待補清單。</small><h3>③ 最新研究｜Guard B 歷史現股動態股池（28項）</h3><p>已利用共用資料庫完成十年復甦訊號研究。只補14檔候選股票缺少的官方參考價／漲跌停與還原日K；不需重抓ADV或股期。</p><button id="gbPITCash">開始／繼續動態現股28項補件</button><button id="gbPITZipCash">下載動態現股 ZIP</button><p id="gbPITCashStatus" aria-live="polite">讀取本機進度中</p><h3>① 優先：ADV 分母（2026/11/23～12/04）</h3><p>下載每日全市場原始與還原日K、成交股數、成交金額；研究端用原始233檔及原始篩選條件逐檔重算分母。完整歷史初始化優先沿用既有資料庫。暖機改為固定233檔逐股查詢一年日K，不再下載大量無關權證及全市場日行情；舊資料保留。</p>
 <button id="gbPITAdv">開始／繼續 ADV 補件</button><button id="gbPITAdvWarm">補充 ADV 暖機日K（233檔逐股下載）</button>
 <h3>② 歷史股期原始證據（2015/01/01～2026/12/04）</h3>
 <p>每日全商品期貨行情（含零成交契約）、商品代號總覽。結算價改為獨立下載每月第三個星期三（休市順延至下一交易日）的樣本，供標的代號對照；並非完整結算事件清單。資料是歷史資格重建證據，並非已驗證的掛牌資格。未列契約不得直接判定為未掛牌。</p>
@@ -184,7 +184,8 @@ updateLinks();
 const el=id=>document.getElementById(id), prefix='gbPIT', min='2015-01-01', max='2026-12-04', recent=['2026-11-23','2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04'];
 const calendarDS='TaiwanStockTradingDate', infoDS='TaiwanFutOptDailyInfo', futureDS='TaiwanFuturesDaily', settleDS='TaiwanFuturesFinalSettlementPrice', stockDS='TaiwanStockPrice', adjDS='TaiwanStockPriceAdj';
 let db=null, metas=new Map(), dates=[], running=false, stop=false;
-for(let y=2015;y<=2026;y++)el(prefix+'Year').append(new Option(String(y),String(y)));
+for(let y=2015;y<=2026;y++){el(prefix+'Year').append(new Option(String(y),String(y)));el(prefix+'CoreYear').append(new Option(String(y),String(y)))}
+el(prefix+'CoreYear').value='2026';
 const log=m=>{const e=el(prefix+'Log');e.textContent=(new Date().toLocaleTimeString()+' '+m+'\n'+e.textContent).slice(0,16000)};
 const task=(dataset,start='',end=start)=>({dataset,start,end,key:[dataset,start||'global',end||'global'].join('/')});
 const calendar=task(calendarDS), info=task(infoDS);
@@ -198,12 +199,15 @@ const warmPool='1101,1102,1210,1216,1301,1303,1312,1314,1319,1326,1402,1440,1476
 function legacyWarmTasks(){return dates.filter(d=>d>='2025-11-01'&&d<='2026-11-20').map(d=>task(stockDS,d))}
 function warmTasks(){return warmPool.map(code=>({...task(stockDS,'2025-11-01','2026-12-04'),code,key:stockDS+'/stock/'+code+'/2025-11-01/2026-12-04'}))}
 function selectedFutures(){const y=el(prefix+'Year').value;return allFutures().filter(t=>!t.start||y==='all'||t.start.startsWith(y))}
-function allTasks(){return [calendar,...allFutures(),...recentTasks,...warmTasks(),...legacyWarmTasks(),...cashTasks]}
+const coreDS='TaiwanStockInstitutionalInvestorsBuySellWide';
+function coreTasks(){return dates.filter(d=>d>='2015-12-21'&&d<='2026-11-20').slice().reverse().map(d=>({...task(coreDS,d),scope:'cash_core_chip'}))}
+function selectedCore(){const y=el(prefix+'CoreYear').value;return coreTasks().filter(t=>y==='all'||t.start.startsWith(y))}
+function allTasks(){return [calendar,...allFutures(),...recentTasks,...warmTasks(),...legacyWarmTasks(),...cashTasks,...coreTasks()]}
 function tx(store,mode,fn){return new Promise((ok,no)=>{const t=db.transaction(store,mode);let result;const q=fn(t.objectStore(store));if(q)q.onsuccess=()=>{result=q.result};t.oncomplete=()=>ok(result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||Error('storage aborted'))})}
 const ready=new Promise((ok,no)=>{if(!window.indexedDB){no(Error('瀏覽器不支援 IndexedDB'));return}const r=indexedDB.open('guardb-pit-adv-evidence-v1',1);r.onupgradeneeded=()=>{r.result.createObjectStore('meta',{keyPath:'key'});r.result.createObjectStore('raw',{keyPath:'key'})};r.onerror=()=>no(r.error);r.onsuccess=async()=>{db=r.result;try{for(const v of await tx('meta','readonly',s=>s.getAll()))metas.set(v.key,v);dates=metas.get(calendar.key)?.dates||[];ok()}catch(e){no(e)}}});
-ready.then(render).catch(e=>{el(prefix+'Status').textContent='本機儲存無法開啟：'+e.message;for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash'])el(prefix+id).disabled=true});
+ready.then(render).catch(e=>{el(prefix+'Status').textContent='本機儲存無法開啟：'+e.message;for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash','Core','ZipCore'])el(prefix+id).disabled=true});
 function got(t){return metas.get(t.key)?.status==='received'}
-function render(){el(prefix+'CashStatus').textContent='動態現股 '+cashTasks.filter(got).length+'/'+cashTasks.length+' 項齊全｜有部分原始資料 '+cashTasks.filter(t=>metas.get(t.key)?.status==='partial').length+'｜未完成／待補 '+cashTasks.filter(t=>!got(t)).length;const a=recentTasks.filter(got).length, f=selectedFutures().filter(t=>t.dataset!==settleDS), fw=f.filter(got).length, w=warmTasks(), failed=[...metas.values()].filter(x=>x.status==='error').length;el(prefix+'Status').textContent='ADV '+a+'/'+recentTasks.length+'｜逐股暖機 '+w.filter(got).length+'/'+w.length+' 檔（舊全市場 '+legacyWarmTasks().filter(got).length+' 日保留）'+'｜選定年度股期 '+fw+'/'+f.length+'｜結算價樣本 '+selectedSettlements().filter(got).length+'/'+selectedSettlements().length+'｜交易日曆 '+(dates.length?'已取得':'尚未取得，股期總數未定')+'｜待重試 '+failed; }
+function render(){const selected=selectedCore();el(prefix+'CoreStatus').textContent='選定年度 '+selected.filter(got).length+'/'+selected.length+' 日取得法人原始資料｜全部 '+coreTasks().filter(got).length+'/'+coreTasks().length+' 日｜'+(dates.length?'尚需研究端逐日核對':'交易日曆尚未取得');el(prefix+'CashStatus').textContent='動態現股 '+cashTasks.filter(got).length+'/'+cashTasks.length+' 項齊全｜有部分原始資料 '+cashTasks.filter(t=>metas.get(t.key)?.status==='partial').length+'｜未完成／待補 '+cashTasks.filter(t=>!got(t)).length;const a=recentTasks.filter(got).length, f=selectedFutures().filter(t=>t.dataset!==settleDS), fw=f.filter(got).length, w=warmTasks(), failed=[...metas.values()].filter(x=>x.status==='error').length;el(prefix+'Status').textContent='ADV '+a+'/'+recentTasks.length+'｜逐股暖機 '+w.filter(got).length+'/'+w.length+' 檔（舊全市場 '+legacyWarmTasks().filter(got).length+' 日保留）'+'｜選定年度股期 '+fw+'/'+f.length+'｜結算價樣本 '+selectedSettlements().filter(got).length+'/'+selectedSettlements().length+'｜交易日曆 '+(dates.length?'已取得':'尚未取得，股期總數未定')+'｜待重試 '+failed; }
 async function putMeta(v){await tx('meta','readwrite',s=>s.put(v));metas.set(v.key,v)}
 async function fetchTask(t,token){
  const q=new URLSearchParams({dataset:t.dataset});if(t.code)q.set('data_id',t.code);if(t.start){q.set('start_date',t.start);q.set('end_date',t.end)}
@@ -213,6 +217,7 @@ async function fetchTask(t,token){
  if(body.dataset!==t.dataset||(t.code&&String(body.data_id)!==t.code)||String(body.start_date||'')!==t.start||String(body.end_date||'')!==t.end)throw Error('回傳任務範圍不符');
  let meta={...t,status:'received',rows:body.data.length,at:new Date().toISOString()};
  if(t.dataset===calendarDS){meta.dates=[...new Set(body.data.map(x=>String(x.date)))].filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>=min&&d<=max).sort();if(!meta.dates.includes(recent[0])||!meta.dates.includes(recent[recent.length-1])||meta.dates.length<2500)throw Error('交易日曆範圍不足')}
+ if(t.dataset===coreDS){meta.upstream_rows=body.upstream_rows;meta.stocks=new Set(body.data.map(x=>String(x.stock_id))).size;}
  if(t.dataset===futureDS){meta.products=new Set(body.data.map(x=>x.futures_id)).size;meta.zero_volume_rows=body.data.filter(x=>Number(x.volume)===0).length}
  if(t.dataset===settleDS)meta.underlying_codes=new Set(body.data.map(x=>String(x.underlying_code||'')).filter(Boolean)).size;
  if([stockDS,adjDS].includes(t.dataset))meta.stocks=new Set(body.data.map(x=>String(x.stock_id))).size;
@@ -224,11 +229,11 @@ async function fetchTask(t,token){
 async function run(kind){
  try{await ready}catch{return}if(running||busy){alert('已有下載任務執行中');return}
  const token=el('token').value.trim();if(!token){alert('請先在本頁下方輸入 FinMind Token');return}
- running=busy=true;stop=false;tryWake();for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash'])el(prefix+id).disabled=true;el(prefix+'Stop').disabled=false;
+ running=busy=true;stop=false;tryWake();for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash','Core','ZipCore'])el(prefix+id).disabled=true;el(prefix+'Stop').disabled=false;
  try{
  if(!got(calendar))await fetchTask(calendar,token);
  if(stop)return;
- const tasks=kind==='adv'?recentTasks:kind==='warm'?warmTasks():kind==='settle'?selectedSettlements():kind==='cash'?cashTasks:selectedFutures().filter(t=>t.dataset!==settleDS), queue=tasks.filter(t=>!got(t));
+ const tasks=kind==='adv'?recentTasks:kind==='warm'?warmTasks():kind==='settle'?selectedSettlements():kind==='cash'?cashTasks:kind==='core'?selectedCore():selectedFutures().filter(t=>t.dataset!==settleDS), queue=tasks.filter(t=>!got(t));
  const pr=el(prefix+'Progress');pr.max=Math.max(1,queue.length);pr.value=0;let count=0,consecutive=0;
  for(const t of queue){if(stop)break;
  try{for(let attempt=0;;attempt++){try{await fetchTask(t,token);break}catch(e){if(stop||attempt>=2||!/HTTP (502|503|504)|timeout|network|Failed to fetch/i.test(String(e.message||e)))throw e;log('暫時連線異常，自動重試 '+(attempt+1)+'/2');await new Promise(r=>setTimeout(r,3000*(attempt+1)))}}consecutive=0}
@@ -237,20 +242,20 @@ async function run(kind){
  }
  log(stop?'已暫停，既有資料已保留':'本輪完成，請匯出 ZIP；失敗項仍列待補');
  }catch(e){log('停止：'+String(e.message||e).split(token).join('[已遮蔽]'))}
- finally{running=busy=false;releaseWake();for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash'])el(prefix+id).disabled=false;el(prefix+'Stop').disabled=true;render()}
+ finally{running=busy=false;releaseWake();for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash','Core','ZipCore'])el(prefix+id).disabled=false;el(prefix+'Stop').disabled=true;render()}
 }
-function rows(tasks){return tasks.map(t=>{const v=metas.get(t.key)||{};return {...t,status:v.status||'pending',rows:v.rows||0,products:v.products??'',zero_volume_rows:v.zero_volume_rows??'',underlying_codes:v.underlying_codes??'',stocks:v.stocks??'',valid_days:v.valid_days??'',missing_dates:(v.missing_dates||[]).join(';'),bytes:v.bytes||0,message:v.message||'',at:v.at||''}})}
+function rows(tasks){return tasks.map(t=>{const v=metas.get(t.key)||{};return {...t,status:v.status||'pending',rows:v.rows||0,products:v.products??'',zero_volume_rows:v.zero_volume_rows??'',underlying_codes:v.underlying_codes??'',stocks:v.stocks??'',upstream_rows:v.upstream_rows??'',valid_days:v.valid_days??'',missing_dates:(v.missing_dates||[]).join(';'),bytes:v.bytes||0,message:v.message||'',at:v.at||''}})}
 async function exportZip(kind){
  try{await ready}catch(e){log('本機資料未就緒：'+String(e.message||e));return}if(running||busy)return;
- try{const y=el(prefix+'Year').value;const tasks=kind==='adv'?[calendar,...recentTasks,...warmTasks(),...legacyWarmTasks().filter(got)]:kind==='cash'?cashTasks:[calendar,...selectedFutures()];const status=rows(tasks);
- const n=status.reduce((s,x)=>s+x.bytes,0);if(kind==='future'&&y==='all'&&n>100*1024*1024){alert('全部年度超過100MB，請選擇單年度匯出，避免手機記憶體不足。');return}
- running=busy=true;for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash'])el(prefix+id).disabled=true;
- const files=[['manifest.json',JSON.stringify({schema:'GuardB_PIT_ADV_raw_v1',kind,year:kind==='future'?y:null,scope:{start:min,end:max,adv_dates:recent},calendar_received:dates.length>0,eligibility_verified:false,adv_denominator_verified:false,source:'FinMind',tasks:status},null,2)],['download_status.csv',csv(status)],['README.txt','Raw FinMind evidence for the existing shared backtest database. No token. Zero-volume futures rows retained. Missing contracts are unknown, not ineligible. ADV uses frozen raw price inputs; adjusted data is comparison only. Monthly third-Wednesday (or next trading day) settlement samples are not exhaustive settlement events or a verified listing calendar. Files ending .json.gz are gzip-compressed JSON.']];
+ try{const y=el(prefix+'Year').value;const tasks=kind==='adv'?[calendar,...recentTasks,...warmTasks(),...legacyWarmTasks().filter(got)]:kind==='cash'?cashTasks:kind==='core'?[calendar,...selectedCore()]:[calendar,...selectedFutures()];const status=rows(tasks);
+ const n=status.reduce((s,x)=>s+x.bytes,0);if(((kind==='future'&&y==='all')||(kind==='core'&&el(prefix+'CoreYear').value==='all'))&&n>100*1024*1024){alert('全部年度超過100MB，請選擇單年度匯出，避免手機記憶體不足。');return}
+ running=busy=true;for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash','Core','ZipCore'])el(prefix+id).disabled=true;
+ const files=[['manifest.json',JSON.stringify({schema:'GuardB_PIT_ADV_raw_v1',kind,year:kind==='future'?y:kind==='core'?el(prefix+'CoreYear').value:null,scope:kind==='core'?{start:'2015-12-21',end:'2026-11-20',classification:'four_digit_candidate_rows_not_verified_listing_or_full_coverage'}:{start:min,end:max,adv_dates:recent},calendar_received:dates.length>0,eligibility_verified:false,adv_denominator_verified:false,source:'FinMind',tasks:status},null,2)],['download_status.csv',csv(status)],['README.txt',kind==='core'?'Cash core institutional wide raw candidate rows. No token. Missing rows are unknown, never zero. Explicit upstream zero values retained. Date scope and received row counts in manifest; verify all required candidate-day coverage before replay. Files ending .json.gz are gzip-compressed JSON.':'Raw FinMind evidence for the existing shared backtest database. No token. Zero-volume futures rows retained. Missing contracts are unknown, not ineligible. ADV uses frozen raw price inputs; adjusted data is comparison only. Monthly third-Wednesday (or next trading day) settlement samples are not exhaustive settlement events or a verified listing calendar. Files ending .json.gz are gzip-compressed JSON.']];
  for(const t of tasks){if(!got(t)&&!(kind==='cash'&&metas.get(t.key)?.status==='partial'))continue;const r=await tx('raw','readonly',s=>s.get(t.key));if(!r)throw Error('本機原始檔缺失 '+t.key);files.push(['raw/'+t.dataset+'/'+(t.code?'stock/'+t.code+'_'+t.start+'_'+t.end:(t.start||'global'))+'.'+r.ext,new Uint8Array(await r.payload.arrayBuffer())])}
- download(zip(files),'GuardB_'+(kind==='adv'?'ADV':kind==='cash'?'CashPool_Recovery':'PIT_'+y)+'_evidence.zip','application/zip');log('已匯出 '+files.length+' 個檔案');
- }catch(e){log('匯出失敗：'+String(e.message||e))}finally{running=busy=false;for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash'])el(prefix+id).disabled=false;render()}
+ download(zip(files),'GuardB_'+(kind==='adv'?'ADV':kind==='cash'?'CashPool_Recovery':kind==='core'?'CashPool_Core_'+el(prefix+'CoreYear').value:'PIT_'+y)+'_evidence.zip','application/zip');log('已匯出 '+files.length+' 個檔案');
+ }catch(e){log('匯出失敗：'+String(e.message||e))}finally{running=busy=false;for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash','Core','ZipCore'])el(prefix+id).disabled=false;render()}
 }
-el(prefix+'Cash').onclick=()=>run('cash');el(prefix+'ZipCash').onclick=()=>exportZip('cash');el(prefix+'Adv').onclick=()=>run('adv');el(prefix+'AdvWarm').onclick=()=>run('warm');el(prefix+'Futures').onclick=()=>run('future');el(prefix+'Settle').onclick=()=>run('settle');el(prefix+'Stop').onclick=()=>{stop=true;log('目前請求結束後暫停')};
+el(prefix+'Core').onclick=()=>run('core');el(prefix+'ZipCore').onclick=()=>exportZip('core');el(prefix+'CoreYear').onchange=render;el(prefix+'Cash').onclick=()=>run('cash');el(prefix+'ZipCash').onclick=()=>exportZip('cash');el(prefix+'Adv').onclick=()=>run('adv');el(prefix+'AdvWarm').onclick=()=>run('warm');el(prefix+'Futures').onclick=()=>run('future');el(prefix+'Settle').onclick=()=>run('settle');el(prefix+'Stop').onclick=()=>{stop=true;log('目前請求結束後暫停')};
 el(prefix+'ZipAdv').onclick=()=>exportZip('adv');el(prefix+'ZipYear').onclick=()=>exportZip('future');el(prefix+'Year').onchange=render;el(prefix+'Manifest').onclick=async()=>{await ready;download(csv(rows(allTasks())),'GuardB_PIT_ADV_manifest.csv','text/csv;charset=utf-8')};
 })();
 </script>
