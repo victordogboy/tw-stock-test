@@ -1,0 +1,27 @@
+name: Guard B live conditional account acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'research/guard-b-live/check-production.mjs'
+      - '.github/workflows/guard-b-production-smoke.yml'
+  workflow_run:
+    workflows: ['C26 automatic original-engine replay and next-session plan']
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify served conditional account pages and files
+        run: node research/guard-b-live/check-production.mjs
