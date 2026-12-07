@@ -119,6 +119,7 @@ def run_model(z,source,events,limits,minutes,rules_path):
         # core risk fill, and all contemporaneous opening marks. Intraday events
         # require a separate chronological contract; never use closing prices.
         open_execution_evidence=[]
+        intraday_execution_evidence=[]
         for k,d in enumerate(ds):
             core_today=[x for x in ctx if x['date']==d]
             recovery_today=[x for x in rc if x['date']==d]
@@ -134,6 +135,41 @@ def run_model(z,source,events,limits,minutes,rules_path):
             marks={c:float(minutes[d,c].iloc[0]['open']) for c in sorted(names)}
             if any(abs(marks[x['code']]-x['price'])>1e-5 for x in fills):continue
             open_execution_evidence.append(dict(date=d,marks=marks,orders=[[x['code'],x['action'],x['price']] for x in fills]))
+        # Audit the chronological model events separately from the opening-only
+        # proof. Match each core fill to an original order audit or risk event;
+        # a price touch alone cannot supply its execution time.
+        for k,d in enumerate(ds):
+            core_today=[x for x in ctx if x['date']==d]
+            recovery_today=[x for x in rc if x['date']==d]
+            if not core_today and not recovery_today:continue
+            if core_today and recovery_today:continue  # cross-sleeve order unknown
+            timed=[];used=set()
+            for x in core_today:
+                candidates=[]
+                for n,a in enumerate(au):
+                    if (d,a[1],a[2])==(a[0],x['code'],x['action']) and a[7]>1e-12 and abs(a[5]-x['price'])<1e-6 and abs(a[7]-x['shares'])<1e-8:
+                        candidates.append(('order',n,float(a[4])))
+                for n,a in enumerate(ev):
+                    if a[0]==d and a[1]==x['code'] and abs(a[4]-x['price'])<1e-6 and abs(a[5]-x['shares'])<1e-8 and a[2] not in ('extra_stop_blocked','sell_deferred'):
+                        candidates.append(('risk',n,float(a[3])))
+                candidates=[a for a in candidates if (a[0],a[1]) not in used]
+                if len(candidates)!=1:break
+                kind,n,t=candidates[0];used.add((kind,n));timed.append((x,t))
+            else:
+                if len(timed)!=len(core_today) or any(x['reason']!='open' for x in recovery_today):continue
+                timed.extend((x,0.) for x in recovery_today)
+                if any(not 0<=t<=3 or not np.isfinite(t) for _,t in timed) or any(timed[j][1]<timed[j-1][1]-1e-10 for j in range(1,len(timed))):continue
+                names={x['code'] for x in (rows[k-1]['holdings'] if k else [])}
+                events_proof=[]
+                for x,t in timed:
+                    names.add(x['code'])
+                    if any((d,c) not in minutes for c in names):break
+                    marks={c:float(context['price_at'](context['MinutePath'](d,c,route),t)) for c in sorted(names)}
+                    if any(not np.isfinite(v) or v<=0 for v in marks.values()):break
+                    marks[x['code']]=float(x['price'])
+                    events_proof.append(dict(code=x['code'],action=x['action'],price=float(x['price']),time=t,marks=marks))
+                    if x['action']=='SELL' and not any(h['code']==x['code'] for h in rows[k]['holdings']):names.discard(x['code'])
+                if len(events_proof)==len(timed):intraday_execution_evidence.append(dict(date=d,events=events_proof))
         recovery_exit_state=[dict(code=str(K[j]),pending=str(v['pending']),signal_date=str(v['signal'])) for j,v in pos.items()]
         # Prior-close state only. Complex lifecycles remain unresolved.
         preopen_holdings=[]
@@ -145,7 +181,7 @@ def run_model(z,source,events,limits,minutes,rules_path):
                 simple=False;continue
             preopen_holdings.append(dict(code=c,net_mark=float(prevmark[c]),rs5=float(rs5[i,j]),rs5_decay=float(rs5[i,j]-rs5[i-1,j]),prior_return=float(C[i,j]/C[i-1,j]-1),entry_date=h['last_buy_date'],entry_price=h['last_buy_price']))
         core_preopen_state=dict(date=ds[-1],simple_lifecycle=bool(simple),holdings=preopen_holdings,source='current_frozen_replay')
-        out.append(dict(route=route,rows=rows,core_preopen_state=core_preopen_state,open_execution_evidence=open_execution_evidence,core_transactions=ctx,recovery_transactions=rc,recovery_exit_state=recovery_exit_state,guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12},outer_state=dict(nav=float(df.nav.iloc[-1]),cash=float(df.cash.iloc[-1]),risk=float(df.risk.iloc[-1]),recovery_names=len(pos),core_count=int(core_counts[route][-1])),next_recovery_candidates=[dict(code=c,allocation_fraction=float(e['allocation_fraction'])/4) for e in events if e['date']==ds[-1] and e['accepted'] for c in e['ranked']]))
+        out.append(dict(route=route,rows=rows,core_preopen_state=core_preopen_state,open_execution_evidence=open_execution_evidence,intraday_execution_evidence=intraday_execution_evidence,core_transactions=ctx,recovery_transactions=rc,recovery_exit_state=recovery_exit_state,guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12},outer_state=dict(nav=float(df.nav.iloc[-1]),cash=float(df.cash.iloc[-1]),risk=float(df.risk.iloc[-1]),recovery_names=len(pos),core_count=int(core_counts[route][-1])),next_recovery_candidates=[dict(code=c,allocation_fraction=float(e['allocation_fraction'])/4) for e in events if e['date']==ds[-1] and e['accepted'] for c in e['ranked']]))
     missing_minutes=required_all-set(minutes)
     if missing_minutes:raise MissingMinutes(missing_minutes)
     return dict(schema=1,model='Guard10-B',scope='frozen_order_conditional_replay',anchor=anchor,signal_date=ds[-1],trade_date=nxt,execution_ready=False,independent_core_verified=False,orders_published=False,paths=out)

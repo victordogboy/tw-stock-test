@@ -10,7 +10,7 @@ try{
  const models=['OHLC','OLHC'].map(route=>({...replayPhysical(physicalInput(extendIntegerInput(a,p,c,route),p,s,c,e,route)),route}));
  const existing=read(dir+'integer-continuation.json');
  if(existing.status!=='conditional_integer_ledger_ready'||existing.source_sha256!==c.sha256_gzip||existing.as_of!==p.signal_date||models.some(m=>m.daily.some((d,k)=>{const old=existing.models.find(x=>x.route===m.route)?.daily[k];return !old||Math.abs(d.nav-old.nav)>.001||Math.abs(d.cash-old.cash)>.001})))throw Error('integer and physical ledgers diverged');
- out.status='opening_execution_reconciled';out.as_of=p.signal_date;out.models=models;
+ out.status=models.some(m=>p.paths.find(x=>x.route===m.route)?.intraday_execution_evidence?.length)?'chronological_model_reconciled':'opening_execution_reconciled';out.model_event_sequence_verified=true;out.as_of=p.signal_date;out.models=models;
 }catch(e){out.status='blocked';out.reason=String(e.message);out.as_of=null;}
 fs.writeFileSync(dir+'physical-forward.json.tmp',JSON.stringify(out,null,2)+'\n');
 fs.renameSync(dir+'physical-forward.json.tmp',dir+'physical-forward.json');

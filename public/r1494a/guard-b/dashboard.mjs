@@ -250,9 +250,9 @@ async function guardAutoCheck(){
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const current=currentIntegrity(coverage,original,integer,plan,action,physical);
   const fresh=today<=current.tradeDate;
-  el('guardAutoStatus').textContent='最新模型產出：'+(current.modelReconciled&&fresh?'日期、股數、現金與雙路徑一致':current.modelReconciled?'已過盤前有效日':'核對失敗')+'｜成交時序：'+(current.physicalReconciled?'開盤模型已核對':'未核實')+'｜券商成交：未核實';
+  el('guardAutoStatus').textContent='最新模型產出：'+(current.modelReconciled&&fresh?'日期、股數、現金與雙路徑一致':current.modelReconciled?'已過盤前有效日':'核對失敗')+'｜模型成交時序：'+(current.physicalReconciled?'已核對':'未核實')+'｜券商成交：未核實';
   el('guardAutoDates').textContent='共用行情 '+coverage.full_market_last_verified+'｜下一交易日 '+coverage.next_exchange_trade_date+'｜最新模型 '+(current.modelReconciled?current.tradeDate:'待核對')+'｜初始接續稽核 '+report.guard_checkpoint_as_of+'（歷史，不代表最新帳本）';
-  el('guardAutoIssues').textContent=current.modelReconciled?'模型帳本已通過核對。'+(current.physicalReconciled?'開盤事件順序已對帳。':current.signalDate+' 模型成交缺完整分 K 事件順序證明；')+'實際券商持股、委託與成交紀錄仍未接入；請勿把模型股數當已成交。'+(!current.physicalReconciled?' 技術原因：'+current.physicalReason:''):'最新模型問題：'+current.errors.join('、');
+  el('guardAutoIssues').textContent=current.modelReconciled?'模型帳本已通過核對。'+(current.physicalReconciled?'模型事件順序已對帳。':current.signalDate+' 模型成交缺完整分 K 事件順序證明；')+'實際券商持股、委託與成交紀錄仍未接入；請勿把模型股數當已成交。'+(!current.physicalReconciled?' 技術原因：'+current.physicalReason:''):'最新模型問題：'+current.errors.join('、');
   el('guardMinuteStatus').textContent='補件分K '+report.minute_audit.ohlc_match+'/'+report.minute_audit.sessions+' 組 OHLC一致｜'+report.minute_audit.bars+' 根｜基礎停損觸發 '+report.minute_audit.base_stop_hits+' 組｜官方價格缺 '+report.missing_official_limit_pairs+' 組、封存233檔股期觀測 '+(report.futures_observation_audit?.complete_observation_days??0)+'/10 日；動態股池仍需另驗。';
   auditTable('guardCandidateAudit',['代碼','原始觸發價','觸價','分K證據','共用來源','觸發價與來源核對'],report.candidate_checks.map(x=>[x.code,x.trigger,x.price_touched?'是':'否',x.minute_evidence?'已取得':'未取得',x.source_status==='BUY_OPEN'?'模擬開盤買入':x.source_status==='NOT_FILLED'?'未觸價':report.priority_reconciliation?.pass&&report.priority_reconciliation.rows.some(y=>y.code===x.code&&y.reason==='below_minimum_notional')?'原公式重建：低於最低委託金額':'未見委託紀錄',x.trigger_ok&&x.source_ok?'一致':'待核對']));
  }catch(e){

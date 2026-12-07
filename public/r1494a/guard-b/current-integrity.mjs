@@ -17,6 +17,6 @@ export function currentIntegrity(coverage, original, integer, next, action, phys
   check(!!last&&!!plan&&Math.abs(last.cash-plan.model_cash)<.01&&Math.abs(last.nav-plan.model_nav)<.01&&plan.positions.length===last.holdings.length&&plan.positions.every(h=>last.holdings.some(x=>x.code===h.code&&x.sleeve===h.sleeve&&x.shares===h.shares)),route+'_plan_inventory');
  }
  const modelReconciled=errors.length===0;
- const physicalReconciled=modelReconciled&&physical?.status==='opening_execution_reconciled'&&physical.as_of===date&&physical.source_sha256===hash;
+ const physicalReconciled=modelReconciled&&['opening_execution_reconciled','chronological_model_reconciled'].includes(physical?.status)&&physical.as_of===date&&physical.source_sha256===hash;
  return {modelReconciled,physicalReconciled,errors,physicalReason:physicalReconciled?null:physical?.reason||'成交時序／股數尚未取得獨立證明',tradeDate:trade,signalDate:date};
 }
