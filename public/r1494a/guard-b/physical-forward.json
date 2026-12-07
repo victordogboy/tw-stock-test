@@ -10,7 +10,1265 @@
   "independent_core_verified": false,
   "full_intraday_verified": false,
   "original_reversal_execution_verified": false,
-  "status": "blocked",
-  "reason": "physical bridge 2026-11-27: causal mark missing",
-  "as_of": null
+  "status": "chronological_model_reconciled",
+  "model_event_sequence_verified": true,
+  "as_of": "2026-12-07",
+  "models": [
+    {
+      "scope": "physical_model_execution_component",
+      "execution_ready": false,
+      "orders_published": false,
+      "anchor": "2026-11-20",
+      "as_of": "2026-12-07",
+      "seed": 3000000,
+      "daily": [
+        {
+          "date": "2026-11-23",
+          "cash": 3000000,
+          "stock_value": 0,
+          "nav": 3000000,
+          "daily_return": 0,
+          "drawdown": 0,
+          "holdings": [],
+          "aggregate_weights": {},
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-11-24",
+          "cash": 3000000,
+          "stock_value": 0,
+          "nav": 3000000,
+          "daily_return": 0,
+          "drawdown": 0,
+          "holdings": [],
+          "aggregate_weights": {},
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-11-25",
+          "cash": 3000000,
+          "stock_value": 0,
+          "nav": 3000000,
+          "daily_return": 0,
+          "drawdown": 0,
+          "holdings": [],
+          "aggregate_weights": {},
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-11-26",
+          "cash": 3000000,
+          "stock_value": 0,
+          "nav": 3000000,
+          "daily_return": 0,
+          "drawdown": 0,
+          "holdings": [],
+          "aggregate_weights": {},
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-11-27",
+          "cash": 1200882.4205925001,
+          "stock_value": 1771829,
+          "nav": 2972711.4205925,
+          "daily_return": -0.00909619313583332,
+          "drawdown": -0.00909619313583332,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 182.5,
+              "market_value": 452965
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 208.5,
+              "market_value": 437641.5
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 143.5,
+              "market_value": 429782.5
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 528,
+              "market_value": 451440
+            }
+          ],
+          "aggregate_weights": {
+            "2492": 0.14721963826302803,
+            "3189": 0.151861360262821,
+            "3532": 0.1523743599402993,
+            "6173": 0.14457592385955134
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-11-30",
+          "cash": 1200882.4205925001,
+          "stock_value": 1945069.5,
+          "nav": 3145951.9205925,
+          "daily_return": 0.05827693155814995,
+          "drawdown": 0,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 200.5,
+              "market_value": 497641
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 229,
+              "market_value": 480671
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 157.5,
+              "market_value": 471712.5
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 579,
+              "market_value": 495045
+            }
+          ],
+          "aggregate_weights": {
+            "2492": 0.15279031979276778,
+            "3189": 0.1573593660982475,
+            "3532": 0.15818455353452307,
+            "6173": 0.1499426920393491
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-12-01",
+          "cash": 1200882.4205925001,
+          "stock_value": 2098648.5,
+          "nav": 3299530.9205925,
+          "daily_return": 0.04881797429729162,
+          "drawdown": 0,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 215,
+              "market_value": 533630
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 251.5,
+              "market_value": 527898.5
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 173,
+              "market_value": 518135
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 607,
+              "market_value": 518985
+            }
+          ],
+          "aggregate_weights": {
+            "2492": 0.15999198452888108,
+            "3189": 0.1572905399252344,
+            "3532": 0.16172904962629522,
+            "6173": 0.1570329275492766
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-12-02",
+          "cash": 1031159.8870360003,
+          "stock_value": 2260694.0035858154,
+          "nav": 3291853.890621816,
+          "daily_return": -0.002326703448290668,
+          "drawdown": -0.002326703448290668,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 224,
+              "market_value": 555968
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 246,
+              "market_value": 516354
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 176,
+              "market_value": 527120
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 580,
+              "market_value": 495900
+            },
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "shares": 1008,
+              "mark": 69.80000305175781,
+              "market_value": 70358.40307617188
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "shares": 190,
+              "mark": 385,
+              "market_value": 73150
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "shares": 668,
+              "mark": 32.70000076293945,
+              "market_value": 21843.600509643555
+            }
+          ],
+          "aggregate_weights": {
+            "1476": 0.022221520890826144,
+            "2355": 0.021373489047195077,
+            "2492": 0.1568581161730915,
+            "3189": 0.15064459616897724,
+            "3532": 0.16889206461559575,
+            "5457": 0.0066356531108120965,
+            "6173": 0.1601286136975021
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-12-03",
+          "cash": 1031159.8870360003,
+          "stock_value": 2402082.9964141846,
+          "nav": 3433242.883450185,
+          "daily_return": 0.04295117509047808,
+          "drawdown": 0,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 223,
+              "market_value": 553486
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 270.5,
+              "market_value": 567779.5
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 193.5,
+              "market_value": 579532.5
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 620,
+              "market_value": 530100
+            },
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "shares": 1008,
+              "mark": 76.69999694824219,
+              "market_value": 77313.59692382812
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "shares": 190,
+              "mark": 380.5,
+              "market_value": 72295
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "shares": 668,
+              "mark": 32.29999923706055,
+              "market_value": 21576.399490356445
+            }
+          ],
+          "aggregate_weights": {
+            "1476": 0.021057350864541295,
+            "2355": 0.02251911663358143,
+            "2492": 0.1653770266988564,
+            "3189": 0.15440212591871277,
+            "3532": 0.16121376167939006,
+            "5457": 0.00628455376529422,
+            "6173": 0.16880032076775403
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-12-04",
+          "cash": 1031159.8870360003,
+          "stock_value": 2259651.298461914,
+          "nav": 3290811.1854979144,
+          "daily_return": -0.0414860535031929,
+          "drawdown": -0.0414860535031929,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 205,
+              "market_value": 508810
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 261,
+              "market_value": 547839
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 181.5,
+              "market_value": 543592.5
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 577,
+              "market_value": 493335
+            },
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "shares": 1008,
+              "mark": 73.5999984741211,
+              "market_value": 74188.79846191406
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "shares": 190,
+              "mark": 375.5,
+              "market_value": 71345
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "shares": 668,
+              "mark": 30.75,
+              "market_value": 20541
+            }
+          ],
+          "aggregate_weights": {
+            "1476": 0.021680064877136116,
+            "2355": 0.022544228240396286,
+            "2492": 0.16647536705060442,
+            "3189": 0.14991288536214095,
+            "3532": 0.15461537332869335,
+            "5457": 0.006241926030433148,
+            "6173": 0.16518495573235145
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-12-07",
+          "cash": 1035011.1158325003,
+          "stock_value": 2040379.75,
+          "nav": 3075390.8658325,
+          "daily_return": -0.0654611606447485,
+          "drawdown": -0.10423148893505219,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 184.5,
+              "market_value": 457929
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 235,
+              "market_value": 493265
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 163.5,
+              "market_value": 489682.5
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 520,
+              "market_value": 444600
+            },
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "shares": 756,
+              "mark": 67,
+              "market_value": 50652
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "shares": 190,
+              "mark": 365,
+              "market_value": 69350
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "shares": 1135,
+              "mark": 30.75,
+              "market_value": 34901.25
+            }
+          ],
+          "aggregate_weights": {
+            "1476": 0.022549979181663186,
+            "2355": 0.01647010159350546,
+            "2492": 0.16039099467978502,
+            "3189": 0.14456698982216948,
+            "3532": 0.1489010730595507,
+            "5457": 0.011348557475328367,
+            "6173": 0.1592261020998527
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        }
+      ],
+      "orders": [
+        {
+          "date": "2026-11-27",
+          "id": "3532",
+          "sequence": 0,
+          "code": "3532",
+          "sleeve": "recovery",
+          "action": "BUY",
+          "price": 181,
+          "requested_shares": 2482,
+          "shares": 2482,
+          "fee": 641.292955,
+          "cash_after": 2550116.707045,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-11-27",
+          "id": "2492",
+          "sequence": 1,
+          "code": "2492",
+          "sleeve": "recovery",
+          "action": "BUY",
+          "price": 214,
+          "requested_shares": 2099,
+          "shares": 2099,
+          "fee": 641.2130149999999,
+          "cash_after": 2100289.49403,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-11-27",
+          "id": "6173",
+          "sequence": 2,
+          "code": "6173",
+          "sleeve": "recovery",
+          "action": "BUY",
+          "price": 150,
+          "requested_shares": 2995,
+          "shares": 2995,
+          "fee": 641.3043749999999,
+          "cash_after": 1650398.189655,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-11-27",
+          "id": "3189",
+          "sequence": 3,
+          "code": "3189",
+          "sleeve": "recovery",
+          "action": "BUY",
+          "price": 525,
+          "requested_shares": 855,
+          "shares": 855,
+          "fee": 640.7690625,
+          "cash_after": 1200882.4205925001,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-12-02",
+          "id": "2355",
+          "sequence": 0,
+          "code": "2355",
+          "sleeve": "core",
+          "action": "BUY",
+          "price": 74.2,
+          "requested_shares": 1008,
+          "shares": 1008,
+          "fee": 106.767864,
+          "cash_after": 1125982.0527285002,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-12-02",
+          "id": "1476",
+          "sequence": 1,
+          "code": "1476",
+          "sleeve": "core",
+          "action": "BUY",
+          "price": 392,
+          "requested_shares": 190,
+          "shares": 190,
+          "fee": 106.3202,
+          "cash_after": 1051395.7325285003,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-12-02",
+          "id": "5457",
+          "sequence": 2,
+          "code": "5457",
+          "sleeve": "core",
+          "action": "BUY",
+          "price": 30.25,
+          "requested_shares": 668,
+          "shares": 668,
+          "fee": 28.8454925,
+          "cash_after": 1031159.8870360003,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-12-02",
+          "id": "2618",
+          "sequence": 3,
+          "code": "2618",
+          "sleeve": "core",
+          "action": "NOT_FILLED",
+          "status": "not_filled",
+          "shares": 0,
+          "fee": 0,
+          "cash_after": 1031159.8870360003,
+          "reason": "not_touched"
+        },
+        {
+          "date": "2026-12-07",
+          "id": "replay-0",
+          "sequence": 0,
+          "code": "5457",
+          "sleeve": "core",
+          "action": "BUY",
+          "price": 29.8,
+          "requested_shares": 467,
+          "shares": 467,
+          "fee": 19.8659465,
+          "cash_after": 1017223.4210895003,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-12-07",
+          "id": "replay-1",
+          "sequence": 1,
+          "code": "2355",
+          "sleeve": "core",
+          "action": "SELL",
+          "price": 70.9,
+          "requested_shares": 252,
+          "shares": 252,
+          "fee": 79.10525700000001,
+          "cash_after": 1035011.1158325003,
+          "status": "filled",
+          "reason": "executed"
+        }
+      ],
+      "pending_sells": [],
+      "route": "OHLC"
+    },
+    {
+      "scope": "physical_model_execution_component",
+      "execution_ready": false,
+      "orders_published": false,
+      "anchor": "2026-11-20",
+      "as_of": "2026-12-07",
+      "seed": 3000000,
+      "daily": [
+        {
+          "date": "2026-11-23",
+          "cash": 3000000,
+          "stock_value": 0,
+          "nav": 3000000,
+          "daily_return": 0,
+          "drawdown": 0,
+          "holdings": [],
+          "aggregate_weights": {},
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-11-24",
+          "cash": 3000000,
+          "stock_value": 0,
+          "nav": 3000000,
+          "daily_return": 0,
+          "drawdown": 0,
+          "holdings": [],
+          "aggregate_weights": {},
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-11-25",
+          "cash": 3000000,
+          "stock_value": 0,
+          "nav": 3000000,
+          "daily_return": 0,
+          "drawdown": 0,
+          "holdings": [],
+          "aggregate_weights": {},
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-11-26",
+          "cash": 3000000,
+          "stock_value": 0,
+          "nav": 3000000,
+          "daily_return": 0,
+          "drawdown": 0,
+          "holdings": [],
+          "aggregate_weights": {},
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-11-27",
+          "cash": 1200882.4205925001,
+          "stock_value": 1771829,
+          "nav": 2972711.4205925,
+          "daily_return": -0.00909619313583332,
+          "drawdown": -0.00909619313583332,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 182.5,
+              "market_value": 452965
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 208.5,
+              "market_value": 437641.5
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 143.5,
+              "market_value": 429782.5
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 528,
+              "market_value": 451440
+            }
+          ],
+          "aggregate_weights": {
+            "2492": 0.14721963826302803,
+            "3189": 0.151861360262821,
+            "3532": 0.1523743599402993,
+            "6173": 0.14457592385955134
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-11-30",
+          "cash": 1200882.4205925001,
+          "stock_value": 1945069.5,
+          "nav": 3145951.9205925,
+          "daily_return": 0.05827693155814995,
+          "drawdown": 0,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 200.5,
+              "market_value": 497641
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 229,
+              "market_value": 480671
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 157.5,
+              "market_value": 471712.5
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 579,
+              "market_value": 495045
+            }
+          ],
+          "aggregate_weights": {
+            "2492": 0.15279031979276778,
+            "3189": 0.1573593660982475,
+            "3532": 0.15818455353452307,
+            "6173": 0.1499426920393491
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-12-01",
+          "cash": 1200882.4205925001,
+          "stock_value": 2098648.5,
+          "nav": 3299530.9205925,
+          "daily_return": 0.04881797429729162,
+          "drawdown": 0,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 215,
+              "market_value": 533630
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 251.5,
+              "market_value": 527898.5
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 173,
+              "market_value": 518135
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 607,
+              "market_value": 518985
+            }
+          ],
+          "aggregate_weights": {
+            "2492": 0.15999198452888108,
+            "3189": 0.1572905399252344,
+            "3532": 0.16172904962629522,
+            "6173": 0.1570329275492766
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-12-02",
+          "cash": 1031159.8870360003,
+          "stock_value": 2260694.0035858154,
+          "nav": 3291853.890621816,
+          "daily_return": -0.002326703448290668,
+          "drawdown": -0.002326703448290668,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 224,
+              "market_value": 555968
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 246,
+              "market_value": 516354
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 176,
+              "market_value": 527120
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 580,
+              "market_value": 495900
+            },
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "shares": 1008,
+              "mark": 69.80000305175781,
+              "market_value": 70358.40307617188
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "shares": 190,
+              "mark": 385,
+              "market_value": 73150
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "shares": 668,
+              "mark": 32.70000076293945,
+              "market_value": 21843.600509643555
+            }
+          ],
+          "aggregate_weights": {
+            "1476": 0.022221520890826144,
+            "2355": 0.021373489047195077,
+            "2492": 0.1568581161730915,
+            "3189": 0.15064459616897724,
+            "3532": 0.16889206461559575,
+            "5457": 0.0066356531108120965,
+            "6173": 0.1601286136975021
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-12-03",
+          "cash": 1031159.8870360003,
+          "stock_value": 2402082.9964141846,
+          "nav": 3433242.883450185,
+          "daily_return": 0.04295117509047808,
+          "drawdown": 0,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 223,
+              "market_value": 553486
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 270.5,
+              "market_value": 567779.5
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 193.5,
+              "market_value": 579532.5
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 620,
+              "market_value": 530100
+            },
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "shares": 1008,
+              "mark": 76.69999694824219,
+              "market_value": 77313.59692382812
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "shares": 190,
+              "mark": 380.5,
+              "market_value": 72295
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "shares": 668,
+              "mark": 32.29999923706055,
+              "market_value": 21576.399490356445
+            }
+          ],
+          "aggregate_weights": {
+            "1476": 0.021057350864541295,
+            "2355": 0.02251911663358143,
+            "2492": 0.1653770266988564,
+            "3189": 0.15440212591871277,
+            "3532": 0.16121376167939006,
+            "5457": 0.00628455376529422,
+            "6173": 0.16880032076775403
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-12-04",
+          "cash": 1031159.8870360003,
+          "stock_value": 2259651.298461914,
+          "nav": 3290811.1854979144,
+          "daily_return": -0.0414860535031929,
+          "drawdown": -0.0414860535031929,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 205,
+              "market_value": 508810
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 261,
+              "market_value": 547839
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 181.5,
+              "market_value": 543592.5
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 577,
+              "market_value": 493335
+            },
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "shares": 1008,
+              "mark": 73.5999984741211,
+              "market_value": 74188.79846191406
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "shares": 190,
+              "mark": 375.5,
+              "market_value": 71345
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "shares": 668,
+              "mark": 30.75,
+              "market_value": 20541
+            }
+          ],
+          "aggregate_weights": {
+            "1476": 0.021680064877136116,
+            "2355": 0.022544228240396286,
+            "2492": 0.16647536705060442,
+            "3189": 0.14991288536214095,
+            "3532": 0.15461537332869335,
+            "5457": 0.006241926030433148,
+            "6173": 0.16518495573235145
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        },
+        {
+          "date": "2026-12-07",
+          "cash": 1035011.1158325003,
+          "stock_value": 2040379.75,
+          "nav": 3075390.8658325,
+          "daily_return": -0.0654611606447485,
+          "drawdown": -0.10423148893505219,
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "mark": 184.5,
+              "market_value": 457929
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "mark": 235,
+              "market_value": 493265
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "mark": 163.5,
+              "market_value": 489682.5
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "shares": 855,
+              "mark": 520,
+              "market_value": 444600
+            },
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "shares": 756,
+              "mark": 67,
+              "market_value": 50652
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "shares": 190,
+              "mark": 365,
+              "market_value": 69350
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "shares": 1135,
+              "mark": 30.75,
+              "market_value": 34901.25
+            }
+          ],
+          "aggregate_weights": {
+            "1476": 0.022549979181663186,
+            "2355": 0.01647010159350546,
+            "2492": 0.16039099467978502,
+            "3189": 0.14456698982216948,
+            "3532": 0.1489010730595507,
+            "5457": 0.011348557475328367,
+            "6173": 0.1592261020998527
+          },
+          "pending_sells": [],
+          "passive_overweight": []
+        }
+      ],
+      "orders": [
+        {
+          "date": "2026-11-27",
+          "id": "3532",
+          "sequence": 0,
+          "code": "3532",
+          "sleeve": "recovery",
+          "action": "BUY",
+          "price": 181,
+          "requested_shares": 2482,
+          "shares": 2482,
+          "fee": 641.292955,
+          "cash_after": 2550116.707045,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-11-27",
+          "id": "2492",
+          "sequence": 1,
+          "code": "2492",
+          "sleeve": "recovery",
+          "action": "BUY",
+          "price": 214,
+          "requested_shares": 2099,
+          "shares": 2099,
+          "fee": 641.2130149999999,
+          "cash_after": 2100289.49403,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-11-27",
+          "id": "6173",
+          "sequence": 2,
+          "code": "6173",
+          "sleeve": "recovery",
+          "action": "BUY",
+          "price": 150,
+          "requested_shares": 2995,
+          "shares": 2995,
+          "fee": 641.3043749999999,
+          "cash_after": 1650398.189655,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-11-27",
+          "id": "3189",
+          "sequence": 3,
+          "code": "3189",
+          "sleeve": "recovery",
+          "action": "BUY",
+          "price": 525,
+          "requested_shares": 855,
+          "shares": 855,
+          "fee": 640.7690625,
+          "cash_after": 1200882.4205925001,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-12-02",
+          "id": "2355",
+          "sequence": 0,
+          "code": "2355",
+          "sleeve": "core",
+          "action": "BUY",
+          "price": 74.2,
+          "requested_shares": 1008,
+          "shares": 1008,
+          "fee": 106.767864,
+          "cash_after": 1125982.0527285002,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-12-02",
+          "id": "1476",
+          "sequence": 1,
+          "code": "1476",
+          "sleeve": "core",
+          "action": "BUY",
+          "price": 392,
+          "requested_shares": 190,
+          "shares": 190,
+          "fee": 106.3202,
+          "cash_after": 1051395.7325285003,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-12-02",
+          "id": "5457",
+          "sequence": 2,
+          "code": "5457",
+          "sleeve": "core",
+          "action": "BUY",
+          "price": 30.25,
+          "requested_shares": 668,
+          "shares": 668,
+          "fee": 28.8454925,
+          "cash_after": 1031159.8870360003,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-12-02",
+          "id": "2618",
+          "sequence": 3,
+          "code": "2618",
+          "sleeve": "core",
+          "action": "NOT_FILLED",
+          "status": "not_filled",
+          "shares": 0,
+          "fee": 0,
+          "cash_after": 1031159.8870360003,
+          "reason": "not_touched"
+        },
+        {
+          "date": "2026-12-07",
+          "id": "replay-0",
+          "sequence": 0,
+          "code": "5457",
+          "sleeve": "core",
+          "action": "BUY",
+          "price": 29.8,
+          "requested_shares": 467,
+          "shares": 467,
+          "fee": 19.8659465,
+          "cash_after": 1017223.4210895003,
+          "status": "filled",
+          "reason": "executed"
+        },
+        {
+          "date": "2026-12-07",
+          "id": "replay-1",
+          "sequence": 1,
+          "code": "2355",
+          "sleeve": "core",
+          "action": "SELL",
+          "price": 70.9,
+          "requested_shares": 252,
+          "shares": 252,
+          "fee": 79.10525700000001,
+          "cash_after": 1035011.1158325003,
+          "status": "filled",
+          "reason": "executed"
+        }
+      ],
+      "pending_sells": [],
+      "route": "OLHC"
+    }
+  ]
 }
