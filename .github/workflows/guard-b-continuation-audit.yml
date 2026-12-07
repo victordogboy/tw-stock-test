@@ -73,9 +73,10 @@ jobs:
             node --test research/guard-b-live/integer-replay.test.mjs
             node --test research/guard-b-live/physical-ledger.test.mjs
             node --test research/guard-b-live/physical-bridge.test.mjs
-            node --test research/guard-b-live/current-integrity.test.mjs
             node research/guard-b-live/publish-physical-forward.mjs
-            git add public/r1494a/guard-b/physical-forward.json
+            node research/guard-b-live/publish-action-plan.mjs
+            node --test research/guard-b-live/current-integrity.test.mjs
+            git add public/r1494a/guard-b/physical-forward.json public/r1494a/guard-b/action-plan.json public/r1494a/guard-b/action-plans
             node research/guard-b-live/publish-integer-model.mjs
             if [ -f public/r1494a/guard-b/integer-model-ledger.json ]; then git add public/r1494a/guard-b/integer-model-ledger.json; fi
             git add public/r1494a/guard-b/continuation-status.json
