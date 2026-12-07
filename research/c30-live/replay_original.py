@@ -121,6 +121,21 @@ def run_original(bundle, trade_date):
                 'reversalLimit': float(frame.f_globals['A44_LIMIT']),
             }
             captured['side_trace'] = frame.f_globals['A32_TRACE'].copy()
+            # Guard B-specific read-only source evidence; do not change C30/C31
+            # execution, existing reversal_watch or the frozen simulator.
+            gg,ff=frame.f_globals,frame.f_locals
+            tt=int(ff['t'])
+            captured['guard_reversal_source'] = dict(
+                episode_id=int(gg['A32_EID'][tt]), ranked_day_present=tt in gg['A32_DATA'],
+                enabled=bool(gg['A32_ON']), excluded_episode=bool(gg['A32_EID'][tt]==gg['A51_EXCLUDE']),
+                opening_route=bool(gg['A51_OPEN']), repeat_allowed=bool(gg['A32_REPEAT']),
+                risk_blocked=bool(ff['z79_on'] and gg['Z79_SIDE']!='off'),
+                target=float(ff['target']), target_limit=float(gg['A44_LIMIT']),
+                core_entrants=len(ff['entrants']), pending_core_buys=len(ff['pending_buy']),
+                side_pending=bool(ff['side_pending']), side_used=bool(ff['side_used']),
+                side_exited=bool(ff['side_exited']), side_first=int(ff['side_first']),
+                session_index=tt, occupied_slots=int(np.count_nonzero((ff['qty']+ff['side'])>1e-13)),
+                cash=float(ff['cash']))
             # Read-only export from the actual frozen kernel; the pending
             # session has no executable OHLC. A hypothetical reference fill
             # is never added to orders, positions, or the account.
