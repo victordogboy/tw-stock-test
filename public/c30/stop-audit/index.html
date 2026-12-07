@@ -3,7 +3,17 @@
 html,body{max-width:100%;overflow-x:hidden}main,section{width:100%;min-width:0;max-width:820px}section{max-width:100%}input[type=number]{width:100px}#query{max-width:100%;margin:6px 0}#left{font-size:14px}.table{overflow:auto;max-height:560px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:13px}th,td{padding:8px;text-align:left;border-bottom:1px solid #dce1e9}th{position:sticky;top:0;background:#edf1f5}td:last-child{white-space:normal;min-width:130px}.rowbtn{font-size:12px;padding:5px 7px}.good{color:#176a43}.warn{color:#9d5b08}.secondary{background:#57647a}a{color:#163e75}#file[hidden]{display:none}
 @media(max-width:600px){main{margin:0 auto;padding:10px}section{padding:12px}input[type=password]{max-width:100%}pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}button{max-width:100%;white-space:normal}progress{max-width:100%}}
 </style><main><h1>C30-P3 十年回測資料缺口補齊器</h1><p>原台光電（2383）補檔工具 · 2016–2026 BacktestDB · 99 項缺口 · 修正版 P3.2</p><p>只更新原補檔工具，不修改 C30 或 A56 策略。79 項 FinMind；2018 年 20 筆分K走外部資料，6 筆優先。</p>
-<section id="gb121Panel"><h2>最新任務｜Guard 10-B 12/7 接續稽核補件</h2><p>共123項：34組個股分K、80組官方參考價與漲跌停、9日歷史股期資格。使用原頁下方FinMind Token；不修改原99項及RB09任務。</p><button id="gb121Start">開始／繼續 Guard B 分K下載</button><button id="gb121Pause" disabled>暫停</button><button id="gb121Zip">下載 Guard B 證據 ZIP</button><button id="gb121Manifest">下載完整123項清單 CSV</button><progress id="gb121Progress" max="34" value="0"></progress><p id="gb121Status" aria-live="polite">正在讀取本機進度</p><details><summary>查看34筆股票日期及下載狀態</summary><pre id="gb121List"></pre></details><pre id="gb121Log"></pre><h3>FinMind 參考價及漲跌停｜80組</h3><p>已補回的34組分K無須重抓。以既有會員Token分8次抓取，成功後只需匯出新ZIP。</p><button id="gb121Limits">開始／繼續下載漲跌停價</button><p id="gb121LimitStatus" aria-live="polite">讀取本機進度中</p><h3>官方資料原始證據（非自動驗證）</h3><p>請依日期取得官方資料並匯入；每日行情／期貨成交量不一定等於完整漲跌停或歷史掛牌資格，缺欄位仍列待補。不得使用當日現行資格替代歷史資格。</p><label>交易日期 <select id="gb121EvidenceDate"></select></label><label>類型 <select id="gb121EvidenceType"><option value="quote">官方參考價／漲跌停</option><option value="eligibility">歷史股期資格及契約證據</option></select></label><p><a id="gb121TWSE" target="_blank" rel="noopener">證交所指定日原始行情CSV（需核對欄位）</a> · <a href="https://www.tpex.org.tw/" target="_blank" rel="noopener">櫃買中心官方資料</a> · <a href="https://www.taifex.com.tw/cht/3/futDailyMarketView" target="_blank" rel="noopener">期交所每日行情下載（資格需另核）</a></p><label>匯入官方原始檔 <input type="file" id="gb121EvidenceFiles" multiple></label><p id="gb121EvidenceStatus"></p><small>分K與原始證據均可打包；取得不代表驗證完成。請勿同時執行其他下載任務。</small></section><section id="rb09Panel"><h2>最新任務｜C30-RB09 二次反轉分K補檔 v2</h2><p>34 個缺少分K的股票交易日，全部預填；使用下方既有 FinMind Token 欄位及請求間隔。原99項資料補齊功能保留。</p><button id="rb09Start">開始／繼續 RB09 下載</button><button id="rb09Pause" disabled>暫停</button><button id="rb09Zip">下載 RB09 ZIP</button><button id="rb09Manifest">下載待補清單 CSV</button><progress id="rb09Progress" max="34" value="0"></progress><p id="rb09Status" aria-live="polite">正在讀取本機進度</p><details><summary>查看34筆股票與日期</summary><pre id="rb09List"></pre></details><pre id="rb09Log"></pre><small>限價、停損、移動停利與開盤後成交驗證。格式異常會保留原始資料並標記待核對，不會當成正常分K；盤外資料另外保留於原始JSON。資料完整性需研究端再與日K核對。鎖屏可能暫停。請勿同時執行下方99項下載。</small></section><section><h2>1. 設定下載</h2><label>FinMind Token（同網域代理轉送；不放入網址或 ZIP）</label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="貼上 FinMind Token"><label><input type="checkbox" id="remember"> 本機記憶 Token（共用裝置請勿勾選）</label><label>請求間隔（秒） <input id="delay" type="number" min="0.1" max="60" step="0.1" value="1"></label><label><input type="checkbox" id="inclSusp" checked>查核停牌11筆</label><p><button class="primary" id="run">開始／繼續下載</button><button id="stop" disabled>暫停</button><button id="retry">重試失敗／不完整</button><button id="test">測試 API</button></p><small>空資料不算成功；開始前先檢查正常資料與歷史法人資料。FinMind 空資料會嘗試證交所報表（上市及指數）；上櫃及停牌保留待查證，不補零。遇到配額限制會暫停。嘗試維持螢幕喚醒；Android 鎖屏可能暫停，重新開啟原網址可續傳。0.1 秒仍受 API 回應速度與配額限制。</small></section>
+<section id="gbPITPanel"><h2>最新任務｜Guard B 歷史股期股池＋ADV 分母驗證</h2>
+<p>不改策略參數。使用原頁 FinMind Token，與既有共用回測資料庫合併，保留舊任務及本機進度。</p>
+<h3>① 優先：ADV 分母（2026/11/23～12/04）</h3><p>下載每日全市場原始與還原日K、成交股數、成交金額；研究端用原始233檔及原始篩選條件逐檔重算分母。完整歷史初始化優先沿用既有資料庫。</p>
+<button id="gbPITAdv">開始／繼續 ADV 補件</button><button id="gbPITAdvWarm">補充 ADV 暖機日K（2025/11/01～2026/11/20）</button>
+<h3>② 歷史股期原始證據（2015/01/01～2026/12/04）</h3>
+<p>每日全商品期貨行情（含零成交契約）、商品代號總覽、每月最後結算價及標的代號。資料是歷史資格重建證據，並非已驗證的掛牌資格。未列契約不得直接判定為未掛牌。</p>
+<label>選擇年度 <select id="gbPITYear"><option value="all">全部年度</option></select></label>
+<button id="gbPITFutures">開始／繼續歷史股期下載</button><button id="gbPITStop" disabled>暫停</button>
+<progress id="gbPITProgress" max="1" value="0"></progress><p id="gbPITStatus" aria-live="polite">正在讀取本機進度…</p>
+<button id="gbPITZipAdv">下載 ADV ZIP</button><button id="gbPITZipYear">下載股期 ZIP（依上方年度）</button><button id="gbPITManifest">下載進度／缺件清單 CSV</button>
+<p><small>建議先完成 ADV，再下載股期。若全部年度 ZIP 過大，請選擇單年度匯出；失敗、空資料、格式異常均列待補，不補零。下載原始資料仍需研究端驗證，未包含 Token。不要同時執行其他補件。</small></p><pre id="gbPITLog"></pre></section><section id="gb121Panel"><h2>最新任務｜Guard 10-B 12/7 接續稽核補件</h2><p>共123項：34組個股分K、80組官方參考價與漲跌停、9日歷史股期資格。使用原頁下方FinMind Token；不修改原99項及RB09任務。</p><button id="gb121Start">開始／繼續 Guard B 分K下載</button><button id="gb121Pause" disabled>暫停</button><button id="gb121Zip">下載 Guard B 證據 ZIP</button><button id="gb121Manifest">下載完整123項清單 CSV</button><progress id="gb121Progress" max="34" value="0"></progress><p id="gb121Status" aria-live="polite">正在讀取本機進度</p><details><summary>查看34筆股票日期及下載狀態</summary><pre id="gb121List"></pre></details><pre id="gb121Log"></pre><h3>FinMind 參考價及漲跌停｜80組</h3><p>已補回的34組分K無須重抓。以既有會員Token分8次抓取，成功後只需匯出新ZIP。</p><button id="gb121Limits">開始／繼續下載漲跌停價</button><p id="gb121LimitStatus" aria-live="polite">讀取本機進度中</p><h3>官方資料原始證據（非自動驗證）</h3><p>請依日期取得官方資料並匯入；每日行情／期貨成交量不一定等於完整漲跌停或歷史掛牌資格，缺欄位仍列待補。不得使用當日現行資格替代歷史資格。</p><label>交易日期 <select id="gb121EvidenceDate"></select></label><label>類型 <select id="gb121EvidenceType"><option value="quote">官方參考價／漲跌停</option><option value="eligibility">歷史股期資格及契約證據</option></select></label><p><a id="gb121TWSE" target="_blank" rel="noopener">證交所指定日原始行情CSV（需核對欄位）</a> · <a href="https://www.tpex.org.tw/" target="_blank" rel="noopener">櫃買中心官方資料</a> · <a href="https://www.taifex.com.tw/cht/3/futDailyMarketView" target="_blank" rel="noopener">期交所每日行情下載（資格需另核）</a></p><label>匯入官方原始檔 <input type="file" id="gb121EvidenceFiles" multiple></label><p id="gb121EvidenceStatus"></p><small>分K與原始證據均可打包；取得不代表驗證完成。請勿同時執行其他下載任務。</small></section><section id="rb09Panel"><h2>最新任務｜C30-RB09 二次反轉分K補檔 v2</h2><p>34 個缺少分K的股票交易日，全部預填；使用下方既有 FinMind Token 欄位及請求間隔。原99項資料補齊功能保留。</p><button id="rb09Start">開始／繼續 RB09 下載</button><button id="rb09Pause" disabled>暫停</button><button id="rb09Zip">下載 RB09 ZIP</button><button id="rb09Manifest">下載待補清單 CSV</button><progress id="rb09Progress" max="34" value="0"></progress><p id="rb09Status" aria-live="polite">正在讀取本機進度</p><details><summary>查看34筆股票與日期</summary><pre id="rb09List"></pre></details><pre id="rb09Log"></pre><small>限價、停損、移動停利與開盤後成交驗證。格式異常會保留原始資料並標記待核對，不會當成正常分K；盤外資料另外保留於原始JSON。資料完整性需研究端再與日K核對。鎖屏可能暫停。請勿同時執行下方99項下載。</small></section><section><h2>1. 設定下載</h2><label>FinMind Token（同網域代理轉送；不放入網址或 ZIP）</label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="貼上 FinMind Token"><label><input type="checkbox" id="remember"> 本機記憶 Token（共用裝置請勿勾選）</label><label>請求間隔（秒） <input id="delay" type="number" min="0.1" max="60" step="0.1" value="1"></label><label><input type="checkbox" id="inclSusp" checked>查核停牌11筆</label><p><button class="primary" id="run">開始／繼續下載</button><button id="stop" disabled>暫停</button><button id="retry">重試失敗／不完整</button><button id="test">測試 API</button></p><small>空資料不算成功；開始前先檢查正常資料與歷史法人資料。FinMind 空資料會嘗試證交所報表（上市及指數）；上櫃及停牌保留待查證，不補零。遇到配額限制會暫停。嘗試維持螢幕喚醒；Android 鎖屏可能暫停，重新開啟原網址可續傳。0.1 秒仍受 API 回應速度與配額限制。</small></section>
 <section><h2>2. 查看進度並匯出</h2><div class="stats">已取得且格式通過 <b id="done">0</b> / 99</div><p id="left">未完成 99</p><progress id="progress" max="79" value="0"></progress><p id="status" aria-live="polite">等待開始</p><button id="export">下載補齊結果 ZIP</button><button id="manifest">下載完整清單 CSV</button><pre id="log"></pre><p id="persist"><small>API 回傳及匯入證據會嘗試儲存於本機；請先匯出 ZIP 再關閉。</small></p><button id="clear" class="secondary">清除已存進度</button></section>
 <section><h2>3. 2018 年歷史分K與官方資料</h2><p>FinMind 不查詢2018分K。優先 2455、3035、3037 共6個股日，其餘14筆先核對股期資格。原報表未列或停牌，不能直接補零。</p><p><a href="https://eshop.twse.com.tw/zh/product/detail/0000000063ce6ab00163d860b694000a" target="_blank" rel="noopener">證交所歷史成交資料</a> · <a href="https://eshop.tpex.org.tw/zh/product/detail/2c92e0139984eab70199892c78bf0004" target="_blank" rel="noopener">櫃買歷史成交資料</a> · <a href="https://www.twse.com.tw/zh/trading/foreign/t86.html" target="_blank" rel="noopener">證交所法人日報</a> · <a href="https://www.tpex.org.tw/zh-tw/mainboard/trading/major-institutional/3itrade/day.html" target="_blank" rel="noopener">櫃買法人日報</a></p><small>點對應任務的「匯入證據」選擇原始檔。未驗證的資料只收錄為證據，不自動列為成功。</small></section>
 <section><h2>4. 缺口清單</h2><select id="filter"><option value="all">全部99項</option><option value="institutional">三大法人78</option><option value="minute_priority">優先分K6</option><option value="minute">歷史分K20</option><option value="warmup">TAIEX暖機1</option><option value="unresolved">未完成</option></select><input id="query" placeholder="股票代號／日期"><div class="table"><table><thead><tr><th>資料類型</th><th>代號</th><th>日期</th><th>狀態</th><th>來源／操作</th><th>說明</th></tr></thead><tbody id="rows"></tbody></table></div><input id="file" type="file" multiple hidden></section>
@@ -166,6 +176,74 @@ el('gb121Zip').onclick=()=>{
 };
 updateLinks();
 
+})();
+</script>
+<script>
+(function(){
+'use strict';
+const el=id=>document.getElementById(id), prefix='gbPIT', min='2015-01-01', max='2026-12-04', recent=['2026-11-23','2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04'];
+const calendarDS='TaiwanStockTradingDate', infoDS='TaiwanFutOptDailyInfo', futureDS='TaiwanFuturesDaily', settleDS='TaiwanFuturesFinalSettlementPrice', stockDS='TaiwanStockPrice', adjDS='TaiwanStockPriceAdj';
+let db=null, metas=new Map(), dates=[], running=false, stop=false;
+for(let y=2015;y<=2026;y++)el(prefix+'Year').append(new Option(String(y),String(y)));
+const log=m=>{const e=el(prefix+'Log');e.textContent=(new Date().toLocaleTimeString()+' '+m+'\n'+e.textContent).slice(0,16000)};
+const task=(dataset,start='',end=start)=>({dataset,start,end,key:[dataset,start||'global',end||'global'].join('/')});
+const calendar=task(calendarDS), info=task(infoDS);
+const recentTasks=recent.flatMap(d=>[task(stockDS,d),task(adjDS,d)]);
+function allFutures(){const out=[info];for(let y=2015;y<=2026;y++)for(let m=1;m<=12;m++){const s=y+'-'+String(m).padStart(2,'0')+'-01';if(s>max)break;const last=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);out.push(task(settleDS,s,last>max?max:last));}return out.concat(dates.filter(d=>d>=min&&d<=max).map(d=>task(futureDS,d)))}
+function warmTasks(){return dates.filter(d=>d>='2025-11-01'&&d<='2026-11-20').map(d=>task(stockDS,d))}
+function selectedFutures(){const y=el(prefix+'Year').value;return allFutures().filter(t=>!t.start||y==='all'||t.start.startsWith(y))}
+function allTasks(){return [calendar,...allFutures(),...recentTasks,...warmTasks()]}
+function tx(store,mode,fn){return new Promise((ok,no)=>{const t=db.transaction(store,mode);let result;const q=fn(t.objectStore(store));if(q)q.onsuccess=()=>{result=q.result};t.oncomplete=()=>ok(result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||Error('storage aborted'))})}
+const ready=new Promise((ok,no)=>{if(!window.indexedDB){no(Error('瀏覽器不支援 IndexedDB'));return}const r=indexedDB.open('guardb-pit-adv-evidence-v1',1);r.onupgradeneeded=()=>{r.result.createObjectStore('meta',{keyPath:'key'});r.result.createObjectStore('raw',{keyPath:'key'})};r.onerror=()=>no(r.error);r.onsuccess=async()=>{db=r.result;try{for(const v of await tx('meta','readonly',s=>s.getAll()))metas.set(v.key,v);dates=metas.get(calendar.key)?.dates||[];ok()}catch(e){no(e)}}});
+ready.then(render).catch(e=>{el(prefix+'Status').textContent='本機儲存無法開啟：'+e.message;for(const id of ['Adv','AdvWarm','Futures','ZipAdv','ZipYear'])el(prefix+id).disabled=true});
+function got(t){return metas.get(t.key)?.status==='received'}
+function render(){const a=recentTasks.filter(got).length, f=selectedFutures(), fw=f.filter(got).length, w=warmTasks(), failed=[...metas.values()].filter(x=>x.status==='error').length;el(prefix+'Status').textContent='ADV '+a+'/'+recentTasks.length+'｜暖機 '+w.filter(got).length+'/'+w.length+'｜選定年度股期 '+fw+'/'+f.length+'｜交易日曆 '+(dates.length?'已取得':'尚未取得，股期總數未定')+'｜待重試 '+failed; }
+async function putMeta(v){await tx('meta','readwrite',s=>s.put(v));metas.set(v.key,v)}
+async function fetchTask(t,token){
+ const q=new URLSearchParams({dataset:t.dataset});if(t.start){q.set('start_date',t.start);q.set('end_date',t.end)}
+ const r=await fetch('/api/c30/guard-b-audit-data?'+q,{method:'POST',headers:{Authorization:'Bearer '+token,Accept:'application/json'},credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(55000)});
+ let body;try{body=await r.json()}catch{throw Error('HTTP '+r.status+' 非 JSON，代理尚未部署或異常')}
+ if(!r.ok||body.status!==200||!Array.isArray(body.data)||!body.data.length)throw Error('HTTP '+r.status+' '+(body.error||'empty_or_invalid'));
+ if(body.dataset!==t.dataset||String(body.start_date||'')!==t.start||String(body.end_date||'')!==t.end)throw Error('回傳任務範圍不符');
+ let meta={...t,status:'received',rows:body.data.length,at:new Date().toISOString()};
+ if(t.dataset===calendarDS){meta.dates=[...new Set(body.data.map(x=>String(x.date)))].filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>=min&&d<=max).sort();if(!meta.dates.includes(recent[0])||!meta.dates.includes(recent[recent.length-1])||meta.dates.length<2500)throw Error('交易日曆範圍不足')}
+ if(t.dataset===futureDS){meta.products=new Set(body.data.map(x=>x.futures_id)).size;meta.zero_volume_rows=body.data.filter(x=>Number(x.volume)===0).length}
+ if(t.dataset===settleDS)meta.underlying_codes=new Set(body.data.map(x=>String(x.underlying_code||'')).filter(Boolean)).size;
+ if([stockDS,adjDS].includes(t.dataset))meta.stocks=new Set(body.data.map(x=>String(x.stock_id))).size;
+ const raw=new Blob([JSON.stringify(body)],{type:'application/json'});let payload=raw,ext='json';if(typeof CompressionStream==='function'){payload=await new Response(raw.stream().pipeThrough(new CompressionStream('gzip'))).blob();ext='json.gz'}
+ meta.bytes=payload.size;meta.ext=ext;
+ await tx('raw','readwrite',s=>s.put({key:t.key,payload,ext}));await putMeta(meta);if(meta.dates)dates=meta.dates;log(t.dataset+' '+(t.start||'總覽')+'：'+meta.rows+' 筆原始資料');
+}
+async function run(kind){
+ try{await ready}catch{return}if(running||busy){alert('已有下載任務執行中');return}
+ const token=el('token').value.trim();if(!token){alert('請先在本頁下方輸入 FinMind Token');return}
+ running=busy=true;stop=false;tryWake();for(const id of ['Adv','AdvWarm','Futures','ZipAdv','ZipYear'])el(prefix+id).disabled=true;el(prefix+'Stop').disabled=false;
+ try{
+ if(!got(calendar))await fetchTask(calendar,token);
+ if(stop)return;
+ const tasks=kind==='adv'?recentTasks:kind==='warm'?warmTasks():selectedFutures(), queue=tasks.filter(t=>!got(t));
+ const pr=el(prefix+'Progress');pr.max=Math.max(1,queue.length);pr.value=0;let count=0,consecutive=0;
+ for(const t of queue){if(stop)break;
+ try{await fetchTask(t,token);consecutive=0}
+ catch(e){const message=String(e.message||e).split(token).join('[已遮蔽]');await putMeta({...t,status:'error',message,at:new Date().toISOString()});log(t.dataset+' '+t.start+'：'+message);consecutive++;if(/HTTP (401|402|403|429|404|405)|非 JSON|QuotaExceeded/i.test(message)||consecutive>=3){stop=true;log('已暫停：權限、限額、連續錯誤或儲存限制，請先匯出再重試。')}}
+ pr.value=++count;render();if(!stop)await new Promise(r=>setTimeout(r,Math.max(100,Math.min(60000,1000*(Number(el('delay').value)||1)))));
+ }
+ log(stop?'已暫停，既有資料已保留':'本輪完成，請匯出 ZIP；失敗項仍列待補');
+ }catch(e){log('停止：'+String(e.message||e).split(token).join('[已遮蔽]'))}
+ finally{running=busy=false;releaseWake();for(const id of ['Adv','AdvWarm','Futures','ZipAdv','ZipYear'])el(prefix+id).disabled=false;el(prefix+'Stop').disabled=true;render()}
+}
+function rows(tasks){return tasks.map(t=>{const v=metas.get(t.key)||{};return {...t,status:v.status||'pending',rows:v.rows||0,products:v.products??'',zero_volume_rows:v.zero_volume_rows??'',underlying_codes:v.underlying_codes??'',stocks:v.stocks??'',bytes:v.bytes||0,message:v.message||'',at:v.at||''}})}
+async function exportZip(kind){
+ try{await ready;if(running||busy)return;const y=el(prefix+'Year').value;const tasks=kind==='adv'?[calendar,...recentTasks,...warmTasks()]:[calendar,...selectedFutures()];const status=rows(tasks);
+ const n=status.reduce((s,x)=>s+x.bytes,0);if(kind==='future'&&y==='all'&&n>100*1024*1024){alert('全部年度超過100MB，請選擇單年度匯出，避免手機記憶體不足。');return}
+ running=busy=true;for(const id of ['Adv','AdvWarm','Futures','ZipAdv','ZipYear'])el(prefix+id).disabled=true;
+ const files=[['manifest.json',JSON.stringify({schema:'GuardB_PIT_ADV_raw_v1',kind,year:kind==='future'?y:null,scope:{start:min,end:max,adv_dates:recent},calendar_received:dates.length>0,eligibility_verified:false,adv_denominator_verified:false,source:'FinMind',tasks:status},null,2)],['download_status.csv',csv(status)],['README.txt','Raw FinMind evidence for the existing shared backtest database. No token. Zero-volume futures rows retained. Missing contracts are unknown, not ineligible. ADV uses frozen raw price inputs; adjusted data is comparison only. Monthly settlement mapping is not a verified listing calendar. Files ending .json.gz are gzip-compressed JSON.']];
+ for(const t of tasks){if(!got(t))continue;const r=await tx('raw','readonly',s=>s.get(t.key));if(!r)throw Error('本機原始檔缺失 '+t.key);files.push(['raw/'+t.dataset+'/'+(t.start||'global')+'.'+r.ext,new Uint8Array(await r.payload.arrayBuffer())])}
+ download(zip(files),'GuardB_'+(kind==='adv'?'ADV':'PIT_'+y)+'_evidence.zip','application/zip');log('已匯出 '+files.length+' 個檔案');
+ }catch(e){log('匯出失敗：'+String(e.message||e))}finally{running=busy=false;for(const id of ['Adv','AdvWarm','Futures','ZipAdv','ZipYear'])el(prefix+id).disabled=false;render()}
+}
+el(prefix+'Adv').onclick=()=>run('adv');el(prefix+'AdvWarm').onclick=()=>run('warm');el(prefix+'Futures').onclick=()=>run('future');el(prefix+'Stop').onclick=()=>{stop=true;log('目前請求結束後暫停')};
+el(prefix+'ZipAdv').onclick=()=>exportZip('adv');el(prefix+'ZipYear').onclick=()=>exportZip('future');el(prefix+'Year').onchange=render;el(prefix+'Manifest').onclick=async()=>{await ready;download(csv(rows(allTasks())),'GuardB_PIT_ADV_manifest.csv','text/csv;charset=utf-8')};
 })();
 </script>
 </html>
