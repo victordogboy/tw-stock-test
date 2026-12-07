@@ -16,6 +16,7 @@ on:
       - 'research/guard-b-live/forward_model.py'
       - 'research/guard-b-live/frozen_state.py'
       - 'research/guard-b-live/recovery_timing.py'
+      - 'research/guard-b-live/reversal_research.py'
       - 'research/guard-b-live/frozen_rules_extracted.py'
       - 'research/guard-b-live/run_forward.py'
       - 'public/r1494a/c31/dashboard.mjs'
@@ -67,7 +68,7 @@ jobs:
           let decision=refreshDecision({event:process.env.EVENT_NAME,cron:process.env.CRON,queue,status,c30,c31});
           // Guard B has its own retry requirement even when the other accounts are current.
           // Retry the expensive conditional replay once per scheduled hour, not every 15 minutes.
-          const guardSourceCurrent=c31Plan.checkpoint_plan?.guard_b_source_state?.status==='shadow_state_reconciled'&&c31Plan.checkpoint_plan.guard_b_source_state.signal_date===coverage.full_market_last_verified&&c31Plan.checkpoint_plan.guard_reversal_source?.status==='screen_available';
+          const guardSourceCurrent=c31Plan.checkpoint_plan?.guard_b_source_state?.status==='shadow_state_reconciled'&&c31Plan.checkpoint_plan.guard_b_source_state.signal_date===coverage.full_market_last_verified&&c31Plan.checkpoint_plan.guard_reversal_source?.status==='screen_available'&&c31Plan.checkpoint_plan.guard_b_source_state.reversal_cash_contract?.status==='daily_source_cash_reconciled';
           if(!decision.proceed&&(!guardCurrent||!guardSourceCurrent)&&process.env.CRON==='7,22,37,52 * * * *'&&new Date().getUTCMinutes()<15&&coverage.full_market_last_verified>='2026-12-04')
             decision={...decision,proceed:true,reason:'guard_b_original_replay_pending'};
           console.log('A56_REFRESH_DECISION',JSON.stringify(decision));
@@ -174,7 +175,7 @@ jobs:
           const coverage=read('public/r1494a/c26/data/forward-status.json');
           process.exit(process.env.GITHUB_EVENT_NAME==='schedule' && (coverage.full_market_last_verified<='2026-12-01'||fs.existsSync('public/r1494a/c31/plans/2026-12-02.json')) && plan.signal_date===coverage.full_market_last_verified &&
             plan.trade_date===coverage.next_exchange_trade_date &&
-            ((plan.status==='checkpoint_plan_ready' && plan.checkpoint_plan?.mode==='rebased_checkpoint_v1' && plan.checkpoint_plan?.holding_cost_schema===1 && plan.checkpoint_plan?.guard_b_source_state?.status==='shadow_state_reconciled' && plan.checkpoint_plan?.guard_reversal_source?.status==='screen_available') ||
+            ((plan.status==='checkpoint_plan_ready' && plan.checkpoint_plan?.mode==='rebased_checkpoint_v1' && plan.checkpoint_plan?.holding_cost_schema===1 && plan.checkpoint_plan?.guard_b_source_state?.status==='shadow_state_reconciled' && plan.checkpoint_plan?.guard_reversal_source?.status==='screen_available' && plan.checkpoint_plan.guard_b_source_state.reversal_cash_contract?.status==='daily_source_cash_reconciled') ||
              (plan.status==='verified_no_orders' && Array.isArray(plan.orders) && plan.orders.length===0) ||
              (plan.status==='verified_sizing_inputs' && Array.isArray(plan.orders) && plan.orders.length>0 && plan.account?.as_of===plan.signal_date)) ? 0 : 1);
           JS
