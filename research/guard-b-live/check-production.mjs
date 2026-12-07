@@ -14,7 +14,7 @@ if(!html.includes("value=\"GuardB\"")&&!html.includes("value='GuardB'"))throw Er
 const asset=html.match(/\.\/guard-b\/dashboard\.mjs\?v=([A-Za-z0-9-]+)/);
 if(!asset)throw Error('Guard B dashboard import absent');
 const dashboard=await get('guard-b/dashboard.mjs?v='+asset[1]).then(r=>r.text());
-if(!['guardActionTable','guardTrades','guardLedger'].every(k=>dashboard.includes(k)))throw Error('Guard B pages absent');
+if(!['guardActionTable','guardTradesMain','guardIntegerDaily'].every(k=>dashboard.includes(k)))throw Error('Guard B pages absent');
 const result=currentIntegrity(coverage,original,integer,next,action,physical);
 console.log(JSON.stringify({asset:asset[1],tradeDate:result.tradeDate,signalDate:result.signalDate,modelReconciled:result.modelReconciled,physicalReconciled:result.physicalReconciled,errors:result.errors,physicalErrors:result.physicalErrors,execution_ready:action.execution_ready,orders_published:action.orders_published}));
 if(!result.modelReconciled||!result.physicalReconciled)throw Error('Live conditional account files do not reconcile');
