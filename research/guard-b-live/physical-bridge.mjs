@@ -13,9 +13,13 @@ export function physicalInput(input,p,shared,coverage,opening,routeName){
   const proof=dayMap.get(d.date)??prefix.find(x=>x.date===d.date);
   const timed=timeMap.get(d.date);
   const validTimed=timed&&Array.isArray(timed.events)&&timed.events.length===fills.length&&timed.events.every((e,i)=>{
-   const o=fills[i];return e.code===o.code&&e.action===o.action&&Math.abs(e.price-o.price)<1e-5&&Number.isFinite(e.time)&&e.time>=0&&e.time<=3&&(i===0||e.time>=timed.events[i-1].time)&&e.marks?.[o.code]===o.price&&Object.values(e.marks).every(v=>Number.isFinite(v)&&v>0);
+   const o=fills[i],mixed=new Set(fills.map(x=>x.sleeve)).size>1;
+   return e.code===o.code&&e.action===o.action&&Math.abs(e.price-o.price)<1e-5&&
+    (!mixed&&e.sleeve===undefined||e.sleeve===o.sleeve&&Number.isFinite(e.quantity)&&Math.abs(e.quantity-o.quantity)<1e-5)&&
+    Number.isFinite(e.time)&&e.time>=0&&e.time<=3&&(i===0||e.time>=timed.events[i-1].time&&(!mixed||e.sleeve===timed.events[i-1].sleeve||e.time-timed.events[i-1].time>1e-10))&&e.marks?.[o.code]===o.price&&Object.values(e.marks).every(v=>Number.isFinite(v)&&v>0);
   });
   if(fills.length){
+   if(new Set(fills.map(x=>x.sleeve)).size>1&&!validTimed)fail(d.date,'mixed sleeve model fill sequence unproven');
    if(!validTimed&&(!proof||!Array.isArray(proof.orders)||proof.orders.length!==fills.length||fills.some((o,i)=>o.code!==proof.orders[i][0]||o.action!==proof.orders[i][1]||Math.abs(o.price-proof.orders[i][2])>1e-5)))fail(d.date,'model fill sequence unproven');
    const required=new Set([...Object.keys(input.days[k-1]?.marks??{}),...(validTimed?[fills[0].code]:fills.map(x=>x.code))]);
    for(const code of required)if(!Number.isFinite((validTimed?timed.events[0]:proof).marks?.[code])||(validTimed?timed.events[0]:proof).marks[code]<=0)fail(d.date,'causal mark missing');
