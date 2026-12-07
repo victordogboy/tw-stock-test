@@ -1,13 +1,15 @@
 {
   "schema": 1,
   "model": "Guard10-B",
-  "status": "conditional_checkpoint_blocked",
+  "status": "stale_checkpoint_blocked",
   "anchor": "2026-11-20",
-  "market_as_of": "2026-12-04",
-  "market_next_session": "2026-12-07",
+  "market_as_of": "2026-12-07",
+  "market_next_session": "2026-12-08",
   "guard_checkpoint_as_of": "2026-12-04",
   "guard_checkpoint_trade_date": "2026-12-07",
-  "missing_replay_sessions": [],
+  "missing_replay_sessions": [
+    "2026-12-07"
+  ],
   "missing_calendar_dates": [],
   "minute_audit": {
     "sessions": 34,
@@ -93,78 +95,9 @@
     }
   ],
   "priority_reconciliation": {
-    "pass": true,
-    "method": "archived_flat_opening_budget_reconstruction",
-    "source_trace_captured": false,
-    "scale": 2.609923839172136,
-    "seed_native_nav": 21.015439436920648,
-    "target": 0.2835,
-    "rows": [
-      {
-        "rank": 1,
-        "code": "2355",
-        "reason": "fill",
-        "qty": 0.03535290205596849,
-        "available_notional": 2.623185332552862,
-        "min_notional": 0.0033333333333333335
-      },
-      {
-        "rank": 2,
-        "code": "1476",
-        "reason": "fill",
-        "qty": 0.006690606951898369,
-        "available_notional": 2.6227179251441606,
-        "min_notional": 0.0033333333333333335
-      },
-      {
-        "rank": 3,
-        "code": "5457",
-        "reason": "fill",
-        "qty": 0.023432692815921898,
-        "available_notional": 0.7088389576816374,
-        "min_notional": 0.0033333333333333335
-      },
-      {
-        "rank": 4,
-        "code": "2412",
-        "reason": "below_minimum_notional",
-        "qty": 0,
-        "available_notional": 0.0007239696773493466,
-        "min_notional": 0.0033333333333333335
-      },
-      {
-        "rank": 5,
-        "code": "2618",
-        "reason": "not_touched",
-        "qty": 0,
-        "available_notional": 0.0007239696773493466,
-        "min_notional": 0.0033333333333333335
-      },
-      {
-        "rank": 6,
-        "code": "2323",
-        "reason": "below_minimum_notional",
-        "qty": 0,
-        "available_notional": 0.0007239696773493466,
-        "min_notional": 0.0033333333333333335
-      },
-      {
-        "rank": 7,
-        "code": "3044",
-        "reason": "below_minimum_notional",
-        "qty": 0,
-        "available_notional": 0.0007239696773493466,
-        "min_notional": 0.0033333333333333335
-      },
-      {
-        "rank": 8,
-        "code": "1802",
-        "reason": "below_minimum_notional",
-        "qty": 0,
-        "available_notional": 0.0007239696773493466,
-        "min_notional": 0.0033333333333333335
-      }
-    ]
+    "pass": false,
+    "reason": "unexpected_transactions",
+    "rows": []
   },
   "unallocated_touched_candidates": [
     "2412",
@@ -270,6 +203,8 @@
     ]
   },
   "issues": [
+    "guard_checkpoint_not_current",
+    "candidate_priority_not_reconciled",
     "dynamic_universe_not_revalidated",
     "independent_guard_engine_missing",
     "physical_account_not_reconciled"
