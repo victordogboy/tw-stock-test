@@ -58,6 +58,13 @@ def build_guard_source(trace, positions, plan, anchor, signal, trade):
         daily.append(dict(date=d,nav=float(t.nav)*scale,cash=float(t.cash)*scale,
             core_value=values['core']*scale,reversal_value=values['reversal']*scale,
             holdings=[dict(sleeve=sl,code=c,quantity=q*scale,mark=m,basis=b) for (sl,c),(q,m,b) in sorted(actual.items())]))
-    return dict(schema=1,status='shadow_state_reconciled',anchor=anchor,signal_date=signal,trade_date=trade,
+    # Keep this proof separate from the source inventory contract: it never
+    # certifies a Guard B reweighted episode or the true intraday sequence.
+    from guard_reversal_cash import reversal_cash_contract
+    try:
+        cash_contract=reversal_cash_contract(daily,plan['shadow_orders'],float(rows[anchor].cash)*scale,scale)
+    except ValueError as exc:
+        cash_contract=dict(schema=1,status='blocked',reason=str(exc),execution_ready=False,orders_published=False)
+    return dict(reversal_cash_contract=cash_contract,schema=1,status='shadow_state_reconciled',anchor=anchor,signal_date=signal,trade_date=trade,
         quantity_scale=scale,source='Ratio175_2021_rebased_kernel',historical_2016_parity=False,
         independent_guard_engine=False,execution_ready=False,orders_published=False,daily=daily)
