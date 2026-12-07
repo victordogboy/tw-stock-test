@@ -26,7 +26,7 @@ class MissingMinutes(ValueError):
 from recovery_timing import recovery_event_time
 from frozen_state import run_with_restore_state
 
-def run_model(z,source,events,limits,minutes,rules_path):
+def run_model(z,source,events,limits,minutes,rules_path,*,research_original_reversal=False):
     """All price arrays end on the signal date. Source fills are original shadow orders.
     Both paths rerun from 11/20 and compare every original source NAV/count.
     """
@@ -34,7 +34,14 @@ def run_model(z,source,events,limits,minutes,rules_path):
     anchor=ANCHOR;start=str(source['snapshots'][0]['date']);ds=[str(x['date']) for x in source['snapshots']];nxt=source['trade_date'];I=np.array([ix[d] for d in ds]); assert list(D[ix[anchor]+1:])==ds and nxt>ds[-1]
     assert len(K)==233 and list(K)==sorted(K) and len(set(K))==233
     O,H,L,C,P,EMA=[np.asarray(z[k],dtype=float).copy() for k in ['O','H','L','C','P','EMA20']];E=np.asarray(z['E'],dtype=bool);market=pd.Series(z['market'],index=D);m=market.to_numpy();p=pd.DataFrame(P,index=D,columns=K);rr3=p.pct_change(3,fill_method=None).to_numpy();relative={k:p.pct_change(k,fill_method=None).sub(market.pct_change(k,fill_method=None),axis=0) for k in [3,5,20]};rs5=relative[5].to_numpy();g=np.asarray([x['prior'] for x in source['snapshots']],dtype=bool);t0=np.asarray([x['target'] for x in source['snapshots']],dtype=float)
-    if any(x['shadow_side'] for x in source['snapshots']) or any(x['sleeve']!='core' and x['filled'] for x in source['orders']): raise ValueError('original_side_episode_requires_exact_state_contract')
+    has_side=any(x['shadow_side'] for x in source['snapshots']) or any(x['sleeve']!='core' and x['filled'] for x in source['orders'])
+    if has_side and not research_original_reversal:raise ValueError('original_side_episode_requires_exact_state_contract')
+    if research_original_reversal:
+        from reversal_research import build_research_side, handoff_floors
+        side_codes={str(x['code']) for x in source['orders'] if x['sleeve']=='reversal' and x['filled']}
+        side=build_research_side(source,ds,{(d,c):float(P[ix[d],cols[c]]) for d in ds for c in side_codes},limits,SCALE)
+    else:
+        side=dict(positions={d:{} for d in ds},flows={d:0. for d in ds},values={d:0. for d in ds},counts={d:0 for d in ds},orders=[])
     if any(not (anchor<x['date']<=ds[-1]) for x in source['orders']):raise ValueError('source order calendar')
     od=defaultdict(list);raw_cash=RAW_ANCHOR;qsrc={};source_nav=[RAW_ANCHOR];expo=[];source_missing=[];active_codes=set();code_day=set();minute_bars=minutes
     U=np.full_like(P,np.nan);F=np.full_like(P,np.nan);refmatrix=np.full_like(P,np.nan);limitsd={}
@@ -52,6 +59,9 @@ def run_model(z,source,events,limits,minutes,rules_path):
         for x in day:
             c=str(x['code']);j=cols[c];pr=float(x['price']);qty=float(x['quantity'])*SCALE;lev=x.get('level');kind=x['type'];action=x['side']
             if not (qty>0 and pr>0 and np.isfinite(pr)) or action not in ('BUY','SELL'):raise ValueError('source order quantity')
+            if x['sleeve']=='reversal' and research_original_reversal:
+                raw_cash+=(-qty*pr*BUY if action=='BUY' else qty*pr*SELL);active_codes.add(c);continue
+            if x['sleeve']!='core':raise ValueError('unknown source sleeve')
             if kind=='MARKET_OPEN':lev=pr
             elif d=='2026-12-02' and c in KNOWN_LEVELS and action=='BUY':lev=KNOWN_LEVELS[c]
             if lev is None or not np.isfinite(float(lev)):raise ValueError('source trigger missing '+d+' '+c)
@@ -59,7 +69,7 @@ def run_model(z,source,events,limits,minutes,rules_path):
             od[d].append(SimpleNamespace(code=c,action=action,type=kind,price=pr,level=float(lev),shares=qty));old=qsrc.get(c,0.);qsrc[c]=old+(qty if action=='BUY' else -qty)
             if qsrc[c]<-1e-9:raise ValueError('original shadow oversell')
             raw_cash+=(-qty*pr*BUY if action=='BUY' else qty*pr*SELL);active_codes.add(c)
-        v=sum(q*P[i,cols[c]] for c,q in qsrc.items() if q>1e-12);nv=raw_cash+v
+        v=sum(q*P[i,cols[c]] for c,q in qsrc.items() if q>1e-12)+side['values'][d];nv=raw_cash+v
         if abs(nv-float(ss['shadow_nav']))>1e-7 or sum(q>1e-12 for q in qsrc.values())!=ss['shadow_core']:raise ValueError('original shadow NAV or inventory mismatch '+d)
         source_nav.append(nv);expo.append(v/nv)
     # Require validated quote limits for all potentially relevant names/dates.
@@ -67,7 +77,7 @@ def run_model(z,source,events,limits,minutes,rules_path):
         for c in active_codes:
             if (d,c) not in limitsd:raise ValueError('missing price limit '+d+' '+c)
     ref=refmatrix;Lo=L;valid=E&np.isfinite(O)&np.isfinite(H)&np.isfinite(Lo)&np.isfinite(C)&np.isfinite(U)&np.isfinite(F)&np.isfinite(ref)&(O>0)&(F>0)&(U>F)
-    shadow=pd.DataFrame({'side_value':0.},index=ds);residual=pd.Series(0.,index=ds);reference_nav_seed=pd.Series(np.asarray(source_nav)+REFERENCE_ANCHOR-RAW_ANCHOR,index=[anchor,*ds]);index=D;expo=np.asarray(expo);rank=ranks;rrs={};core_counts={}
+    shadow=pd.DataFrame({'side_value':pd.Series(side['values'])},index=ds);residual=pd.Series(side['flows'],index=ds);reference_nav_seed=pd.Series(np.asarray(source_nav)+REFERENCE_ANCHOR-RAW_ANCHOR,index=[anchor,*ds]);index=D;expo=np.asarray(expo);rank=ranks;rrs={};core_counts={}
     context=dict(globals());context.update(locals());exec(Path(rules_path).read_text(),context)
     out=[];required_all=set()
     for route,s in SEEDS.items():
@@ -89,7 +99,8 @@ def run_model(z,source,events,limits,minutes,rules_path):
         prev_side_days={ix[d] for d in SIDE_PRIOR if d in ix};floors=[]
         for i in [*I,I[-1]+1]:
             active=i-1 in prev_side_days;recent=any(j in prev_side_days for j in range(i-10,i));floors.append(float(recent and (active or m[i-1]/m[i-4]-1>0)))
-        floors=np.asarray(floors);rrs[route]=cd.nav.pct_change().loc[ds].to_numpy()*g;core_counts[route]=cd.loc[ds,'core_names'].to_numpy();context['recovery_snapshots']=[]
+        if research_original_reversal:floors=handoff_floors(ix,side['positions'],SIDE_PRIOR,m,[*I,I[-1]+1])
+        floors=np.asarray(floors);rrs[route]=cd.nav.pct_change().loc[ds].to_numpy()*g;core_counts[route]=cd.loc[ds,'core_names'].to_numpy()+np.asarray([side['counts'][d] for d in ds]);context['recovery_snapshots']=[]
         daily,trades,orders,pos,blocked,missing,shortfall,conflict,snaps=context['run_recent_outer'](route,'repeat85','weak20','open',cap,15,.2,.1,.05,caps[:-1],floors[:-1])
         df=pd.DataFrame(daily,columns=['date','nav','cash','risk','recovery_value','names','target','gate','transfer','fee']).set_index('date')
         if missing or shortfall or (df.cash<-1e-9).any():raise ValueError('outer missing/shortfall/cash')
@@ -102,6 +113,11 @@ def run_model(z,source,events,limits,minutes,rules_path):
                 if factor>0:
                     b=ct[(ct.code==c)&(ct.date<=d)&(ct.action=='BUY')];last_buy=b.iloc[-1] if len(b) else None
                     h.append(dict(code=c,sleeve='core',quantity=v*factor*scale,mark=pr,weight=v*factor*pr/nav,last_buy_date=str(last_buy.date) if last_buy is not None else None,last_buy_price=float(last_buy.price) if last_buy is not None else None))
+            for c,v in side['positions'][d].items():
+                required.add((d,c));pr=P[i,cols[c]]
+                if factor>0:
+                    buys=[x for x in side['orders'] if x['date']<=d and x['code']==c and x['action']=='BUY'];last_buy=buys[-1]
+                    h.append(dict(code=c,sleeve='reversal',quantity=v*factor*scale,mark=pr,weight=v*factor*pr/nav,last_buy_date=last_buy['date'],last_buy_price=last_buy['price']))
             for j,v in pp.items():
                 c=K[j];required.add((d,c));pr=P[i,j];h.append(dict(code=c,sleeve='recovery',quantity=v['q']*scale,mark=pr,weight=v['q']*pr/nav,entry_date=str(D[v['i']]),entry_price=float(v['buy']),stop=float(context['up'](v['cost']/v['q']*.9/SELL))))
             for x in day_orders(ct,d):required.add((d,str(x['code'])))
@@ -214,6 +230,8 @@ def run_model(z,source,events,limits,minutes,rules_path):
         out.append(dict(route=route,rows=rows,core_preopen_state=core_preopen_state,open_execution_evidence=open_execution_evidence,intraday_execution_evidence=intraday_execution_evidence,core_transactions=ctx,recovery_transactions=rc,recovery_exit_state=recovery_exit_state,guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12},outer_state=dict(nav=float(df.nav.iloc[-1]),cash=float(df.cash.iloc[-1]),risk=float(df.risk.iloc[-1]),recovery_names=len(pos),core_count=int(core_counts[route][-1])),next_recovery_candidates=[dict(code=c,allocation_fraction=float(e['allocation_fraction'])/4) for e in events if e['date']==ds[-1] and e['accepted'] for c in e['ranked']]))
     missing_minutes=required_all-set(minutes)
     if missing_minutes:raise MissingMinutes(missing_minutes)
+    if research_original_reversal:
+        return dict(schema=1,model='Guard10-B-OriginalReversal-Research',scope='research_conditional_end_of_day_only',policy=side['policy'],anchor=anchor,signal_date=ds[-1],trade_date=nxt,execution_ready=False,independent_core_verified=False,orders_published=False,original_side_replay_supported=False,source_reversal_orders=side['orders'],source_reversal_close_positions=side['positions'],source_reversal_cash_flows=side['flows'],paths=out)
     return dict(schema=1,model='Guard10-B',scope='frozen_order_conditional_replay',anchor=anchor,signal_date=ds[-1],trade_date=nxt,execution_ready=False,independent_core_verified=False,orders_published=False,paths=out)
 
 def day_orders(ct,d):return ct[ct.date==d].to_dict('records')
