@@ -45,7 +45,7 @@ test('outer allocated risk is not the core stock target; reserve, cap and gate r
  assert.equal(allocationDiagnostic({...source,outer_state:{nav:100,cash:10,risk:20}},book,n,shared),null);
 });
 
-import {openingProtection} from '../../public/r1494a/guard-b/core-opening-risk.mjs';
+import {openingProtection,afterProtection} from '../../public/r1494a/guard-b/core-opening-risk.mjs';
 test('core opening protection follows frozen risk priority and group breadth, not individual gaps alone',()=>{
  const date='2026-12-07',seed={net_mark:-.0138856501901902,rs5:.1455382574978652,rs5_decay:-.009317346062678533,prior_return:-.040417191622745374,entry_age_next:4,basis:74.2*1.0014275,quantity:1,pending:0,stage:false,block:false,gap_done:false,tail_done:false,restored:0,amplified:false};
  const h=(code,shares,weight,extra={})=>({code,sleeve:'core',source_method:'HOLD',shares,risk_seed:{...seed,weight,...extra}});
@@ -68,4 +68,27 @@ test('tail candidate loses to the higher hard stop; price-limit evidence is mand
  const result=openingProtection({positions,market,tradeDate:date});
  assert.equal(result.initial[0].kind,'hard_stop');assert.ok(Math.abs(result.initial[0].level-63.5)<1e-8);
  assert.equal(openingProtection({positions,market:[{...market[0],reference_source:'estimated'}],tradeDate:date}).status,'blocked');
+});
+
+test('confirmed group reduction reschedules remaining core protection and cannot be inferred from a price touch',()=>{
+ const position={risk_seed:{net_mark:-.04,rs5:.1,rs5_decay:0,prior_return:0,entry_age_next:4,weight:1,basis:74.3059205,quantity:1,pending:0,stage:false,block:false,gap_done:false,tail_done:false,restored:0,amplified:false,cycle_risk:[1,74.3059205,74.3059205,74.3059205,0]}};
+ const quote={open:71.6,reference:73.6,lower:66.3,upper:80.9};
+ const event={kind:'group',quantity:.25,price:70.9,status:'filled',model_event_verified:true};
+ const result=afterProtection({position,quote,groupActive:true,event});
+ assert.equal(result.status,'conditional_transition_ready');assert.equal(result.state.quantity,.75);assert.equal(result.state.gap_done,true);
+ assert.equal(result.next_protection.kind,'hard_stop');assert.ok(Math.abs(result.next_protection.level-63.5)<1e-8);
+ assert.equal(result.execution_ready,false);
+ assert.equal(afterProtection({position,quote,groupActive:true,event:{...event,model_event_verified:false}}).status,'blocked');
+ assert.equal(afterProtection({position,quote,groupActive:true,event:{...event,quantity:.5}}).status,'blocked');
+ const locked=afterProtection({position,quote,groupActive:true,event:{...event,price:66.3,status:'blocked'}});
+ assert.equal(locked.state.quantity,1);assert.equal(locked.state.gap_done,false);assert.equal(locked.temporary_locked,true);
+});
+test('hard stop blocked at limit retains pending shares; unlock requires three ticks',()=>{
+ const position={risk_seed:{net_mark:0,rs5:0,rs5_decay:0,prior_return:0,entry_age_next:4,weight:1,basis:100,quantity:1,pending:0,stage:false,block:false,gap_done:false,tail_done:false,restored:0,amplified:true,cycle_risk:[1,100,100,100,0]}};
+ const quote={open:84,reference:90,lower:81,upper:99};
+ const event={kind:'hard_stop',quantity:1,price:81,status:'blocked',model_event_verified:true};
+ const result=afterProtection({position,quote,groupActive:false,event});
+ assert.equal(result.status,'conditional_transition_ready');assert.equal(result.state.pending,1);assert.equal(result.state.quantity,0);assert.equal(result.next_protection,null);
+ assert.ok(Math.abs(result.pending_unlock_level-81.3)<1e-8);
+ assert.equal(result.state.cycle_risk[0],1);
 });
