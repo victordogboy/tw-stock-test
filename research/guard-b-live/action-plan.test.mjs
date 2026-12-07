@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {recoveryDecision,buildActionPlan} from '../../public/r1494a/guard-b/action-plan.mjs';
+import {recoveryDecision,buildActionPlan,allocationDiagnostic} from '../../public/r1494a/guard-b/action-plan.mjs';
 const base={"pending":"","market":1,"signalMarket":1,"nextGate":true,"coreCount":3,"recoveryCount":4,"heldSessions":6};
 test('frozen recovery exit branches',()=>{for(const [over,want] of [[{},"HOLD_WITH_STOP"],[{"market":0.96},"SELL_OPEN_IF_TRADABLE"],[{"market":0.965},"HOLD_WITH_STOP"],[{"coreCount":5},"SELL_OPEN_IF_TRADABLE"],[{"nextGate":false,"coreCount":5},"HOLD_WITH_STOP"],[{"pending":"stop"},"SELL_OPEN_IF_TRADABLE"],[{"heldSessions":14},"SELL_STOP_OR_CLOSE_IF_TRADABLE"]])assert.equal(recoveryDecision({...base,...over}).action,want);assert.throws(()=>recoveryDecision({...base,pending:'unknown'}));});
 test('published plan cannot pass with false freshness or execution status',()=>{
@@ -30,4 +30,17 @@ test('partial sale and added shares require exact lifecycle state before conditi
  for(const route of x.paths){const core=route.positions.filter(h=>h.sleeve==='core');assert.equal(core.filter(h=>h.action==='CORE_LIFECYCLE_CONDITIONAL').length,3);assert.ok(core.every(h=>h.core_preopen.guards.group?.fraction===.25&&h.core_preopen.guards.hard_stop.fraction===1));}
  copied.paths[0].core_preopen_state.holdings[0].state.pending=1;
  assert.ok(buildActionPlan(copied,i,n,s,c,r,a).paths[0].positions.some(h=>h.action==='SOURCE_HOLD_CORE_RISK_INCOMPLETE'));
+});
+
+test('outer allocated risk is not the core stock target; reserve, cap and gate remain separate',()=>{
+ const source={outer_state:{nav:100,cash:20,risk:20},rows:[{holdings:[{sleeve:'recovery',weight:.6},{sleeve:'core',weight:.05}]}],guard06_cap_next:1,guard10_floor_next:0};
+ const book={nav:100,cash:35,holdings:[{sleeve:'recovery',market_value:60},{sleeve:'core',market_value:5}]};
+ const n={core_gate:true,core_source_target:1},shared={checkpoint_plan:{inner_target:.3}};
+ const a=allocationDiagnostic(source,book,n,shared);
+ assert.ok(a);assert.equal(a.outer_risk_fraction,.2);assert.equal(a.actual_core_fraction,.05);
+ assert.equal(a.inner_core_fraction,.25);assert.ok(Math.abs(a.indicative_outer_target-.35)<1e-12);
+ assert.ok(Math.abs(a.indicative_stock_target-.105)<1e-12);assert.equal(a.execution_ready,false);
+ assert.equal(allocationDiagnostic({...source,guard06_cap_next:.2},book,n,shared).indicative_outer_target,.2);
+ assert.equal(allocationDiagnostic(source,book,{...n,core_gate:false},shared).indicative_stock_target,0);
+ assert.equal(allocationDiagnostic({...source,outer_state:{nav:100,cash:10,risk:20}},book,n,shared),null);
 });
