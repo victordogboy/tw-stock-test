@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "scope": "original_ratio175_source_only",
+  "archive": "GuardB_Ratio175_OriginalEngine_Recovery_20261207.zip",
+  "archive_period": {
+    "first": "2016-01-04",
+    "last": "2026-11-20",
+    "sessions": 2651
+  },
+  "source_core_fills": 3198,
+  "source_reversal_fills": 72,
+  "max_cash_error": 9.995817246144512e-8,
+  "max_value_error": 1.4210854715202004e-12,
+  "max_inventory_error": 1.5016200088924236e-15,
+  "days_with_nonchronological_source_list": [
+    "2026-07-21",
+    "2026-11-18"
+  ],
+  "unresolved_minute_fills": 2,
+  "unresolved_minute_days": [
+    "2026-07-24"
+  ],
+  "current_rebased_source": {
+    "signal_date": "2026-12-07",
+    "sessions": 11,
+    "source_quantity_scale": 2.6099238391721395,
+    "source_cash": 38.00801388204031,
+    "max_cash_error": 7.815970093361102e-14,
+    "side_days": 0
+  },
+  "execution_ready": false,
+  "orders_published": false,
+  "independent_guard_reversal_verified": false,
+  "notes": "Local calculation of archive orders and daily holdings, using source fees. Current rebased cash independently checked from current C31 source JSON. Nonchronological source lists and negative minute values are not certified intraday execution. No Guard B sizing modification."
+}
