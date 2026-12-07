@@ -44,3 +44,28 @@ test('outer allocated risk is not the core stock target; reserve, cap and gate r
  assert.equal(allocationDiagnostic(source,book,{...n,core_gate:false},shared).indicative_stock_target,0);
  assert.equal(allocationDiagnostic({...source,outer_state:{nav:100,cash:10,risk:20}},book,n,shared),null);
 });
+
+import {openingProtection} from '../../public/r1494a/guard-b/core-opening-risk.mjs';
+test('core opening protection follows frozen risk priority and group breadth, not individual gaps alone',()=>{
+ const date='2026-12-07',seed={net_mark:-.0138856501901902,rs5:.1455382574978652,rs5_decay:-.009317346062678533,prior_return:-.040417191622745374,entry_age_next:4,basis:74.2*1.0014275,quantity:1,pending:0,stage:false,block:false,gap_done:false,tail_done:false,restored:0,amplified:false};
+ const h=(code,shares,weight,extra={})=>({code,sleeve:'core',source_method:'HOLD',shares,risk_seed:{...seed,weight,...extra}});
+ const positions=[h('2355',1008,.449),h('1476',190,.431,{basis:392*1.0014275,net_mark:-.047,rs5:-.08}),h('5457',668,.12,{basis:30.25*1.0014275,net_mark:.01})];
+ const q=(code,reference,lower,upper,open)=>({code,date,reference,lower,upper,open,reference_source:'FinMind TaiwanStockPriceLimit',open_source:'dated_open_observation'});
+ const market=[q('2355',73.6,66.3,80.9,71.6),q('1476',375.5,338,413,377),q('5457',30.75,27.7,33.8,29.8)];
+ const a=openingProtection({positions,market,tradeDate:date});
+ assert.equal(a.status,'conditional_levels_ready');assert.equal(a.execution_ready,false);
+ assert.equal(a.group_active,true);
+ const g=a.initial.find(x=>x.code==='2355');
+ assert.equal(g.kind,'group');assert.ok(Math.abs(g.level-70.9)<1e-8);assert.equal(g.illustrative_shares,252);assert.equal(g.opening_touch,false);
+ const b=openingProtection({positions,market:[market[0],market[1],{...market[2],open:30.75}],tradeDate:date});
+ assert.equal(b.group_active,false);assert.equal(b.initial[0].kind,'hard_stop');
+ assert.equal(openingProtection({positions,market:market.slice(0,2),tradeDate:date}).status,'blocked');
+ assert.equal(openingProtection({positions,market:market.map(x=>({...x,date:'2026-12-04'})),tradeDate:date}).status,'blocked');
+});
+test('tail candidate loses to the higher hard stop; price-limit evidence is mandatory',()=>{
+ const date='2026-12-08',positions=[{code:'2355',sleeve:'core',source_method:'HOLD',shares:756,risk_seed:{net_mark:-.089,rs5:.066,rs5_decay:-.079,prior_return:-.089,entry_age_next:4,weight:1,basis:74.3059205,quantity:1,pending:0,stage:false,block:false,gap_done:true,tail_done:false,restored:0,amplified:false}}];
+ const market=[{code:'2355',date,reference:67,lower:60.3,upper:73.7,open:67,reference_source:'FinMind TaiwanStockPriceLimit',open_source:'dated_open_observation'}];
+ const result=openingProtection({positions,market,tradeDate:date});
+ assert.equal(result.initial[0].kind,'hard_stop');assert.ok(Math.abs(result.initial[0].level-63.5)<1e-8);
+ assert.equal(openingProtection({positions,market:[{...market[0],reference_source:'estimated'}],tradeDate:date}).status,'blocked');
+});
