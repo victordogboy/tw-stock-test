@@ -282,7 +282,26 @@
           "coverage": "frozen_recovery_exit_conditions",
           "stop_order": "OPEN_AT_OR_BELOW_STOP_ELSE_INTRADAY_TOUCH_IF_TRADABLE"
         }
-      ]
+      ],
+      "allocation": {
+        "scope": "prior_close_indicative_not_next_open_order",
+        "outer_risk_fraction": 0.1914428182269677,
+        "outer_cash_fraction": 0.19517603455831076,
+        "actual_core_fraction": 0.05051314371832757,
+        "actual_recovery_fraction": 0.6133811472147217,
+        "inner_core_fraction": 0.26385499433277776,
+        "source_inner_target": 0.3,
+        "source_outer_target": 1,
+        "guard06_cap": 1,
+        "guard10_floor": 0,
+        "coexistence_reserve": 0.05,
+        "indicative_outer_target": 0.3366188527852783,
+        "indicative_stock_target": 0.10098565583558348,
+        "integer_core_fraction": 0.05036863825049701,
+        "integer_recovery_fraction": 0.6130851596613579,
+        "integer_cash_fraction": 0.3365462020881452,
+        "execution_ready": false
+      }
     },
     {
       "route": "OLHC",
@@ -550,7 +569,26 @@
           "coverage": "frozen_recovery_exit_conditions",
           "stop_order": "OPEN_AT_OR_BELOW_STOP_ELSE_INTRADAY_TOUCH_IF_TRADABLE"
         }
-      ]
+      ],
+      "allocation": {
+        "scope": "prior_close_indicative_not_next_open_order",
+        "outer_risk_fraction": 0.19144214637386545,
+        "outer_cash_fraction": 0.1951767140826581,
+        "actual_core_fraction": 0.05051296644653109,
+        "actual_recovery_fraction": 0.6133811395434764,
+        "inner_core_fraction": 0.2638549943327778,
+        "source_inner_target": 0.3,
+        "source_outer_target": 1,
+        "guard06_cap": 1,
+        "guard10_floor": 0,
+        "coexistence_reserve": 0.05,
+        "indicative_outer_target": 0.3366188604565236,
+        "indicative_stock_target": 0.10098565813695708,
+        "integer_core_fraction": 0.05036863825049701,
+        "integer_recovery_fraction": 0.6130851596613579,
+        "integer_cash_fraction": 0.3365462020881452,
+        "execution_ready": false
+      }
     }
   ],
   "blockers": [
