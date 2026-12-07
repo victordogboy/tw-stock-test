@@ -63,3 +63,23 @@ test('Portable runtime is private, separated from raw EOD cache, and bound to pu
  assert.deepEqual(new Uint8Array(await source.arrayBuffer()),body());
  assert.equal(objects.size,2);
 });
+
+test('Guard B price limits only expose verified current core inventory to the owner',async()=>{
+ const {env}=fake();
+ const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10),signal=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10),hash='verified-hash';
+ const plan={model:'Guard10-B',scope:'conditional_action_plan',status:'conditional_actions_ready',execution_ready:false,orders_published:false,trade_date:today,signal_date:signal,source_sha256:hash,paths:[{route:'OLHC',positions:[{code:'2355',sleeve:'core',risk_seed:{basis:74}},{code:'3532',sleeve:'recovery'}]}]};
+ const coverage={next_exchange_trade_date:today,full_market_last_verified:signal,source_sha256:hash,sha256_gzip:hash,private_storage_verified:true,private_storage_as_of:signal};
+ env.ASSETS={fetch:async req=>Response.json(req.url.endsWith('action-plan.json')?plan:coverage)};
+ const request=(code='2355',date=today,token=key,origin='https://worker.example')=>new Request(url+'/finmind',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json',origin},body:JSON.stringify({dataset:'TaiwanStockPriceLimit',data_id:code,date})});
+ let calls=0;
+ const upstream=async (uri,opts)=>{calls++;assert.equal(new URL(uri).origin,'https://api.finmindtrade.com');assert.equal(new URL(uri).searchParams.get('data_id'),'2355');assert.equal(new URL(uri).searchParams.get('start_date'),today);assert.equal(opts.redirect,'error');return Response.json({status:200,data:[{date:today,stock_id:'2355',reference_price:67,limit_down:60.3,limit_up:73.7}]})};
+ assert.equal((await c26PrivateFeedRoute(request('2355',today,'wrong'+key),env,upstream)).status,401);
+ assert.equal((await c26PrivateFeedRoute(request('3532'),env,upstream)).status,409);
+ assert.equal((await c26PrivateFeedRoute(request('2355',signal),env,upstream)).status,400);
+ assert.equal((await c26PrivateFeedRoute(request('2355',today,key,'https://evil.example'),env,upstream)).status,403);
+ assert.equal(calls,0);
+ const ok=await c26PrivateFeedRoute(request(),env,upstream);assert.equal(ok.status,200);const result=await ok.json();assert.equal(result.reference,67);assert.equal(result.lower,60.3);assert.equal(result.code,'2355');assert.ok(!JSON.stringify(result).includes(key));assert.equal(calls,1);
+ const missing=await c26PrivateFeedRoute(request(),env,async()=>Response.json({status:200,data:[]}));assert.equal(missing.status,409);
+ const duplicate=await c26PrivateFeedRoute(request(),env,async()=>Response.json({status:200,data:[1,2].map(()=>({date:today,stock_id:'2355',reference_price:67,limit_down:60.3,limit_up:73.7}))}));assert.equal(duplicate.status,409);
+ coverage.private_storage_verified=false;assert.equal((await c26PrivateFeedRoute(request(),env,upstream)).status,409);assert.equal(calls,1);
+});
