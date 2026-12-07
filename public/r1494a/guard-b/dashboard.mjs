@@ -556,7 +556,9 @@ async function guardActionBook(){
   const recoveryValue=m.positions.filter(h=>h.sleeve==='recovery').reduce((v,h)=>v+h.shares*h.prior_close,0);
   const diagnostic='模型曝險：核心 '+pct(coreValue/m.model_nav)+'｜恢復 '+pct(recoveryValue/m.model_nav)+'｜現金 '+pct(m.model_cash/m.model_nav)+'｜目前回撤 '+pct(latestBook?.drawdown)+'。'+
    (nextFresh?' 核心來源開關 '+(p.core_gate?'開':'關')+'；來源買入候選 '+p.core_candidates.filter(h=>String(h.method).startsWith('BUY_')).length+'；原反彈觀察 '+(p.reversal_watch?'有':'無')+'；恢復廣度 '+pct(next.recovery_signal?.adv)+'（原規則至少85%），恢復新訊號 '+(next.recovery_signal?.accepted?'有':'無')+'。來源候選非獨立 Guard B 選股驗證。':' 隔日訊號診斷來源尚未核對。');
-  el('guardActionNote').textContent=diagnostic+' 群組減碼：至少50%核心市值的股票開盤較官方參考價跌1.5%以上；原本虧損且符合跳空條件者，再跌開盤價1%且保護價高於基礎停損時減碼25%。新復甦依市場失敗、名額、15交易日及停損規則退出。未成交不得假定成交。原反彈與整戶盤中撮合尚未完成驗收。均成本以整數股模型的逐筆買入加權，部分賣出按均成本扣除，淨損益含費稅，不代表券商帳戶。';
+  const alloc=m.allocation;
+  const allocationText=alloc?.scope==='prior_close_indicative_not_next_open_order'?' 外層風險池 '+pct(alloc.outer_risk_fraction)+'；池內實際核心持股 '+pct(alloc.inner_core_fraction)+'；核心來源池內目標 '+pct(alloc.source_inner_target)+'；依昨收試算並扣除恢復部位及5%共存預留後，外層參考目標 '+pct(alloc.indicative_outer_target)+'，換算股票參考目標 '+pct(alloc.indicative_stock_target)+'（不是開盤委託或強制補足目標）。':' 外層配置拆解尚未隨最新盤前計畫發布。';
+  el('guardActionNote').textContent=diagnostic+allocationText+' 群組減碼：至少50%核心市值的股票開盤較官方參考價跌1.5%以上；原本虧損且符合跳空條件者，再跌開盤價1%且保護價高於基礎停損時減碼25%。新復甦依市場失敗、名額、15交易日及停損規則退出。未成交不得假定成交。原反彈與整戶盤中撮合尚未完成驗收。均成本以整數股模型的逐筆買入加權，部分賣出按均成本扣除，淨損益含費稅，不代表券商帳戶。';
   el('guardActionDownload').href=new URL('./action-plan.json',import.meta.url);
  }catch(e){if(gen!==guardActionGen)return;el('guardActionTitle').textContent='今日買賣動作｜未通過';el('guardActionStatus').textContent='最新計畫尚未通過：'+String(e.message);el('guardQuoteRefresh').disabled=true;}
 }
