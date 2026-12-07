@@ -460,10 +460,10 @@ async function guardActionBook(){
   el('guardActionTitle').textContent='隔日盤前計畫';
   el('guardActionStatus').textContent='盤前計畫 '+p.trade_date+'｜模型試算，非券商庫存；正式交易驗收尚未完成。';
   el('guardActionCash').textContent='行情截至 '+p.signal_date+'｜帳戶 '+cashfmt(m.model_nav)+' 元｜可用模型現金 '+cashfmt(m.model_cash)+' 元';
-  el('guardActionKpis').textContent='條件續抱 '+holds.length+' 檔｜買入候選 '+(p.no_new_entry_signal?'0 檔':buys?buys+' 檔':'待確認')+'｜預定開盤賣出 '+(incomplete?'待確認':sells.length+' 檔')+(closes.length?'｜到期退出 '+closes.length+' 檔':'')+(incomplete?'｜待核對 '+incomplete+' 檔':'');
+  el('guardActionKpis').textContent='條件續抱 '+holds.length+' 檔｜買入候選 '+(p.no_new_entry_signal?'0 檔':buys?buys+' 檔':'待確認')+'｜已確認固定開盤賣出 '+sells.length+' 檔'+(closes.length?'｜到期退出 '+closes.length+' 檔':'')+(incomplete?'｜核心盤中風控待核對 '+incomplete+' 檔':'');
   const fmt=v=>Number.isFinite(v)?v.toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
   const methods={BUY_STOP_BREAKOUT:'突破買入候選',BUY_LIMIT_PULLBACK:'回踩買入候選',BUY_OPEN:'開盤買入候選',BUY_MOC:'尾盤買入候選',SELL_OPEN:'開盤賣出候選',SELL_LIMIT:'限價賣出候選',SELL_MOC:'尾盤賣出候選'};
-  const label={CORE_CONDITIONAL_HOLD:'續抱（有條件）',HOLD_WITH_STOP:'續抱（有條件）',SELL_OPEN_IF_TRADABLE:'開盤可成交則賣',SELL_STOP_OR_CLOSE_IF_TRADABLE:'停損或到期收盤賣',SOURCE_HOLD_CORE_RISK_INCOMPLETE:'核心訊號續抱',CORE_ACTION_REQUIRES_RECONCILIATION:'核心動作待確認'};
+  const label={CORE_CONDITIONAL_HOLD:'續抱（有條件）',HOLD_WITH_STOP:'續抱（有條件）',SELL_OPEN_IF_TRADABLE:'開盤可成交則賣',SELL_STOP_OR_CLOSE_IF_TRADABLE:'停損或到期收盤賣',SOURCE_HOLD_CORE_RISK_INCOMPLETE:'核心訊號續抱／風控待核',CORE_ACTION_REQUIRES_RECONCILIATION:'核心動作待確認'};
   const positions=[...m.positions].sort((a,b)=>Number(!a.action.startsWith('SELL'))-Number(!b.action.startsWith('SELL')));
   const views=positions.map(h=>{
    const lot=lots.get(h.sleeve+':'+h.code);
@@ -476,9 +476,9 @@ async function guardActionBook(){
    const stopLabel=riskIncomplete?'基礎停損觀察價 ':'基礎停損 ';
    const actionLabel=label[h.action]||'待核對';
    const actionText=riskIncomplete
-    ? [actionLabel,'盤前｜開盤賣單與股數待確認',
-     Number.isFinite(h.base_stop)?'盤中｜'+fmt(h.base_stop)+' 元或以下提醒核對':'盤中｜停損觀察價待確認',
-     '觸價後核對減碼或停損及剩餘股數'].join('\n')
+    ? [actionLabel,h.source_method==='HOLD'?'盤前｜沒有已確認的固定開盤賣單':'盤前｜來源動作待核對',
+     Number.isFinite(h.base_stop)?'盤中｜'+fmt(h.base_stop)+' 元或以下為基礎停損觀察價':'盤中｜停損觀察價待確認',
+     '原策略減碼／停損條件與賣出股數尚未完整重建'].join('\n')
     : actionLabel;
    const pnl=mark=>cost&&mark>0?((mark*.9955725/cost-1)*100).toFixed(2)+'%':'—';
    const extra=h.core_preopen?.group_candidate?'\n群組條件成立減碼25%':h.sleeve==='recovery'&&h.next_holding_session?'\n第 '+h.next_holding_session+'/15 交易日':'';
