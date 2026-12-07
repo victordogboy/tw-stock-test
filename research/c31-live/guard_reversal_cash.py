@@ -41,7 +41,9 @@ def reversal_cash_contract(daily,orders,anchor_cash,scale=1.):
         err=max([abs(v-actual[k][0]) for k,v in live.items()]+[0.]);max_qty_error=max(max_qty_error,err)
         if any(not isclose(v,actual[k][0],rel_tol=1e-8,abs_tol=1e-10*scale) for k,v in live.items()):raise ValueError('reversal_cash_inventory_qty')
         values={sl:sum(v*m for (s,c),(v,m) in actual.items() if s==sl) for sl in ('core','reversal')}
-        actual_cash=float(row['cash']);nav=float(row['nav']);err=abs(actual_cash-cash);max_cash_error=max(max_cash_error,err)
+        actual_cash=float(row['cash']);nav=float(row['nav'])
+        if not all(isfinite(x) for x in (actual_cash,nav,float(row['core_value']),float(row['reversal_value']),cash)) or actual_cash<-1e-8*scale or nav<=0:raise ValueError('reversal_cash_invalid_account')
+        err=abs(actual_cash-cash);max_cash_error=max(max_cash_error,err)
         if err>1.01e-7*scale+1e-10*abs(actual_cash):raise ValueError('reversal_cash_fee_reconciliation')
         value_error=max(abs(values['core']-float(row['core_value'])),abs(values['reversal']-float(row['reversal_value'])),abs(actual_cash+sum(values.values())-nav));max_value_error=max(max_value_error,value_error)
         if value_error>1e-8*scale+1e-10*abs(nav):raise ValueError('reversal_cash_mark_reconciliation')
