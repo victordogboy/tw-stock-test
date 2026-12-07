@@ -16,7 +16,7 @@
   "original_reversal_screen": {
     "schema": 1,
     "status": "unverified",
-    "reason": "source_missing",
+    "reason": "original_reversal_source_missing_or_invalid",
     "execution_ready": false,
     "orders_published": false
   },

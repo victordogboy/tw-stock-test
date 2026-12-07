@@ -68,6 +68,13 @@
     }
   ],
   "original_reversal_watch": false,
+  "original_reversal_screen": {
+    "schema": 1,
+    "status": "unverified",
+    "reason": "original_reversal_source_missing_or_invalid",
+    "execution_ready": false,
+    "orders_published": false
+  },
   "recovery_signal": {
     "date": "2026-12-07",
     "gate": true,
