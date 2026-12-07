@@ -17,7 +17,7 @@ export function physicalInput(input,p,shared,coverage,opening,routeName){
   });
   if(fills.length){
    if(!validTimed&&(!proof||!Array.isArray(proof.orders)||proof.orders.length!==fills.length||fills.some((o,i)=>o.code!==proof.orders[i][0]||o.action!==proof.orders[i][1]||Math.abs(o.price-proof.orders[i][2])>1e-5)))fail(d.date,'model fill sequence unproven');
-   const required=new Set([...Object.keys(input.days[k-1]?.marks??{}),...fills.map(x=>x.code)]);
+   const required=new Set([...Object.keys(input.days[k-1]?.marks??{}),...(validTimed?[fills[0].code]:fills.map(x=>x.code))]);
    for(const code of required)if(!Number.isFinite((validTimed?timed.events[0]:proof).marks?.[code])||(validTimed?timed.events[0]:proof).marks[code]<=0)fail(d.date,'causal mark missing');
   }
   let n=0;
