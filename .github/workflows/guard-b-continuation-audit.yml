@@ -40,6 +40,7 @@ jobs:
             git fetch origin main
             git reset --hard origin/main
             python3 -m unittest discover -s research/guard-b-live -p 'test_*.py' -v
+            python3 -m unittest discover -s research/c31-live -p test_guard_reversal_source.py -v
             node --check research/guard-b-live/check-continuation.mjs
             node --check public/r1494a/guard-b/dashboard.mjs
             node --check public/r1494a/guard-b/next-session.mjs
@@ -75,9 +76,10 @@ jobs:
             node --test research/guard-b-live/physical-ledger.test.mjs
             node --test research/guard-b-live/physical-bridge.test.mjs
             node research/guard-b-live/publish-physical-forward.mjs
+            node research/guard-b-live/publish-next-session.mjs
             node research/guard-b-live/publish-action-plan.mjs
             node --test research/guard-b-live/current-integrity.test.mjs
-            git add public/r1494a/guard-b/physical-forward.json public/r1494a/guard-b/action-plan.json public/r1494a/guard-b/action-plans
+            git add public/r1494a/guard-b/physical-forward.json public/r1494a/guard-b/action-plan.json public/r1494a/guard-b/action-plans public/r1494a/guard-b/next-session.json public/r1494a/guard-b/plans
             node research/guard-b-live/publish-integer-model.mjs
             if [ -f public/r1494a/guard-b/integer-model-ledger.json ]; then git add public/r1494a/guard-b/integer-model-ledger.json; fi
             git add public/r1494a/guard-b/continuation-status.json
