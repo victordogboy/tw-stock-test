@@ -70,7 +70,10 @@ def minute_rows(token,day,code,z,ix,cols):
 def main():
     parser=argparse.ArgumentParser()
     for name in ('history','feed','coverage','shared','recovery','output'):parser.add_argument(name,type=Path)
+    parser.add_argument('--research-original-reversal',action='store_true',help='Explicit research-only original reversal sizing; never publish as Guard B')
     a=parser.parse_args()
+    if a.research_original_reversal and (a.output.name!='guard-b-original-reversal-research.json' or 'public' in a.output.resolve().parts):
+        raise ValueError('research output must be separate from production')
     if hashlib.sha256(RULES.read_bytes()).hexdigest()!=RULE_SHA:
         raise ValueError('frozen core/recovery source hash mismatch')
     cov,shared,recovery=[json.loads(p.read_text()) for p in (a.coverage,a.shared,a.recovery)]
@@ -79,19 +82,19 @@ def main():
     if recovery['signal_date']!=cov['full_market_last_verified'] or recovery['source_sha256']!=cov['sha256_gzip'] or not recovery['original_checkpoint_parity']:raise ValueError('recovery source mismatch')
     p,b,e,h,m,g,ds,nextgate,nxt,plan,z=load_inputs(a.history,a.feed,cov,shared,Path.cwd())
     if not plan:raise ValueError('shared core order stream unavailable')
-    source=dict(snapshots=plan['snapshots'],orders=plan['shadow_orders'],trade_date=nxt)
+    source=dict(snapshots=plan['snapshots'],orders=plan['shadow_orders'],trade_date=nxt,reversal_cash_contract=plan.get('guard_b_source_state',{}).get('reversal_cash_contract'))
     events=recovery['historical_signals']
     codes={str(x['code']) for x in source['orders']} | {c for r in events if r['accepted'] for c in r['ranked']}
     # The research version only reweighted exactly reconstructed original-side episodes.
     # New side episodes must not be silently assigned an invented lifecycle.
-    if any(x['shadow_side'] for x in source['snapshots']) or any(x['sleeve']!='core' and x['filled'] for x in source['orders']):
+    if not a.research_original_reversal and (any(x['shadow_side'] for x in source['snapshots']) or any(x['sleeve']!='core' and x['filled'] for x in source['orders'])):
         raise ValueError('new original-side state contract not independently reconciled')
     limits=prices(token,codes,ds)
     ix={str(d):i for i,d in enumerate(z['D'])};cols={str(c):i for i,c in enumerate(z['K'])}
     minutes={}
     for attempt in range(8):
         try:
-            result=run_model(z,source,events,limits,minutes,RULES)
+            result=run_model(z,source,events,limits,minutes,RULES,research_original_reversal=a.research_original_reversal)
             break
         except MissingMinutes as error:
             if not error.tasks or len(minutes)+len(error.tasks)>800:
@@ -114,6 +117,8 @@ def main():
     # Publish only the bounds associated with model fills, never full vendor history.
     fill_pairs={(x['date'],str(x['code'])) for path in result['paths'] for x in [*path['core_transactions'],*path['recovery_transactions']]}
     result['fill_limit_evidence']=[dict(date=d,code=c,lower=limits[d,c][2],upper=limits[d,c][1]) for d,c in sorted(fill_pairs)]
+    if a.research_original_reversal:
+        result.update(research_only=True,production_policy_changed=False,whole_account_intraday_verified=False)
     a.output.write_text(json.dumps(result,allow_nan=False,separators=(',',':'))+'\n')
     print('Guard B original-rule conditional replay:',result['signal_date'],'next:',nxt,'minute stock-days:',len(minutes),'dual-path historical parity passed')
 
