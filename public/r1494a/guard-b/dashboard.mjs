@@ -4,6 +4,7 @@ import {yahooBars,summarizeSession,officialClose} from '../c30/plan-live.mjs?v=2
 import {evaluatePreopen} from './preopen.mjs';
 import {buildNextSession} from './next-session.mjs';
 import {currentIntegrity} from './current-integrity.mjs';
+import {openingProtection} from './core-opening-risk.mjs';
 
 const main = document.querySelector('main.wrap');
 const hero = document.getElementById('strategy').closest('.row');
@@ -521,6 +522,45 @@ async function guardActionBook(){
   btn.disabled=!views.length;
   el('guardQuoteStatus').textContent='Yahoo 分K｜僅觀察觸價，非成交';
   clearTimeout(guardQuoteTimer);
+  const corePositions=m.positions.filter(h=>h.sleeve==='core'),limitCache=new Map();
+  let lastLimitAttempt=0;
+  const refreshInitialProtection=async(barsByCode)=>{
+   if(!corePositions.length||!p.no_new_entry_signal||p.core_candidates.length||p.reversal_watch||corePositions.some(h=>!h.risk_seed||h.source_method!=='HOLD'))return;
+   const token=globalThis.C26DeviceFinMind?.activeToken?.()||globalThis.TWFinMindTokens?.activeToken?.()||'';
+   const opens=new Map();
+   for(const h of corePositions){
+    const data=barsByCode.get(h.code);
+    if(!data||data.stale)continue;
+    const o=summarizeSession(data.bars,p.trade_date,h.code,'SELL_OPEN',null);
+    if(o.state==='hit'&&!o.incomplete&&o.minute==='09:00:00'&&Number.isFinite(o.observedPrice))opens.set(h.code,o.observedPrice);
+   }
+   if(opens.size!==corePositions.length){el('guardQuoteStatus').textContent+='｜等待全部核心開盤資料';return}
+   if(!token){el('guardQuoteStatus').textContent+='｜進階風控需既有 FinMind 授權';return}
+   if(limitCache.size<corePositions.length&&Date.now()-lastLimitAttempt>180000){
+    lastLimitAttempt=Date.now();
+    await Promise.all(corePositions.filter(h=>!limitCache.has(h.code)).map(async h=>{
+     try{
+      const response=await fetch('/api/c26/private-feed/finmind',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({dataset:'TaiwanStockPriceLimit',data_id:h.code,date:p.trade_date}),cache:'no-store',signal:AbortSignal.timeout(22000)});
+      if(!response.ok)return;
+      const x=await response.json();
+      if(x.code===h.code&&x.date===p.trade_date&&x.reference_source==='FinMind TaiwanStockPriceLimit')limitCache.set(h.code,x);
+     }catch{}
+    }));
+   }
+   if(gen!==guardActionGen)return;
+   const market=corePositions.map(h=>({...limitCache.get(h.code),code:h.code,open:opens.get(h.code),open_source:'dated_open_observation'}));
+   const result=openingProtection({positions:corePositions,market,tradeDate:p.trade_date});
+   if(result.status!=='conditional_levels_ready'){el('guardQuoteStatus').textContent+='｜正式參考價／初始風控仍待核對';return}
+   const names={warning_partial:'警戒減碼',hard_stop:'基礎停損',cycle_stop:'週期風控',tail:'尾端保護',restored_guard:'復倉風控',early_gap:'早期跳空保護',group:'群組減碼'};
+   for(const x of result.initial){
+    const i=views.findIndex(v=>v.code===x.code&&v.holding);
+    const tr=el('guardActionTable').tBodies[0]?.rows[i];if(!tr)continue;
+    const hit=summarizeSession(barsByCode.get(x.code).bars,p.trade_date,x.code,'SELL_STOP',x.level);
+    tr.cells[6].textContent=views[i].row[6]+'\n開盤初始 '+names[x.kind]+' '+fmt(x.level)+' 元｜'+Math.round(x.fraction*100)+'%（約 '+x.illustrative_shares+' 股）'+(x.opening_locked?'｜開盤跌停，不能確認賣出':'')+(x.level_at_or_below_limit?'｜門檻不高於跌停價':'');
+    tr.cells[1].textContent=views[i].row[1]+'\n初始風控觀察：'+(hit.state==='hit'?(hit.incomplete?'分K不完整，曾觀察到觸價':'於 '+hit.minute.slice(0,5)+' 觀察觸價')+'；後續股數與成交須重播':hit.state==='not_seen'?'已取得開盤門檻，尚未觀察到觸價':'等待有效分K')+'。非目前委託、非成交。';
+   }
+   el('guardQuoteStatus').textContent+='｜核心開盤初始風控已計算（群組跌幅市值 '+(result.group_opening_breadth*100).toFixed(2)+'%）';
+  };
   const refreshQuotes=async(force=false)=>{
    if(gen!==guardActionGen||btn.disabled||document.hidden)return;
    clearTimeout(guardQuoteTimer);
@@ -529,11 +569,11 @@ async function guardActionBook(){
     if(marketClock().slice(0,10)===p.trade_date)guardQuoteTimer=setTimeout(()=>refreshQuotes(true),60000);
     return;
    }
-   btn.disabled=true;let count=0;
+   btn.disabled=true;let count=0;const barsByCode=new Map();
    try{
     for(let k=0;k<views.length;k+=3){
      await Promise.all(views.slice(k,k+3).map(async(v,j)=>{
-      let q;try{const data=await yahooBars(v.code,{force,date:p.trade_date<=today?p.trade_date:null});q=summarizeSession(data.bars,p.trade_date,v.code,v.method,v.level)}catch{q=summarizeSession([],p.trade_date,v.code,v.method,v.level)}
+      let q;try{const data=await yahooBars(v.code,{force,date:p.trade_date<=today?p.trade_date:null});barsByCode.set(v.code,data);q=summarizeSession(data.bars,p.trade_date,v.code,v.method,v.level)}catch{q=summarizeSession([],p.trade_date,v.code,v.method,v.level)}
       if(!q.quote||q.quote.date!==p.trade_date||q.quote.minute<'13:30:00'){const close=await officialClose(v.code,p.trade_date).catch(()=>null);if(close)q={...q,quote:{...close,official:true}}}
       if(gen!==guardActionGen)return;
       const tr=el('guardActionTable').tBodies[0]?.rows[k+j];if(!tr)return;
@@ -546,6 +586,7 @@ async function guardActionBook(){
      }));
      if(gen!==guardActionGen)return;
     }
+    await refreshInitialProtection(barsByCode);
    }finally{if(gen===guardActionGen){btn.disabled=!views.length;const now=new Date(Date.now()+28800000).toISOString();if(now.slice(0,10)===p.trade_date&&now.slice(11,16)>='09:00'&&now.slice(11,16)<'13:35')guardQuoteTimer=setTimeout(()=>refreshQuotes(true),60000)}}
   };
   btn.onclick=()=>refreshQuotes(true);refreshQuotes();
