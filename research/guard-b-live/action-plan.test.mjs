@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {recoveryDecision,buildActionPlan,allocationDiagnostic,restorationDiagnostic} from '../../public/r1494a/guard-b/action-plan.mjs';
+import {recoveryDecision,buildActionPlan,allocationDiagnostic,restorationDiagnostic,restorationQuantity} from '../../public/r1494a/guard-b/action-plan.mjs';
 const base={"pending":"","market":1,"signalMarket":1,"nextGate":true,"coreCount":3,"recoveryCount":4,"heldSessions":6};
 test('frozen recovery exit branches',()=>{for(const [over,want] of [[{},"HOLD_WITH_STOP"],[{"market":0.96},"SELL_OPEN_IF_TRADABLE"],[{"market":0.965},"HOLD_WITH_STOP"],[{"coreCount":5},"SELL_OPEN_IF_TRADABLE"],[{"nextGate":false,"coreCount":5},"HOLD_WITH_STOP"],[{"pending":"stop"},"SELL_OPEN_IF_TRADABLE"],[{"heldSessions":14},"SELL_STOP_OR_CLOSE_IF_TRADABLE"]])assert.equal(recoveryDecision({...base,...over}).action,want);assert.throws(()=>recoveryDecision({...base,pending:'unknown'}));});
 test('published plan cannot pass with false freshness or execution status',()=>{
@@ -115,4 +115,29 @@ test('current 12/08 Guard B restoration diagnosis is reproduced from actual froz
   assert.equal(g.restoration.reason,'prior_close_below_reduction_price');assert.equal(g.restoration.prior_sale_price,70.9);assert.equal(g.restoration.prior_close,67);
   assert.ok(core.filter(h=>h.code!=='2355').every(h=>h.restoration.status==='none'));
  }
+});
+
+test('frozen restore sizing uses target headroom and inner event cash, not outer account cash',()=>{
+ const s={quantity:.75,pending:0,gap_reduced:.25,reduced:.25,stage:false,restored:0,tail_only:false};
+ const c={source:'frozen_run_recent_readonly_capture_v1',target_quantity:.9};
+ const result=restorationQuantity('temporary',s,c,70,100,77);
+ assert.equal(result.status,'conditional_size');assert.ok(Math.abs(result.inner_quantity-.15)<1e-12);
+ const limited=restorationQuantity('temporary',s,c,70,5,77);
+ assert.ok(Math.abs(limited.inner_quantity-5/(70*1.0014275))<1e-12);
+ assert.equal(restorationQuantity('temporary',s,c,77,100,77).inner_quantity,0);
+ assert.equal(restorationQuantity('temporary',{...s,pending:.01},c,70,100,77).inner_quantity,0);
+ assert.equal(restorationQuantity('temporary',s,{...c,source:'estimated'},70,100,77).status,'unverified');
+ const tail={...s,stage:true,tail_only:true,cycle_risk:[.75,75,100,100,15]};
+ assert.equal(restorationQuantity('stage',tail,c,70,100,77).inner_quantity,0);
+ const regular={...tail,tail_only:false};
+ assert.ok(Math.abs(restorationQuantity('stage',regular,c,70,100,77).inner_quantity-.15)<1e-12);
+});
+test('captured restore branches are independently checked and can coexist',()=>{
+ const h={code:'2355',mark:71},state={quantity:.75,pending:0,gap_reduced:.25,reduced:.1,group_origin:true,block:false,restored:0,stage:true};
+ const c={source:'frozen_run_recent_readonly_capture_v1',target_quantity:1,original_quantity:1,prior_high:73,prior_close:71,last_session_index:10,inner_cash_at_close:100,inner_nav_at_close:200,prior_outer_risk:40,account_scale:10000,temporary_sale_index:9,temporary_sale_price:70.9,temporary_early:true,staged_sale_index:8};
+ const x=restorationDiagnostic({},h,{state,restore_state:c,net_mark:-.04,rs5:.06},'2026-12-07');
+ assert.equal(x.status,'conditional');assert.equal(x.branches.length,2);assert.ok(x.branches.every(b=>b.status==='conditional'));
+ assert.equal(x.branches[1].trigger_price,73);assert.equal(x.quantity_basis.inner_units_to_prior_risk_equivalent_shares,2000);
+ const a=restorationDiagnostic({}, {...h,mark:67},{state:{...state,stage:false},restore_state:{...c,prior_close:67},net_mark:-.08,rs5:.06},'2026-12-07');
+ assert.equal(a.status,'ineligible');assert.equal(a.reason,'prior_close_below_reduction_price');
 });
