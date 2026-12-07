@@ -4,13 +4,13 @@
   "scope": "opening_only_reconciled_physical_model",
   "signal_date": "2026-12-07",
   "trade_date": "2026-12-08",
-  "source_sha256": "05bf020088f845d2f9b2b0f75fd98a3569c4d5218af72debad68eb99a177a1dd",
+  "source_sha256": "3daf3f1601ecdfa15550201234f9ed737c5a24e59fc6aeb14173aa5c9776ba1d",
   "execution_ready": false,
   "orders_published": false,
   "independent_core_verified": false,
   "full_intraday_verified": false,
   "original_reversal_execution_verified": false,
   "status": "blocked",
-  "reason": "physical bridge 2026-12-07: opening fill sequence unproven",
+  "reason": "physical bridge 2026-11-27: causal mark missing",
   "as_of": null
 }
