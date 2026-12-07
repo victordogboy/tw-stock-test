@@ -29,3 +29,31 @@ test('matching dates and hashes do not certify altered historical holdings or ex
  const stop=structuredClone(args[4]);stop.paths[0].positions[0].base_stop+=1;
  assert.ok(currentIntegrity(...args.slice(0,4),stop,args[5]).errors.includes('OHLC_next_plan_protection'));
 });
+
+test('actual 12/08 capture cannot be substituted by stale or modified reversal and restoration evidence',()=>{
+ const dir='public/r1494a/guard-b/';
+ const args=[read('public/r1494a/c26/data/forward-status.json'),...['original-forward.json','integer-continuation.json','next-session.json','action-plan.json','physical-forward.json'].map(p=>read(dir+p))];
+ const source=args[1];
+ if(source.next_core_source?.reversal_source_screen?.status==='screen_available'){
+  const bad=structuredClone(args[4]);bad.original_reversal_screen.status='unverified';
+  assert.ok(currentIntegrity(...args.slice(0,4),bad,args[5]).errors.includes('original_reversal_screen_mismatch'));
+ }
+ if(source.paths[0].core_preopen_state?.restore_state_schema===1){
+  const bad=structuredClone(args[4]);const h=bad.paths[0].positions.find(h=>h.sleeve==='core');
+  if(h){
+   h.restoration.quantity_basis.inner_target_quantity+=.001;
+   assert.ok(currentIntegrity(...args.slice(0,4),bad,args[5]).errors.includes('OHLC_restoration_capture_mismatch'));
+  }
+ }
+ if(source.signal_date==='2026-12-07'&&source.next_core_source?.reversal_source_screen?.status==='screen_available'){
+  const x=args[4];assert.equal(x.original_reversal_screen.source_state.episode_id,-1);
+  assert.equal(x.original_reversal_screen.opening_screen,false);assert.equal(x.original_reversal_screen.intraday_screen,false);
+  assert.equal(x.no_new_entry_signal,true);
+  for(const path of x.paths){
+   const h=path.positions.find(h=>h.code==='2355'&&h.sleeve==='core');
+   assert.equal(h.restoration.status,'ineligible');
+   assert.equal(h.restoration.prior_sale_price,70.9);
+   assert.equal(h.restoration.quantity_basis.source,'frozen_run_recent_readonly_capture_v1');
+  }
+ }
+});
