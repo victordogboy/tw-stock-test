@@ -27,6 +27,13 @@ export function currentIntegrity(coverage, original, integer, next, action, phys
  check(fresh(integer,integer?.as_of)&&integer.status==='conditional_integer_ledger_ready','integer_ledger');
  check(fresh(next,next?.signal_date)&&next.status==='conditional_plan_ready','next_plan');
  check(fresh(action,action?.signal_date)&&action.status==='conditional_actions_ready','action_plan');
+ // When newly captured frozen evidence exists, a same-date stale action plan
+ // must not be certified merely because prices, holdings and cash still match.
+ const sourceScreen=original?.next_core_source?.reversal_source_screen;
+ if(sourceScreen?.status==='screen_available'){
+  const matchScreen=x=>x?.status==='screen_available'&&x.schema===sourceScreen.schema&&x.execution_ready===false&&x.orders_published===false&&x.exact_entry_verified===false&&x.opening_screen===sourceScreen.opening_screen&&x.intraday_screen===sourceScreen.intraday_screen&&x.source_state?.episode_id===sourceScreen.source_state?.episode_id;
+  check(matchScreen(next?.original_reversal_screen)&&matchScreen(action?.original_reversal_screen)&&next.original_reversal_watch===action.reversal_watch&&next.no_new_entry_signal===action.no_new_entry_signal,'original_reversal_screen_mismatch');
+ }
  const physicalCurrent=fresh(physical,physical?.as_of)&&physical.signal_date===date&&physical.model_event_sequence_verified===true&&['opening_execution_reconciled','chronological_model_reconciled'].includes(physical.status);
  if(!physicalCurrent)physicalErrors.push('physical_provenance');
  for(const route of ['OHLC','OLHC']) {
@@ -37,6 +44,15 @@ export function currentIntegrity(coverage, original, integer, next, action, phys
   const positions=arr(plan?.positions);
   check(!!last&&!!plan&&close(last.cash,plan.model_cash)&&close(last.nav,plan.model_nav)&&positions.length===arr(last.holdings).length&&new Set(positions.map(key)).size===positions.length&&positions.every(h=>arr(last.holdings).some(x=>key(x)===key(h)&&x.shares===h.shares&&close(x.mark,h.prior_close,1e-5))),route+'_plan_inventory');
   check(!!nextRoute&&arr(nextRoute.holdings).length===positions.length&&positions.every(h=>arr(nextRoute.holdings).some(x=>key(x)===key(h)&&close(x.mark,h.prior_close,1e-5)&&close(x.base_stop,h.base_stop,1e-5))),route+'_next_plan_protection');
+  if(source?.core_preopen_state?.restore_state_schema===1){
+   const snapshots=arr(source.core_preopen_state.holdings);
+   const core=positions.filter(h=>h.sleeve==='core');
+   check(core.length===snapshots.length&&core.every(h=>{
+    const snapshot=snapshots.find(x=>x.code===h.code),cap=snapshot?.restore_state,rs=h.restoration?.quantity_basis;
+    if(!cap||!rs||cap.source!=='frozen_run_recent_readonly_capture_v1'||rs.source!==cap.source)return false;
+    return close(rs.inner_target_quantity,cap.target_quantity,1e-10)&&close(rs.inner_current_quantity,snapshot.state?.quantity,1e-10)&&close(rs.inner_cash_at_close,cap.inner_cash_at_close,1e-9)&&close(rs.inner_units_to_prior_risk_equivalent_shares,cap.prior_outer_risk/cap.inner_nav_at_close*cap.account_scale,1e-7)&&rs.requires_cash_at_event===true&&h.restoration.execution_ready===false&&h.restoration.orders_published===false;
+   }),route+'_restoration_capture_mismatch');
+  }
   if(!physicalLedgerMatches(book,physicalRoute))physicalErrors.push(route+'_physical_ledger');
  }
  const modelReconciled=errors.length===0;
