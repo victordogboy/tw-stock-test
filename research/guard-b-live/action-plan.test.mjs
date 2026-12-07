@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {recoveryDecision,buildActionPlan,allocationDiagnostic} from '../../public/r1494a/guard-b/action-plan.mjs';
+import {recoveryDecision,buildActionPlan,allocationDiagnostic,restorationDiagnostic} from '../../public/r1494a/guard-b/action-plan.mjs';
 const base={"pending":"","market":1,"signalMarket":1,"nextGate":true,"coreCount":3,"recoveryCount":4,"heldSessions":6};
 test('frozen recovery exit branches',()=>{for(const [over,want] of [[{},"HOLD_WITH_STOP"],[{"market":0.96},"SELL_OPEN_IF_TRADABLE"],[{"market":0.965},"HOLD_WITH_STOP"],[{"coreCount":5},"SELL_OPEN_IF_TRADABLE"],[{"nextGate":false,"coreCount":5},"HOLD_WITH_STOP"],[{"pending":"stop"},"SELL_OPEN_IF_TRADABLE"],[{"heldSessions":14},"SELL_STOP_OR_CLOSE_IF_TRADABLE"]])assert.equal(recoveryDecision({...base,...over}).action,want);assert.throws(()=>recoveryDecision({...base,pending:'unknown'}));});
 test('published plan cannot pass with false freshness or execution status',()=>{
@@ -91,4 +91,28 @@ test('hard stop blocked at limit retains pending shares; unlock requires three t
  assert.equal(result.status,'conditional_transition_ready');assert.equal(result.state.pending,1);assert.equal(result.state.quantity,0);assert.equal(result.next_protection,null);
  assert.ok(Math.abs(result.pending_unlock_level-81.3)<1e-8);
  assert.equal(result.state.cycle_risk[0],1);
+});
+
+test('group reduction restoration uses the prior sale, not the new-entry watch',()=>{
+ const h={code:'2355',mark:67},state={quantity:.075,pending:0,gap_reduced:.025,reduced:0,group_origin:true,block:false,restored:0};
+ const snapshot={entry_date:'2026-12-02',net_mark:-.089,rs5:.066,state};
+ const sell={code:'2355',date:'2026-12-07',action:'SELL',shares:.025,price:70.9};
+ const source={core_transactions:[sell]};
+ const a=restorationDiagnostic(source,h,snapshot,'2026-12-07');
+ assert.equal(a.status,'ineligible');assert.equal(a.reason,'prior_close_below_reduction_price');assert.equal(a.prior_sale_price,70.9);
+ const b=restorationDiagnostic(source,{...h,mark:71},snapshot,'2026-12-07');
+ assert.equal(b.status,'conditional');assert.equal(b.trigger_rule,'MAX_OFFICIAL_REFERENCE_AND_PRIOR_SALE');assert.equal(b.execution_ready,false);
+ assert.equal(restorationDiagnostic({core_transactions:[sell,{...sell,shares:.001}]},h,snapshot,'2026-12-07').status,'unverified');
+});
+test('current 12/08 Guard B restoration diagnosis is reproduced from actual frozen snapshots',()=>{
+ const read=p=>JSON.parse(fs.readFileSync(p,'utf8')),dir='public/r1494a/guard-b/';
+ const p=read(dir+'original-forward.json'),i=read(dir+'integer-continuation.json'),n=read(dir+'next-session.json'),s=read('public/r1494a/c31/forward.json'),c=read('public/r1494a/c26/data/forward-status.json'),r=read(dir+'recovery-forward.json'),a=read(dir+'audit-20261207.json');
+ if(p.signal_date!=='2026-12-07'||i.status!=='conditional_integer_ledger_ready')return;
+ const x=buildActionPlan(p,i,n,s,c,r,a);
+ for(const route of x.paths){
+  const core=route.positions.filter(h=>h.sleeve==='core');
+  const g=core.find(h=>h.code==='2355');
+  assert.equal(g.restoration.reason,'prior_close_below_reduction_price');assert.equal(g.restoration.prior_sale_price,70.9);assert.equal(g.restoration.prior_close,67);
+  assert.ok(core.filter(h=>h.code!=='2355').every(h=>h.restoration.status==='none'));
+ }
 });
