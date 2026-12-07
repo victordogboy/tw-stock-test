@@ -106,6 +106,7 @@ export default {
   if(new URL(request.url).pathname.startsWith('/api/c30/archive/'))return c30ArchiveRoute(request,env);
   if(new URL(request.url).pathname==='/api/c30/p3-gap')return c30P3GapRoute(request);
   if(new URL(request.url).pathname==='/api/c30/stop-audit')return c30StopAuditRoute(request);
+  if(new URL(request.url).pathname==='/api/c30/guard-b-audit-data')return guardBAuditDataRoute(request);
   if(new URL(request.url).pathname==='/api/c30/minute')return Promise.resolve().then(()=>c30MinuteRoute(request)).catch(()=>Response.json({ok:false,error:'MINUTE_WORKER_ERROR'},{status:503,headers:{'cache-control':'no-store'}}));
   if(new URL(request.url).pathname==='/api/c30/latest')return c30FreeDailyRoute(request);
   if(new URL(request.url).pathname==='/api/etf-vix-daily')return etfVixDailyRoute(request,env);
@@ -167,4 +168,51 @@ async function c30StopAuditRoute(request, upstreamFetch=fetch) {
  const data=raw.data.filter(x=>(priceLimit?limitDates.has(String(x?.date)):String(x?.date)===date)&&String(x?.stock_id)===code);
  if(!data.length)return reply(422,{status:422,error:'finmind_empty_target_day',received_rows:raw.data.length});
  return reply(200,{status:200,data});
+}
+
+
+async function guardBAuditDataRoute(request, upstreamFetch=fetch) {
+ const reply=(status,body)=>Response.json(body,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
+ const u=new URL(request.url),origin=request.headers.get('origin');
+ if(origin&&origin!==u.origin)return reply(403,{status:403,error:'cross_origin_rejected'});
+ if(request.method!=='POST')return reply(405,{status:405,error:'post_required'});
+ const token=(request.headers.get('authorization')||'').match(/^Bearer ([^\s]{30,4096})$/i)?.[1];
+ if(!token)return reply(401,{status:401,error:'token_required'});
+ const ds=u.searchParams.get('dataset'),start=u.searchParams.get('start_date'),end=u.searchParams.get('end_date');
+ const globals=new Set(['TaiwanStockTradingDate','TaiwanFutOptDailyInfo']);
+ const daily=new Set(['TaiwanFuturesDaily','TaiwanStockPrice','TaiwanStockPriceAdj']);
+ const settlement=ds==='TaiwanFuturesFinalSettlementPrice';
+ if(!globals.has(ds)&&!daily.has(ds)&&!settlement)return reply(400,{status:400,error:'dataset_not_allowed'});
+ const q=new URLSearchParams({dataset:ds});
+ const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+ if(globals.has(ds)){
+  if(start||end)return reply(400,{status:400,error:'unexpected_dates'});
+ }else{
+  if(!validDate(start)||!validDate(end)||start<'2015-01-01'||end>'2026-12-04'||start>end||
+     (daily.has(ds)&&start!==end)||(settlement&&start.slice(0,7)!==end.slice(0,7)))return reply(400,{status:400,error:'invalid_date_range'});
+  q.set('start_date',start);q.set('end_date',end);
+ }
+ let res,raw;
+ try{
+  let endpoint='https://api.finmindtrade.com/api/v4/data?'+q;
+  for(let hop=0;hop<3;hop++){
+   res=await upstreamFetch(endpoint,{headers:{Authorization:'Bearer '+token,Accept:'application/json'},signal:AbortSignal.timeout(45000),redirect:'manual'});
+   if(![301,302,303,307,308].includes(res.status))break;
+   const loc=res.headers.get('location');if(!loc)return reply(502,{status:502,error:'redirect_missing'});
+   const dest=new URL(loc,endpoint);if(dest.origin!=='https://api.finmindtrade.com')return reply(502,{status:502,error:'external_redirect'});
+   endpoint=dest.href;
+  }
+  if([301,302,303,307,308].includes(res.status))return reply(502,{status:502,error:'redirect_loop'});
+  raw=await res.json();
+ }catch{return reply(502,{status:502,error:'finmind_connection_or_json_failed'});}
+ const status=Number(raw?.status);
+ if(!res.ok||status!==200){const failure=[401,402,403,429].includes(res.status)?res.status:[401,402,403,429].includes(status)?status:502;return reply(failure,{status:failure,error:'finmind_request_failed',upstream_http:res.status,upstream_status:Number.isFinite(status)?status:null});}
+ if(!Array.isArray(raw.data))return reply(502,{status:502,error:'invalid_schema'});
+ if(!raw.data.length)return reply(422,{status:422,error:'empty_unverified'});
+ const required=ds==='TaiwanStockTradingDate'?['date']:ds==='TaiwanFutOptDailyInfo'?['code','type','name']:ds==='TaiwanFuturesDaily'?['date','futures_id','contract_date','volume','open_interest']:settlement?['date','futures_id','underlying_code','contract_month']:['date','stock_id','close','max','min','Trading_Volume','Trading_money'];
+ if(raw.data.some(row=>!row||required.some(k=>!Object.hasOwn(row,k))))return reply(422,{status:422,error:'missing_required_columns',required});
+ if(!globals.has(ds)&&raw.data.some(r=>!validDate(r.date)||r.date<start||r.date>end))return reply(422,{status:422,error:'date_scope_mismatch'});
+ if(ds==='TaiwanFuturesDaily'&&new Set(raw.data.map(r=>r.futures_id)).size<2)return reply(422,{status:422,error:'not_all_market_evidence'});
+ if(['TaiwanStockPrice','TaiwanStockPriceAdj'].includes(ds)&&new Set(raw.data.filter(r=>/^\d{4}$/.test(String(r.stock_id))).map(r=>r.stock_id)).size<500)return reply(422,{status:422,error:'market_coverage_needs_review'});
+ return reply(200,{status:200,source:'FinMind',dataset:ds,start_date:start,end_date:end,rows:raw.data.length,data:raw.data});
 }
