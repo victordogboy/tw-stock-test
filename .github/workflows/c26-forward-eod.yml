@@ -14,6 +14,8 @@ on:
       - 'research/c31-live/**'
       - 'research/guard-b-live/recovery_signals.py'
       - 'research/guard-b-live/forward_model.py'
+      - 'research/guard-b-live/frozen_state.py'
+      - 'research/guard-b-live/recovery_timing.py'
       - 'research/guard-b-live/frozen_rules_extracted.py'
       - 'research/guard-b-live/run_forward.py'
       - 'public/r1494a/c31/dashboard.mjs'
@@ -61,7 +63,7 @@ jobs:
           const guardPath='public/r1494a/guard-b/original-forward.json';
           let guard=null;
           try { guard=readJson(guardPath); } catch {}
-          const guardCurrent=guard?.scope==='frozen_order_conditional_replay'&&guard?.signal_date===coverage.full_market_last_verified&&guard?.trade_date===coverage.next_exchange_trade_date&&guard?.source_sha256===coverage.sha256_gzip&&guard?.original_checkpoint_parity===true&&guard?.paths?.length===2&&guard.paths.every(x=>Array.isArray(x.recovery_exit_state)&&x.core_preopen_state?.full_lifecycle===true)&&Array.isArray(guard.fill_limit_evidence);
+          const guardCurrent=guard?.scope==='frozen_order_conditional_replay'&&guard?.signal_date===coverage.full_market_last_verified&&guard?.trade_date===coverage.next_exchange_trade_date&&guard?.source_sha256===coverage.sha256_gzip&&guard?.original_checkpoint_parity===true&&guard?.paths?.length===2&&guard.paths.every(x=>Array.isArray(x.recovery_exit_state)&&x.core_preopen_state?.full_lifecycle===true&&x.core_preopen_state?.restore_state_schema===1&&x.core_preopen_state.holdings.every(h=>h.restore_state?.source==='frozen_run_recent_readonly_capture_v1'))&&Array.isArray(guard.fill_limit_evidence);
           let decision=refreshDecision({event:process.env.EVENT_NAME,cron:process.env.CRON,queue,status,c30,c31});
           // Guard B has its own retry requirement even when the other accounts are current.
           // Retry the expensive conditional replay once per scheduled hour, not every 15 minutes.
@@ -219,7 +221,7 @@ jobs:
           const path='public/r1494a/guard-b/original-forward.json';
           const c=JSON.parse(fs.readFileSync('public/r1494a/c26/data/forward-status.json'));
           const p=fs.existsSync(path)?JSON.parse(fs.readFileSync(path)):null;
-          process.exit(p?.signal_date===c.full_market_last_verified&&p?.trade_date===c.next_exchange_trade_date&&p?.source_sha256===c.sha256_gzip&&p?.original_checkpoint_parity===true&&p.paths?.every(x=>Array.isArray(x.recovery_exit_state)&&x.core_preopen_state?.full_lifecycle===true)&&Array.isArray(p.fill_limit_evidence)?0:1);
+          process.exit(p?.signal_date===c.full_market_last_verified&&p?.trade_date===c.next_exchange_trade_date&&p?.source_sha256===c.sha256_gzip&&p?.original_checkpoint_parity===true&&p.paths?.every(x=>Array.isArray(x.recovery_exit_state)&&x.core_preopen_state?.full_lifecycle===true&&x.core_preopen_state?.restore_state_schema===1&&x.core_preopen_state.holdings.every(h=>h.restore_state?.source==='frozen_run_recent_readonly_capture_v1'))&&Array.isArray(p.fill_limit_evidence)?0:1);
           JS
           then
             echo 'Guard B original model already checked'
@@ -227,6 +229,7 @@ jobs:
           fi
           rm -f .c26-private/guard-b-original-forward.json .c26-private/guard-b-recovery-forward.json
           python -m py_compile research/guard-b-live/{recovery_signals,forward_model,frozen_rules_extracted,run_forward}.py
+          python -m unittest discover -s research/guard-b-live -p 'test_*.py' -v
           node research/c30-live/restore-runtime.mjs "$work/runtime.tgz"
           tar -xOzf "$work/runtime.tgz" ./market/history.csv.gz > "$work/history.csv.gz"
           python research/guard-b-live/recovery_signals.py "$work/history.csv.gz" .c26-private/forward-eod.json.gz public/r1494a/c26/data/forward-status.json "$source" .c26-private/guard-b-recovery-forward.json
