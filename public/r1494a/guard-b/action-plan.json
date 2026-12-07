@@ -31,10 +31,51 @@
           "base_stop": 63.5,
           "fixed_take_profit": null,
           "execution_ready": false,
-          "action": "SOURCE_HOLD_CORE_RISK_INCOMPLETE",
+          "action": "CORE_LIFECYCLE_CONDITIONAL",
           "source_method": "HOLD",
-          "coverage": "base_stop_and_shared_core_only",
-          "stop_order": "BASE_STOP_REFERENCE_ONLY"
+          "shared_stop": 57.9,
+          "coverage": "frozen_core_lifecycle_snapshot",
+          "stop_order": "FROZEN_CORE_INTRADAY_SEQUENCE_REQUIRED",
+          "core_preopen": {
+            "prior_net_return": -0.08925102828784681,
+            "relative_strength5": 0.06609507510948365,
+            "relative_strength5_change": -0.079443182388382,
+            "prior_return": -0.0896738941705516,
+            "core_value_weight": 0.32636122883991237,
+            "warning_candidate": false,
+            "early_loss_candidate": false,
+            "tail_candidate": true,
+            "group_candidate": false,
+            "group_min_breadth": 0.5,
+            "group_gap": 0.015,
+            "group_trigger_open_drop": 0.01,
+            "group_reduce_fraction": 0.25,
+            "other_guard_inactive": false,
+            "guards": {
+              "warning_partial": null,
+              "early_gap": null,
+              "tail": {
+                "fraction": 0.6,
+                "requires": "觸及依官方跌停價與持倉均成本計算的尾端保護價"
+              },
+              "group": null,
+              "hard_stop": {
+                "fraction": 1,
+                "requires": "觸及原引擎依含費均成本計算的 15% 停損，須高於當日跌停價"
+              },
+              "lifecycle": {
+                "stage": false,
+                "block": false,
+                "gap_done": true,
+                "restored": 0,
+                "amplified": false,
+                "tail_done": false
+              },
+              "price_requires_official_reference": true,
+              "shares_require_intraday_sequence": true
+            },
+            "source": "current_frozen_replay"
+          }
         },
         {
           "code": "1476",
@@ -46,10 +87,51 @@
           "base_stop": 335.5,
           "fixed_take_profit": null,
           "execution_ready": false,
-          "action": "SOURCE_HOLD_CORE_RISK_INCOMPLETE",
+          "action": "CORE_LIFECYCLE_CONDITIONAL",
           "source_method": "HOLD",
-          "coverage": "base_stop_and_shared_core_only",
-          "stop_order": "BASE_STOP_REFERENCE_ONLY"
+          "shared_stop": 306,
+          "coverage": "frozen_core_lifecycle_snapshot",
+          "stop_order": "FROZEN_CORE_INTRADAY_SEQUENCE_REQUIRED",
+          "core_preopen": {
+            "prior_net_return": -0.07432150171956076,
+            "relative_strength5": 0.007653863941913808,
+            "relative_strength5_change": 0.08774363173826305,
+            "prior_return": -0.0279627163781625,
+            "core_value_weight": 0.448637741302052,
+            "warning_candidate": false,
+            "early_loss_candidate": false,
+            "tail_candidate": false,
+            "group_candidate": true,
+            "group_min_breadth": 0.5,
+            "group_gap": 0.015,
+            "group_trigger_open_drop": 0.01,
+            "group_reduce_fraction": 0.25,
+            "other_guard_inactive": true,
+            "guards": {
+              "warning_partial": null,
+              "early_gap": null,
+              "tail": null,
+              "group": {
+                "fraction": 0.25,
+                "requires": "核心持股過半市值開盤跌逾 1.5%；該股有未實現虧損且跌逾 1.5%，再觸及其開盤價下方 1%"
+              },
+              "hard_stop": {
+                "fraction": 1,
+                "requires": "觸及原引擎依含費均成本計算的 15% 停損，須高於當日跌停價"
+              },
+              "lifecycle": {
+                "stage": false,
+                "block": false,
+                "gap_done": false,
+                "restored": 0,
+                "amplified": false,
+                "tail_done": false
+              },
+              "price_requires_official_reference": true,
+              "shares_require_intraday_sequence": true
+            },
+            "source": "current_frozen_replay"
+          }
         },
         {
           "code": "5457",
@@ -61,10 +143,48 @@
           "base_stop": 25.75,
           "fixed_take_profit": null,
           "execution_ready": false,
-          "action": "SOURCE_HOLD_CORE_RISK_INCOMPLETE",
+          "action": "CORE_LIFECYCLE_CONDITIONAL",
           "source_method": "HOLD",
-          "coverage": "base_stop_and_shared_core_only",
-          "stop_order": "BASE_STOP_REFERENCE_ONLY"
+          "shared_stop": 24.5,
+          "coverage": "frozen_core_lifecycle_snapshot",
+          "stop_order": "FROZEN_CORE_INTRADAY_SEQUENCE_REQUIRED",
+          "core_preopen": {
+            "prior_net_return": 0.016812625656377422,
+            "relative_strength5": 0.008473175843527803,
+            "relative_strength5_change": 0.08458344835334752,
+            "prior_return": 0,
+            "core_value_weight": 0.22500102985803563,
+            "warning_candidate": false,
+            "early_loss_candidate": false,
+            "tail_candidate": false,
+            "group_candidate": false,
+            "group_min_breadth": 0.5,
+            "group_gap": 0.015,
+            "group_trigger_open_drop": 0.01,
+            "group_reduce_fraction": 0.25,
+            "other_guard_inactive": true,
+            "guards": {
+              "warning_partial": null,
+              "early_gap": null,
+              "tail": null,
+              "group": null,
+              "hard_stop": {
+                "fraction": 1,
+                "requires": "觸及原引擎依含費均成本計算的 15% 停損，須高於當日跌停價"
+              },
+              "lifecycle": {
+                "stage": false,
+                "block": false,
+                "gap_done": false,
+                "restored": 0,
+                "amplified": false,
+                "tail_done": false
+              },
+              "price_requires_official_reference": true,
+              "shares_require_intraday_sequence": true
+            },
+            "source": "current_frozen_replay"
+          }
         },
         {
           "code": "3532",
@@ -179,10 +299,51 @@
           "base_stop": 63.5,
           "fixed_take_profit": null,
           "execution_ready": false,
-          "action": "SOURCE_HOLD_CORE_RISK_INCOMPLETE",
+          "action": "CORE_LIFECYCLE_CONDITIONAL",
           "source_method": "HOLD",
-          "coverage": "base_stop_and_shared_core_only",
-          "stop_order": "BASE_STOP_REFERENCE_ONLY"
+          "shared_stop": 57.9,
+          "coverage": "frozen_core_lifecycle_snapshot",
+          "stop_order": "FROZEN_CORE_INTRADAY_SEQUENCE_REQUIRED",
+          "core_preopen": {
+            "prior_net_return": -0.08925102828784681,
+            "relative_strength5": 0.06609507510948365,
+            "relative_strength5_change": -0.079443182388382,
+            "prior_return": -0.0896738941705516,
+            "core_value_weight": 0.3263612288399124,
+            "warning_candidate": false,
+            "early_loss_candidate": false,
+            "tail_candidate": true,
+            "group_candidate": false,
+            "group_min_breadth": 0.5,
+            "group_gap": 0.015,
+            "group_trigger_open_drop": 0.01,
+            "group_reduce_fraction": 0.25,
+            "other_guard_inactive": false,
+            "guards": {
+              "warning_partial": null,
+              "early_gap": null,
+              "tail": {
+                "fraction": 0.6,
+                "requires": "觸及依官方跌停價與持倉均成本計算的尾端保護價"
+              },
+              "group": null,
+              "hard_stop": {
+                "fraction": 1,
+                "requires": "觸及原引擎依含費均成本計算的 15% 停損，須高於當日跌停價"
+              },
+              "lifecycle": {
+                "stage": false,
+                "block": false,
+                "gap_done": true,
+                "restored": 0,
+                "amplified": false,
+                "tail_done": false
+              },
+              "price_requires_official_reference": true,
+              "shares_require_intraday_sequence": true
+            },
+            "source": "current_frozen_replay"
+          }
         },
         {
           "code": "1476",
@@ -194,10 +355,51 @@
           "base_stop": 335.5,
           "fixed_take_profit": null,
           "execution_ready": false,
-          "action": "SOURCE_HOLD_CORE_RISK_INCOMPLETE",
+          "action": "CORE_LIFECYCLE_CONDITIONAL",
           "source_method": "HOLD",
-          "coverage": "base_stop_and_shared_core_only",
-          "stop_order": "BASE_STOP_REFERENCE_ONLY"
+          "shared_stop": 306,
+          "coverage": "frozen_core_lifecycle_snapshot",
+          "stop_order": "FROZEN_CORE_INTRADAY_SEQUENCE_REQUIRED",
+          "core_preopen": {
+            "prior_net_return": -0.07432150171956065,
+            "relative_strength5": 0.007653863941913808,
+            "relative_strength5_change": 0.08774363173826305,
+            "prior_return": -0.0279627163781625,
+            "core_value_weight": 0.44863774130205203,
+            "warning_candidate": false,
+            "early_loss_candidate": false,
+            "tail_candidate": false,
+            "group_candidate": true,
+            "group_min_breadth": 0.5,
+            "group_gap": 0.015,
+            "group_trigger_open_drop": 0.01,
+            "group_reduce_fraction": 0.25,
+            "other_guard_inactive": true,
+            "guards": {
+              "warning_partial": null,
+              "early_gap": null,
+              "tail": null,
+              "group": {
+                "fraction": 0.25,
+                "requires": "核心持股過半市值開盤跌逾 1.5%；該股有未實現虧損且跌逾 1.5%，再觸及其開盤價下方 1%"
+              },
+              "hard_stop": {
+                "fraction": 1,
+                "requires": "觸及原引擎依含費均成本計算的 15% 停損，須高於當日跌停價"
+              },
+              "lifecycle": {
+                "stage": false,
+                "block": false,
+                "gap_done": false,
+                "restored": 0,
+                "amplified": false,
+                "tail_done": false
+              },
+              "price_requires_official_reference": true,
+              "shares_require_intraday_sequence": true
+            },
+            "source": "current_frozen_replay"
+          }
         },
         {
           "code": "5457",
@@ -209,10 +411,48 @@
           "base_stop": 25.75,
           "fixed_take_profit": null,
           "execution_ready": false,
-          "action": "SOURCE_HOLD_CORE_RISK_INCOMPLETE",
+          "action": "CORE_LIFECYCLE_CONDITIONAL",
           "source_method": "HOLD",
-          "coverage": "base_stop_and_shared_core_only",
-          "stop_order": "BASE_STOP_REFERENCE_ONLY"
+          "shared_stop": 24.5,
+          "coverage": "frozen_core_lifecycle_snapshot",
+          "stop_order": "FROZEN_CORE_INTRADAY_SEQUENCE_REQUIRED",
+          "core_preopen": {
+            "prior_net_return": 0.0168126256563772,
+            "relative_strength5": 0.008473175843527803,
+            "relative_strength5_change": 0.08458344835334752,
+            "prior_return": 0,
+            "core_value_weight": 0.22500102985803563,
+            "warning_candidate": false,
+            "early_loss_candidate": false,
+            "tail_candidate": false,
+            "group_candidate": false,
+            "group_min_breadth": 0.5,
+            "group_gap": 0.015,
+            "group_trigger_open_drop": 0.01,
+            "group_reduce_fraction": 0.25,
+            "other_guard_inactive": true,
+            "guards": {
+              "warning_partial": null,
+              "early_gap": null,
+              "tail": null,
+              "group": null,
+              "hard_stop": {
+                "fraction": 1,
+                "requires": "觸及原引擎依含費均成本計算的 15% 停損，須高於當日跌停價"
+              },
+              "lifecycle": {
+                "stage": false,
+                "block": false,
+                "gap_done": false,
+                "restored": 0,
+                "amplified": false,
+                "tail_done": false
+              },
+              "price_requires_official_reference": true,
+              "shares_require_intraday_sequence": true
+            },
+            "source": "current_frozen_replay"
+          }
         },
         {
           "code": "3532",
