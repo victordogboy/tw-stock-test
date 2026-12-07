@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "scope": "frozen_historical_source_and_fixed_overlay_parity",
+  "archive_sha256": {
+    "master": "a737be2169d859aa410e662747d70dc776c7fcef4775447225dd5b046094f7e0",
+    "recovered": "92cc98235b25bd2385850b251bf66ae19746b43e55c0f6a80fd5d80844c99eff"
+  },
+  "source_buys": 36,
+  "source_sells": 36,
+  "source_event_days": 36,
+  "overlay_buys": 22,
+  "unchanged_original_buys": 14,
+  "inventory_max_error": 0,
+  "routes": [
+    {
+      "route": "OHLC",
+      "daily_side_value_max_error": 2.0317081350640365e-13,
+      "episodes": [
+        {
+          "episode": "2021-05-18",
+          "buy_count": 4,
+          "max_error": 8.43769498715119e-15
+        },
+        {
+          "episode": "2024-08-06",
+          "buy_count": 6,
+          "max_error": 4.3520742565306136e-14
+        },
+        {
+          "episode": "2025-04-08",
+          "buy_count": 7,
+          "max_error": 1.9984014443252818e-15
+        },
+        {
+          "episode": "2026-11-06",
+          "buy_count": 5,
+          "max_error": 7.105427357601002e-15
+        }
+      ]
+    },
+    {
+      "route": "OLHC",
+      "daily_side_value_max_error": 2.0317081350640365e-13,
+      "episodes": [
+        {
+          "episode": "2021-05-18",
+          "buy_count": 4,
+          "max_error": 8.43769498715119e-15
+        },
+        {
+          "episode": "2024-08-06",
+          "buy_count": 6,
+          "max_error": 4.268807529683727e-14
+        },
+        {
+          "episode": "2025-04-08",
+          "buy_count": 7,
+          "max_error": 3.552713678800501e-15
+        },
+        {
+          "episode": "2026-11-06",
+          "buy_count": 5,
+          "max_error": 1.4210854715202004e-14
+        }
+      ]
+    }
+  ],
+  "unchanged_episode_buy_counts": [
+    {
+      "episode": "2020-03-16",
+      "buy_count": 4
+    },
+    {
+      "episode": "2026-07-20",
+      "buy_count": 5
+    },
+    {
+      "episode": "2026-11-17",
+      "buy_count": 5
+    }
+  ],
+  "notes": "Local independent calculation from SHA256-identified archives. Original 14 buys were not reweighted by the frozen handoff research. No claim of independent selection, prospective execution or ten-year whole-account parity.",
+  "execution_ready": false,
+  "orders_published": false,
+  "prospective_reversal_verified": false
+}
