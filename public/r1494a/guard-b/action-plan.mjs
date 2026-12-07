@@ -11,13 +11,27 @@ function corePreopen(source,plan,signal,digest){
   snapshot={date:"2026-12-04",simple_lifecycle:true,holdings:[{code:"2355",net_mark:-.0138856501901902,rs5:.1455382574978652,rs5_decay:-.009317346062678533,prior_return:-.040417191622745374,entry_date:"2026-12-02",entry_price:74.2},{code:"1476",net_mark:-.0476923942347807,rs5:-.08008976779634969,rs5_decay:.006576490065076657,prior_return:-.013140604467805517,entry_date:"2026-12-02",entry_price:392},{code:"5457",net_mark:.0105856328108155,rs5:-.07611027250982016,rs5_decay:-.0942034962479743,prior_return:-.047987593612141666,entry_date:"2026-12-02",entry_price:30.25}],source:"verified_recent_minute_replay_20261204"};
  }
  const holdings=plan.holdings.filter(h=>h.sleeve==="core");
- if(snapshot?.date!==signal||snapshot.simple_lifecycle!==true||!Array.isArray(snapshot.holdings)||snapshot.holdings.length!==holdings.length||Object.keys(source.core_pending??{}).length)return null;
+ if(snapshot?.date!==signal||!(snapshot.full_lifecycle===true||snapshot.simple_lifecycle===true)||!Array.isArray(snapshot.holdings)||snapshot.holdings.length!==holdings.length||Object.keys(source.core_pending??{}).length)return null;
  const weightTotal=holdings.reduce((sum,h)=>sum+h.weight,0),result={};
  for(const h of holdings){
   const s=snapshot.holdings.find(x=>x.code===h.code);
   if(!s||s.entry_date!==h.entry_date||Math.abs(s.entry_price-h.entry_price)>1e-6||![s.net_mark,s.rs5,s.rs5_decay,s.prior_return,h.weight].every(Number.isFinite)||h.weight<=0)return null;
-  const warn=s.net_mark<=-.07&&s.rs5<=-.03,early=s.net_mark<=-.04&&s.rs5_decay<=-.06,tail=s.prior_return<=-.05;
-  result[h.code]={prior_net_return:s.net_mark,relative_strength5:s.rs5,relative_strength5_change:s.rs5_decay,prior_return:s.prior_return,core_value_weight:h.weight/weightTotal,warning_candidate:warn,early_loss_candidate:early,tail_candidate:tail,group_candidate:holdings.length>=3&&s.net_mark<0,group_min_breadth:.5,group_gap:.015,group_trigger_open_drop:.01,group_reduce_fraction:.25,other_guard_inactive:!warn&&!early&&!tail,source:snapshot.source??"current_frozen_replay"};
+  const state=s.state;
+  if(snapshot.full_lifecycle===true&&(!state||![state.quantity,state.basis,state.pending].every(Number.isFinite)||state.quantity<=0||state.basis<=0||state.pending!==0||!['stage','restored','block','gap_done','tail_done','tail_only','amplified'].every(k=>typeof state[k]===(k==='restored'?'number':'boolean'))||!Number.isInteger(s.entry_age_next)||s.entry_age_next<1||![s.rr3,s.prior_location].every(Number.isFinite)||typeof s.close_below_ema!=='boolean'))return null;
+  const warn=s.net_mark<=-.07&&s.rs5<=-.03;
+  const early=s.net_mark<=-.04&&s.rs5_decay<=-.06&&s.entry_age_next<=7&&!(state?.block||state?.stage||state?.gap_done);
+  const tail=s.prior_return<=-.05&&state?.tail_done!==true;
+  const group=holdings.length>=3&&s.net_mark<0&&!(state?.block||state?.stage||state?.gap_done);
+  const guards=snapshot.full_lifecycle===true?{
+   warning_partial:warn&&!state.stage?{fraction:.5,requires:'盤中跌破依均成本計算的 8% 警戒停損'}:null,
+   early_gap:early?{fraction:.5,requires:'開盤相對官方參考價跌幅至少 1.5%，並觸及早期保護價'}:null,
+   tail:tail?{fraction:.6,requires:'觸及依官方跌停價與持倉均成本計算的尾端保護價'}:null,
+   group:group?{fraction:.25,requires:'核心持股過半市值開盤跌逾 1.5%；該股有未實現虧損且跌逾 1.5%，再觸及其開盤價下方 1%'}:null,
+   hard_stop:{fraction:1,requires:'觸及原引擎依含費均成本計算的 15% 停損，須高於當日跌停價'},
+   lifecycle:{stage:state.stage,block:state.block,gap_done:state.gap_done,restored:state.restored,amplified:state.amplified,tail_done:state.tail_done},
+   price_requires_official_reference:true,shares_require_intraday_sequence:true
+  }:null;
+  result[h.code]={prior_net_return:s.net_mark,relative_strength5:s.rs5,relative_strength5_change:s.rs5_decay,prior_return:s.prior_return,core_value_weight:h.weight/weightTotal,warning_candidate:warn,early_loss_candidate:early,tail_candidate:tail,group_candidate:group,group_min_breadth:.5,group_gap:.015,group_trigger_open_drop:.01,group_reduce_fraction:.25,other_guard_inactive:!warn&&!early&&!tail&&!state?.amplified&&!state?.restored,guards,source:snapshot.source??"current_frozen_replay"};
  }
  return result;
 }
@@ -57,6 +71,8 @@ export function buildActionPlan(p,integer,n,shared,c,r,a){
    }
    const candidate=n.core_source_candidates.find(x=>x.code===h.code&&x.sleeve==='core');
    const risk=preopen?.[h.code],hold=candidate?.method==='HOLD'&&!source.core_pending?.[h.code];
+   if(hold&&risk?.guards)
+    return {...common,action:'CORE_LIFECYCLE_CONDITIONAL',source_method:candidate.method,shared_stop:candidate.stop,coverage:'frozen_core_lifecycle_snapshot',stop_order:'FROZEN_CORE_INTRADAY_SEQUENCE_REQUIRED',core_preopen:risk};
    if(hold&&risk?.other_guard_inactive&&Number.isFinite(candidate.stop)&&candidate.stop<=h.base_stop)
     return {...common,action:'CORE_CONDITIONAL_HOLD',source_method:candidate.method,shared_stop:candidate.stop,coverage:'current_single_entry_core_conditions',stop_order:'BASE_STOP_OR_CONDITIONAL_GROUP_REDUCTION',core_preopen:risk};
    return {...common,action:hold?'SOURCE_HOLD_CORE_RISK_INCOMPLETE':'CORE_ACTION_REQUIRES_RECONCILIATION',source_method:candidate?.method??null,coverage:'base_stop_and_shared_core_only',stop_order:'BASE_STOP_REFERENCE_ONLY'};

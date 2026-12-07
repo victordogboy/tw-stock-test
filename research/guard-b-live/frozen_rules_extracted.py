@@ -358,7 +358,11 @@ def run_recent(route,hard,weak,net5,capcash,policy,early=0.,fraction=0.,gate="al
   assert np.isfinite(v)
   rec.append((day,cash+v+shadow.side_value.loc[day],cash,v,shadow.side_value.loc[day],daycashmin,sum(a>1e-12 for a in q.values())+sum(a>1e-12 and q[c]<=1e-12 for c,a in pending.items())))
 
- return rec,tx,ev,orders_a,q,basis,pending,stage,restored,prevmark,gap_done,amplified
+ update_risk()
+ # Diagnostic state only. The order path and accounting above are unchanged.
+ active={c for c in q if q[c]>1e-12 or pending[c]>1e-12}
+ state={c:dict(quantity=float(q[c]),basis=float(basis[c]),pending=float(pending[c]),stage=bool(stage[c]),restored=int(restored[c]),block=bool(block[c]),gap_done=bool(gap_done[c]),tail_done=bool(tail_done[c]),tail_only=bool(tail_only[c]),birth_index=int(birth.get(c,-1)),amplified=c in amplified,group_origin=bool(group_origin[c]),gap_reduced=float(gap_reduced[c]),reduced=float(reduced[c]),cycle_risk=[float(x) for x in riskstate.get(c,[])]) for c in active}
+ return rec,tx,ev,orders_a,q,basis,pending,stage,restored,prevmark,gap_done,amplified,state
 
 from bisect import bisect_right
 class MinutePath(list):

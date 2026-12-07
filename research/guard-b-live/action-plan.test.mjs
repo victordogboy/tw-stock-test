@@ -17,3 +17,17 @@ test('published plan cannot pass with false freshness or execution status',()=>{
 });
 
 test('current simple core holdings preserve conditional group risk',()=>{const read=p=>JSON.parse(fs.readFileSync(p,'utf8')),dir='public/r1494a/guard-b/';const p=read(dir+'original-forward.json'),i=read(dir+'integer-continuation.json'),n=read(dir+'next-session.json'),s=read('public/r1494a/c31/forward.json'),c=read('public/r1494a/c26/data/forward-status.json'),r=read(dir+'recovery-forward.json'),a=read(dir+'audit-20261207.json');if(c.full_market_last_verified!=='2026-12-04'||i.status!=='conditional_integer_ledger_ready')return;const x=buildActionPlan(p,i,n,s,c,r,a),core=x.paths[1].positions.filter(h=>h.sleeve==='core');assert.equal(core.filter(h=>h.action==='CORE_CONDITIONAL_HOLD').length,3);assert.equal(core.filter(h=>h.core_preopen.group_candidate).length,2);assert.equal(x.execution_ready,false);});
+test('partial sale and added shares require exact lifecycle state before conditional core actions',()=>{
+ const read=p=>JSON.parse(fs.readFileSync(p,'utf8')),dir='public/r1494a/guard-b/';
+ const p=read(dir+'original-forward.json'),i=read(dir+'integer-continuation.json'),n=read(dir+'next-session.json'),s=read('public/r1494a/c31/forward.json'),c=read('public/r1494a/c26/data/forward-status.json'),r=read(dir+'recovery-forward.json'),a=read(dir+'audit-20261207.json');
+ if(p.signal_date!=='2026-12-07'||i.status!=='conditional_integer_ledger_ready')return;
+ const copied=structuredClone(p);
+ for(const route of copied.paths){
+  const held=route.rows.at(-1).holdings.filter(h=>h.sleeve==='core');
+  route.core_preopen_state={date:p.signal_date,simple_lifecycle:false,full_lifecycle:true,holdings:held.map(h=>({code:h.code,net_mark:-.06,rs5:-.02,rs5_decay:-.07,rr3:-.03,prior_return:-.06,prior_location:.5,close_below_ema:true,entry_age_next:5,entry_date:h.last_buy_date,entry_price:h.last_buy_price,state:{quantity:1,basis:10,pending:0,stage:false,restored:0,block:false,gap_done:false,tail_done:false,tail_only:false,amplified:false}}))};
+ }
+ const x=buildActionPlan(copied,i,n,s,c,r,a);
+ for(const route of x.paths){const core=route.positions.filter(h=>h.sleeve==='core');assert.equal(core.filter(h=>h.action==='CORE_LIFECYCLE_CONDITIONAL').length,3);assert.ok(core.every(h=>h.core_preopen.guards.group?.fraction===.25&&h.core_preopen.guards.hard_stop.fraction===1));}
+ copied.paths[0].core_preopen_state.holdings[0].state.pending=1;
+ assert.ok(buildActionPlan(copied,i,n,s,c,r,a).paths[0].positions.some(h=>h.action==='SOURCE_HOLD_CORE_RISK_INCOMPLETE'));
+});

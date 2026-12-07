@@ -455,15 +455,16 @@ async function guardActionBook(){
   const sells=m.positions.filter(h=>h.action==='SELL_OPEN_IF_TRADABLE');
   const closes=m.positions.filter(h=>h.action==='SELL_STOP_OR_CLOSE_IF_TRADABLE');
   const holds=m.positions.filter(h=>['CORE_CONDITIONAL_HOLD','HOLD_WITH_STOP'].includes(h.action));
-  const incomplete=m.positions.length-sells.length-closes.length-holds.length;
+  const coreConditional=m.positions.filter(h=>h.action==='CORE_LIFECYCLE_CONDITIONAL');
+  const incomplete=m.positions.length-sells.length-closes.length-holds.length-coreConditional.length;
   const buys=p.core_candidates.filter(h=>String(h.method).startsWith('BUY_')).length+p.recovery_candidates.length;
   el('guardActionTitle').textContent='隔日盤前計畫';
   el('guardActionStatus').textContent='盤前計畫 '+p.trade_date+'｜模型試算，非券商庫存；正式交易驗收尚未完成。';
   el('guardActionCash').textContent='行情截至 '+p.signal_date+'｜帳戶 '+cashfmt(m.model_nav)+' 元｜可用模型現金 '+cashfmt(m.model_cash)+' 元';
-  el('guardActionKpis').textContent='條件續抱 '+holds.length+' 檔｜買入候選 '+(p.no_new_entry_signal?'0 檔':buys?buys+' 檔':'待確認')+'｜已確認固定開盤賣出 '+sells.length+' 檔'+(closes.length?'｜到期退出 '+closes.length+' 檔':'')+(incomplete?'｜核心盤中風控待核對 '+incomplete+' 檔':'');
+  el('guardActionKpis').textContent='條件續抱 '+(holds.length+coreConditional.length)+' 檔｜買入候選 '+(p.no_new_entry_signal?'0 檔':buys?buys+' 檔':'待確認')+'｜固定開盤賣出 '+sells.length+' 檔'+(closes.length?'｜到期退出 '+closes.length+' 檔':'')+(coreConditional.length?'｜開盤後計算進階風控 '+coreConditional.length+' 檔':'')+(incomplete?'｜來源待核對 '+incomplete+' 檔':'');
   const fmt=v=>Number.isFinite(v)?v.toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
   const methods={BUY_STOP_BREAKOUT:'突破買入候選',BUY_LIMIT_PULLBACK:'回踩買入候選',BUY_OPEN:'開盤買入候選',BUY_MOC:'尾盤買入候選',SELL_OPEN:'開盤賣出候選',SELL_LIMIT:'限價賣出候選',SELL_MOC:'尾盤賣出候選'};
-  const label={CORE_CONDITIONAL_HOLD:'續抱（有條件）',HOLD_WITH_STOP:'續抱（有條件）',SELL_OPEN_IF_TRADABLE:'開盤可成交則賣',SELL_STOP_OR_CLOSE_IF_TRADABLE:'停損或到期收盤賣',SOURCE_HOLD_CORE_RISK_INCOMPLETE:'核心訊號續抱／風控待核',CORE_ACTION_REQUIRES_RECONCILIATION:'核心動作待確認'};
+  const label={CORE_CONDITIONAL_HOLD:'續抱（有條件）',CORE_LIFECYCLE_CONDITIONAL:'核心訊號續抱｜風控條件已重建',HOLD_WITH_STOP:'續抱（有條件）',SELL_OPEN_IF_TRADABLE:'開盤可成交則賣',SELL_STOP_OR_CLOSE_IF_TRADABLE:'停損或到期收盤賣',SOURCE_HOLD_CORE_RISK_INCOMPLETE:'核心訊號續抱／風控待核',CORE_ACTION_REQUIRES_RECONCILIATION:'核心動作待確認'};
   const positions=[...m.positions].sort((a,b)=>Number(!a.action.startsWith('SELL'))-Number(!b.action.startsWith('SELL')));
   const views=positions.map(h=>{
    const lot=lots.get(h.sleeve+':'+h.code);
@@ -472,10 +473,16 @@ async function guardActionBook(){
    const cost=matched?lot.cost/lot.q:null;
    const firstLabel=first?fmt(first.price)+'（'+first.date.slice(5)+'）':'首次買入待對帳';
    const costLabel=cost?'含買費均成本 '+fmt(cost):'均成本待對帳';
-   const riskIncomplete=['SOURCE_HOLD_CORE_RISK_INCOMPLETE','CORE_ACTION_REQUIRES_RECONCILIATION'].includes(h.action);
+   const riskIncomplete=['SOURCE_HOLD_CORE_RISK_INCOMPLETE','CORE_ACTION_REQUIRES_RECONCILIATION','CORE_LIFECYCLE_CONDITIONAL'].includes(h.action);
    const stopLabel=riskIncomplete?'基礎停損觀察價 ':'基礎停損 ';
    const actionLabel=label[h.action]||'待核對';
-   const actionText=riskIncomplete
+   const guards=h.core_preopen?.guards;
+   const branchText=guards?Object.entries(guards).filter(([key,value])=>['warning_partial','early_gap','tail','group'].includes(key)&&value).map(([,value])=>'觸發才減碼 '+Math.round(value.fraction*100)+'%｜'+value.requires).join('\n'):'';
+   const actionText=guards
+    ? [actionLabel,'盤前｜沒有固定開盤賣單；先按模型續抱 '+h.shares+' 股',
+     branchText||'目前無額外的盤前減碼訊號',
+     '開盤後須取得官方參考價與時序，才可確定賣出價及股數'].filter(Boolean).join('\n')
+    :riskIncomplete
     ? [actionLabel,h.source_method==='HOLD'?'盤前｜沒有已確認的固定開盤賣單':'盤前｜來源動作待核對',
      Number.isFinite(h.base_stop)?'盤中｜'+fmt(h.base_stop)+' 元或以下為基礎停損觀察價':'盤中｜停損觀察價待確認',
      '原策略減碼／停損條件與賣出股數尚未完整重建'].join('\n')
