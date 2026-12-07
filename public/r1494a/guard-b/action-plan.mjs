@@ -19,10 +19,51 @@ export function allocationDiagnostic(source,book,n,shared){
  return {scope:'prior_close_indicative_not_next_open_order',outer_risk_fraction:outer,outer_cash_fraction:x.cash/x.nav,actual_core_fraction:core,actual_recovery_fraction:rec,inner_core_fraction:outer>0?core/outer:0,source_inner_target:inner,source_outer_target:raw,guard06_cap:cap,guard10_floor:floor,coexistence_reserve:.05,indicative_outer_target:target,indicative_stock_target:gate?target*inner:0,integer_core_fraction:sum(book.holdings,'core','market_value')/book.nav,integer_recovery_fraction:sum(book.holdings,'recovery','market_value')/book.nav,integer_cash_fraction:book.cash/book.nav,execution_ready:false};
 }
 // A restoration is not a new source entry. Never infer a fill or its size.
+// Exact frozen inner-engine sizing, NOT a broker order. The event cash
+// must come from the chronological model, not the combined account cash.
+export function restorationQuantity(kind,s,capture,price,cashAtEvent,upperLimit){
+ const invalid=()=>({status:'unverified',execution_ready:false,orders_published:false});
+ if(!['temporary','stage'].includes(kind)||!s||!capture||capture.source!=='frozen_run_recent_readonly_capture_v1'||![s.quantity,s.pending,s.restored,capture.target_quantity,price,cashAtEvent,upperLimit].every(Number.isFinite)||s.quantity<=0||s.pending<0||capture.target_quantity<0||cashAtEvent<0||price<=0||upperLimit<=0)return invalid();
+ if(s.pending>1e-12||price>=upperLimit-1e-5)return {status:'blocked',inner_quantity:0,execution_ready:false,orders_published:false};
+ const reduced=kind==='temporary'?s.gap_reduced:s.reduced;
+ if(!Number.isFinite(reduced)||reduced<0)return invalid();
+ if(kind==='stage'&&(!s.stage||s.restored>0))return invalid();
+ const feePrice=price*1.0014275;
+ let quantity=Math.min(reduced,Math.max(0,capture.target_quantity-s.quantity),cashAtEvent/feePrice);
+ if(kind==='stage'&&s.tail_only){
+  const a=s.cycle_risk;
+  if(!Array.isArray(a)||a.length!==5||!a.every(Number.isFinite)||a[0]<=1e-12)return invalid();
+  const realized=a[3]-a[4]-a[1];
+  quantity=Math.min(quantity,Math.max(0,((.14*a[2]-realized)/.09-a[1])/feePrice));
+ }
+ return {status:'conditional_size',inner_quantity:quantity,fee_inclusive_cost:quantity*feePrice,execution_ready:false,orders_published:false};
+}
+function capturedRestorations(h,s){
+ const st=s.state,c=s.restore_state,eps=1e-12,warning=s.net_mark<=-.07&&s.rs5<=-.03;
+ const base={scope:'frozen_core_restore_eligibility',execution_ready:false,orders_published:false};
+ const unverified=reason=>({...base,status:'unverified',reason});
+ if(c.source!=='frozen_run_recent_readonly_capture_v1'||![c.target_quantity,c.original_quantity,c.prior_high,c.prior_close,c.last_session_index,c.inner_cash_at_close,c.inner_nav_at_close,c.prior_outer_risk,c.account_scale].every(Number.isFinite)||c.target_quantity<0||c.original_quantity<0||c.prior_high<=0||c.prior_close<=0||!Number.isInteger(c.last_session_index)||c.inner_cash_at_close<0||c.inner_nav_at_close<=0||c.prior_outer_risk<0||c.account_scale<=0||Math.abs(c.prior_close-h.mark)>1e-5)return unverified('frozen_capture_invalid');
+ if(st.pending>eps)return {...base,status:'ineligible',reason:'pending_sell'};
+ const branches=[];
+ if(st.gap_reduced>eps){
+  if(!Number.isInteger(c.temporary_sale_index)||c.temporary_sale_index>c.last_session_index||!Number.isFinite(c.temporary_sale_price)||c.temporary_sale_price<=0||typeof c.temporary_early!=='boolean')return unverified('temporary_sale_state_missing');
+  const extra={kind:st.group_origin?'temporary_group_restore':'temporary_restore',prior_sale_price:c.temporary_sale_price,prior_close:c.prior_close,remaining_reduced_inner_units:st.gap_reduced};
+  if(st.block&&!(st.restored>0&&!warning))branches.push({...extra,status:'ineligible',reason:'post_stop_block'});
+  else if(c.temporary_early&&c.prior_close<c.temporary_sale_price)branches.push({...extra,status:'ineligible',reason:'prior_close_below_reduction_price'});
+  else branches.push({...extra,status:'conditional',reason:'temporary_restore_cross',trigger_rule:c.temporary_early?'MAX_OFFICIAL_REFERENCE_AND_PRIOR_SALE':'OFFICIAL_REFERENCE',size_requires_original_target_and_cash:true});
+ }
+ if(st.stage&&st.reduced>eps&&st.restored===0){
+  if(!Number.isInteger(c.staged_sale_index)||c.staged_sale_index>c.last_session_index)return unverified('staged_sale_state_missing');
+  branches.push(warning||s.rs5<=0?{kind:'stage_restore',status:'ineligible',reason:'restore_rs_confirmation_failed'}:{kind:'stage_restore',status:'conditional',reason:'cross_prior_high',trigger_rule:'PRIOR_HIGH',trigger_price:c.prior_high,prior_high_verified:true,size_requires_original_target_and_cash:true});
+ }
+ const chosen=branches.find(x=>x.status==='conditional')||branches[0]||{status:'none',reason:'no_restore_inventory'};
+ return {...base,...chosen,branches,quantity_basis:{source:c.source,inner_target_quantity:c.target_quantity,inner_current_quantity:st.quantity,inner_cash_at_close:c.inner_cash_at_close,inner_units_to_prior_risk_equivalent_shares:c.prior_outer_risk/c.inner_nav_at_close*c.account_scale,requires_cash_at_event:true}};
+}
 export function restorationDiagnostic(source,h,s,signal){
  const st=s?.state, base={scope:'frozen_core_restore_eligibility',execution_ready:false,orders_published:false};
  const result=(status,reason,extra={})=>({...base,status,reason,...extra});
  if(!st||![st.quantity,st.pending,st.gap_reduced,st.reduced].every(Number.isFinite)||st.quantity<=0||st.pending<0||st.gap_reduced<0||st.reduced<0)return result('unverified','lifecycle_state_missing');
+ if(s.restore_state)return capturedRestorations(h,s);
  const warning=s.net_mark<=-.07&&s.rs5<=-.03;
  if(st.pending>1e-12)return result('ineligible','pending_sell');
  if(st.gap_reduced>1e-12){
