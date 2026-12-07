@@ -317,17 +317,29 @@ function sourceTradeProjection(rows,referenceNav,openingCore,sideMetadata=[]){
 const guardTrialCapital=()=>{const x=Number(el('guardTradeCapital').value);return Number.isFinite(x)&&x>0?x:null};
 const guardExtraReasons={reversal_entry:'反轉進場',dynamic_weak:'反轉轉弱出場',a62_weak:'反轉轉弱出場',cycle_expiry:'反轉週期到期',a87_intraday_stop:'反轉盤中停損'};
 
-function guardLiveTradeRows(){
+function reconcileGuardLots(orders){
  const lots=new Map();
- return guardTradeOrders.map(o=>{
+ const trades=orders.map(o=>{
   const key=o.sleeve+':'+o.code,lot=lots.get(key);
   let pnl=null,pnlRate=null;
-  if(o.action==='BUY'&&o.shares>0&&Number.isFinite(o.gross)&&Number.isFinite(o.fee))lots.set(key,{q:(lot?.q||0)+o.shares,cost:(lot?.cost||0)+o.gross+o.fee});
+  if(o.action==='BUY'&&o.shares>0&&Number.isFinite(o.gross)&&Number.isFinite(o.fee)){
+   lots.set(key,{
+    q:(lot?.q||0)+o.shares,
+    cost:(lot?.cost||0)+o.gross+o.fee,
+    firstBuy:lot?.firstBuy??o
+   });
+  }
   if(o.action==='SELL'&&lot&&o.shares>0&&o.shares<=lot.q&&Number.isFinite(o.gross)&&Number.isFinite(o.fee)){
-   const cost=lot.cost*o.shares/lot.q;pnl=o.gross-o.fee-cost;pnlRate=cost>0?pnl/cost:null;lot.q-=o.shares;lot.cost-=cost;if(!lot.q)lots.delete(key);
+   const cost=lot.cost*o.shares/lot.q;
+   pnl=o.gross-o.fee-cost;pnlRate=cost>0?pnl/cost:null;lot.q-=o.shares;lot.cost-=cost;
+   if(!lot.q)lots.delete(key);
   }
   return {...o,source:'continuation',pnl,pnlRate};
  });
+ return {lots,trades};
+}
+function guardLiveTradeRows(){
+ return reconcileGuardLots(guardTradeOrders).trades;
 }
 function guardTradeFiltered(){
  const day=el('guardTradeDate').value,q=el('guardTradeSearch').value.trim(),year=el('guardTradeYear').value,month=el('guardTradeMonth').value,filter=el('guardTradeFilter').value,source=el('guardTradeSource').value;
@@ -430,11 +442,14 @@ async function guardActionBook(){
  el('guardActionCash').textContent='';el('guardActionNote').textContent='';
  el('guardActionTable').replaceChildren();el('guardActionKpis').replaceChildren();el('guardActionDownload').removeAttribute('href');
  try{
-  const [p,c]=await Promise.all([read('./action-plan.json'),read('../c26/data/forward-status.json')]);
+  const [p,c,book]=await Promise.all([read('./action-plan.json'),read('../c26/data/forward-status.json'),read('./integer-continuation.json').catch(()=>null)]);
   if(gen!==guardActionGen)return;
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   if(p.scope!=='conditional_action_plan'||p.status!=='conditional_actions_ready'||p.execution_ready!==false||p.orders_published!==false||p.signal_date!==c.full_market_last_verified||p.trade_date!==c.next_exchange_trade_date||p.source_sha256!==c.sha256_gzip||today>p.trade_date)throw Error(p.reason||'資料過期或未完成');
   const m=p.paths.find(x=>x.route==='OLHC');
+  const model=book?.status==='conditional_integer_ledger_ready'&&book.as_of===p.signal_date&&book.trade_date===p.trade_date&&book.source_sha256===p.source_sha256
+   ?book.models.find(x=>x.route===m.route&&x.as_of===p.signal_date):null;
+  const lots=model?reconcileGuardLots(model.orders.filter(o=>o.date<=p.signal_date)).lots:new Map();
   const sells=m.positions.filter(h=>h.action==='SELL_OPEN_IF_TRADABLE');
   const closes=m.positions.filter(h=>h.action==='SELL_STOP_OR_CLOSE_IF_TRADABLE');
   const holds=m.positions.filter(h=>['CORE_CONDITIONAL_HOLD','HOLD_WITH_STOP'].includes(h.action));
@@ -449,18 +464,35 @@ async function guardActionBook(){
   const label={CORE_CONDITIONAL_HOLD:'續抱（有條件）',HOLD_WITH_STOP:'續抱（有條件）',SELL_OPEN_IF_TRADABLE:'開盤可成交則賣',SELL_STOP_OR_CLOSE_IF_TRADABLE:'停損或到期收盤賣',SOURCE_HOLD_CORE_RISK_INCOMPLETE:'風控待核對',CORE_ACTION_REQUIRES_RECONCILIATION:'動作待核對'};
   const positions=[...m.positions].sort((a,b)=>Number(!a.action.startsWith('SELL'))-Number(!b.action.startsWith('SELL')));
   const views=positions.map(h=>{
-   const cost=h.entry_price>0?h.entry_price*1.0014275:null;
+   const lot=lots.get(h.sleeve+':'+h.code);
+   const matched=lot?.q===h.shares;
+   const first=matched?lot.firstBuy:null;
+   const cost=matched?lot.cost/lot.q:null;
+   const firstLabel=first?fmt(first.price)+'（'+first.date.slice(5)+'）':'首次買入待對帳';
+   const costLabel=cost?'含買費均成本 '+fmt(cost):'均成本待對帳';
+   const riskIncomplete=['SOURCE_HOLD_CORE_RISK_INCOMPLETE','CORE_ACTION_REQUIRES_RECONCILIATION'].includes(h.action);
+   const stopLabel=riskIncomplete?'基礎停損參考 ':'基礎停損 ';
    const pnl=mark=>cost&&mark>0?((mark*.9955725/cost-1)*100).toFixed(2)+'%':'—';
    const extra=h.core_preopen?.group_candidate?'\n群組條件成立減碼25%':h.sleeve==='recovery'&&h.next_holding_session?'\n第 '+h.next_holding_session+'/15 交易日':'';
-   return {code:h.code,method:h.action==='SELL_OPEN_IF_TRADABLE'?'SELL_OPEN':'SELL_STOP',level:h.base_stop,pnl,holding:true,row:[stockLabel(h.code)+'\n'+(h.sleeve==='core'?'核心':'新復甦')+'｜昨收 '+fmt(h.prior_close),label[h.action]||'待核對','—',fmt(h.entry_price)+(h.entry_date?'（'+h.entry_date.slice(5)+'）':'')+'\n估算均成本 '+fmt(cost),pnl(h.prior_close),Number.isSafeInteger(h.shares)?cashfmt(h.shares)+' 股':'待核對','基礎停損 '+fmt(h.base_stop)+'\n停利 依策略'+extra]};
+   return {code:h.code,method:h.action==='SELL_OPEN_IF_TRADABLE'?'SELL_OPEN':'SELL_STOP',level:h.base_stop,pnl,holding:true,row:[stockLabel(h.code)+'\n'+(h.sleeve==='core'?'核心':'新復甦')+'｜昨收 '+fmt(h.prior_close),label[h.action]||'待核對','—',firstLabel+'\n'+costLabel,pnl(h.prior_close),Number.isSafeInteger(h.shares)?cashfmt(h.shares)+' 股':'待核對',stopLabel+fmt(h.base_stop)+'\n停利 依策略'+extra]};
   });
   for(const h of [...p.core_candidates,...p.recovery_candidates])views.push({code:h.code,method:h.method||'BUY_OPEN',level:h.trigger,holding:false,row:[stockLabel(h.code),methods[h.method]||'條件候選',fmt(h.trigger),'—','—','待撮合','停損 '+fmt(h.stop)+'\n停利 依策略']});
-  auditTable('guardActionTable',['標的／行情','今日動作','買入觸發價','首次買入／均成本','估算淨損益','股數','停損／停利'],views.map(v=>v.row));
-  const btn=el('guardQuoteRefresh');btn.disabled=!views.length;el('guardQuoteStatus').textContent='Yahoo 分K｜僅觀察觸價，非成交';
+  auditTable('guardActionTable',['標的／行情','計畫日動作','買入觸發價','首次買入／均成本','估算淨損益','股數','停損／停利'],views.map(v=>v.row));
+  const btn=el('guardQuoteRefresh');
+  const marketClock=()=>new Date(Date.now()+28800000).toISOString().slice(0,16);
+  const marketOpen=()=>marketClock()>=p.trade_date+'T09:00';
+  btn.disabled=!views.length;
+  el('guardQuoteStatus').textContent='Yahoo 分K｜僅觀察觸價，非成交';
   clearTimeout(guardQuoteTimer);
   const refreshQuotes=async(force=false)=>{
    if(gen!==guardActionGen||btn.disabled||document.hidden)return;
-   clearTimeout(guardQuoteTimer);btn.disabled=true;let count=0;
+   clearTimeout(guardQuoteTimer);
+   if(!marketOpen()){
+    el('guardQuoteStatus').textContent='計畫日尚未開盤';
+    if(marketClock().slice(0,10)===p.trade_date)guardQuoteTimer=setTimeout(()=>refreshQuotes(true),60000);
+    return;
+   }
+   btn.disabled=true;let count=0;
    try{
     for(let k=0;k<views.length;k+=3){
      await Promise.all(views.slice(k,k+3).map(async(v,j)=>{
@@ -472,14 +504,15 @@ async function guardActionBook(){
       tr.cells[0].textContent=v.row[0]+(same?'\n'+(q.quote.official?'官方收盤 ':'現價 ')+fmt(q.quote.price)+'｜'+(q.quote.minute||''):'');
       tr.cells[1].textContent=v.row[1]+'\n'+(q.state==='pending'?'尚未開盤':q.state==='hit'?'Yahoo '+q.minute.slice(0,5)+' 觸價，成交待核':q.state==='missing'?'分K尚未取得':q.state==='not_seen'?'尚未觀察到觸價':'行情觀察中');
       if(same&&v.holding)tr.cells[4].textContent=v.pnl(q.quote.price);
-      count++;el('guardQuoteStatus').textContent='Yahoo '+count+'/'+views.length+' 檔｜非券商成交';
+      if(same)count++;
+      el('guardQuoteStatus').textContent='計畫日行情 '+count+'/'+views.length+' 檔｜含 Yahoo 與官方收盤資料';
      }));
      if(gen!==guardActionGen)return;
     }
    }finally{if(gen===guardActionGen){btn.disabled=!views.length;const now=new Date(Date.now()+28800000).toISOString();if(now.slice(0,10)===p.trade_date&&now.slice(11,16)>='09:00'&&now.slice(11,16)<'13:35')guardQuoteTimer=setTimeout(()=>refreshQuotes(true),60000)}}
   };
   btn.onclick=()=>refreshQuotes(true);refreshQuotes();
-  el('guardActionNote').textContent='群組減碼：至少50%核心市值的股票開盤較官方參考價跌1.5%以上；原本虧損且符合跳空條件者，再跌開盤價1%且保護價高於基礎停損時減碼25%。新復甦依市場失敗、名額、15交易日及停損規則退出。未成交不得假定成交。原反彈與整戶盤中撮合尚未完成驗收。均成本及淨損益依首次買價及費稅估算，不代表券商帳戶。';
+  el('guardActionNote').textContent='群組減碼：至少50%核心市值的股票開盤較官方參考價跌1.5%以上；原本虧損且符合跳空條件者，再跌開盤價1%且保護價高於基礎停損時減碼25%。新復甦依市場失敗、名額、15交易日及停損規則退出。未成交不得假定成交。原反彈與整戶盤中撮合尚未完成驗收。均成本以整數股模型的逐筆買入加權，部分賣出按均成本扣除，淨損益含費稅，不代表券商帳戶。';
   el('guardActionDownload').href=new URL('./action-plan.json',import.meta.url);
  }catch(e){if(gen!==guardActionGen)return;el('guardActionTitle').textContent='今日買賣動作｜未通過';el('guardActionStatus').textContent='最新計畫尚未通過：'+String(e.message);el('guardQuoteRefresh').disabled=true;}
 }
