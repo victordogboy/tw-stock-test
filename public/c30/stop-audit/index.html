@@ -234,7 +234,8 @@ async function run(kind){
 }
 function rows(tasks){return tasks.map(t=>{const v=metas.get(t.key)||{};return {...t,status:v.status||'pending',rows:v.rows||0,products:v.products??'',zero_volume_rows:v.zero_volume_rows??'',underlying_codes:v.underlying_codes??'',stocks:v.stocks??'',bytes:v.bytes||0,message:v.message||'',at:v.at||''}})}
 async function exportZip(kind){
- try{await ready;if(running||busy)return;const y=el(prefix+'Year').value;const tasks=kind==='adv'?[calendar,...recentTasks,...warmTasks()]:[calendar,...selectedFutures()];const status=rows(tasks);
+ try{await ready}catch(e){log('本機資料未就緒：'+String(e.message||e));return}if(running||busy)return;
+ try{const y=el(prefix+'Year').value;const tasks=kind==='adv'?[calendar,...recentTasks,...warmTasks()]:[calendar,...selectedFutures()];const status=rows(tasks);
  const n=status.reduce((s,x)=>s+x.bytes,0);if(kind==='future'&&y==='all'&&n>100*1024*1024){alert('全部年度超過100MB，請選擇單年度匯出，避免手機記憶體不足。');return}
  running=busy=true;for(const id of ['Adv','AdvWarm','Futures','ZipAdv','ZipYear'])el(prefix+id).disabled=true;
  const files=[['manifest.json',JSON.stringify({schema:'GuardB_PIT_ADV_raw_v1',kind,year:kind==='future'?y:null,scope:{start:min,end:max,adv_dates:recent},calendar_received:dates.length>0,eligibility_verified:false,adv_denominator_verified:false,source:'FinMind',tasks:status},null,2)],['download_status.csv',csv(status)],['README.txt','Raw FinMind evidence for the existing shared backtest database. No token. Zero-volume futures rows retained. Missing contracts are unknown, not ineligible. ADV uses frozen raw price inputs; adjusted data is comparison only. Monthly settlement mapping is not a verified listing calendar. Files ending .json.gz are gzip-compressed JSON.']];
