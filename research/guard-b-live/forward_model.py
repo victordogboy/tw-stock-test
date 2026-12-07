@@ -24,6 +24,7 @@ class MissingMinutes(ValueError):
         super().__init__(f"missing {len(self.tasks)} stock-day minute inputs")
 
 from recovery_timing import recovery_event_time
+from frozen_state import run_with_restore_state
 
 def run_model(z,source,events,limits,minutes,rules_path):
     """All price arrays end on the signal date. Source fills are original shadow orders.
@@ -71,7 +72,8 @@ def run_model(z,source,events,limits,minutes,rules_path):
     out=[];required_all=set()
     for route,s in SEEDS.items():
         context['inner_seed']=s['inner'];context['outer_seed']=SimpleNamespace(**s);context['outer_peak']=s['peak'];context['outer_mdd']=s['mdd']
-        rec,tx,ev,au,q,basis,pending,stage,restored,prevmark,gap_done,amplified,core_state=context['run_recent'](route,.15,0,True,True,'flat',**context['KW'],allocation=('held_rs',.055,1.,1.8))
+        result,restore_capture=run_with_restore_state(context['run_recent'],route,.15,0,True,True,'flat',**context['KW'],allocation=('held_rs',.055,1.,1.8))
+        rec,tx,ev,au,q,basis,pending,stage,restored,prevmark,gap_done,amplified,core_state=result
         cd=pd.DataFrame(rec,columns=['date','nav','cash','core_value','side_value','min_cash','core_names']).set_index('date');ct=pd.DataFrame(tx,columns=['date','code','action','shares','price','amount']);
         if (cd.min_cash<-1e-9).any():raise ValueError('negative core cash')
         qq=defaultdict(float);hs={};sg=[]
@@ -203,9 +205,12 @@ def run_model(z,source,events,limits,minutes,rules_path):
             required=[prevmark.get(c,np.nan),rs5[i,j],rs5[i-1,j],rr3[i,j],C[i,j],C[i-1,j],H[i,j],L[i,j],EMA[i,j],state['quantity'] if state else np.nan,state['basis'] if state else np.nan]
             if not state or not np.isfinite(required).all() or C[i-1,j]<=0 or abs(state['quantity']-hs[ds[-1]].get(c,0))>1e-9 or state['basis']<=0 or state['birth_index']<0 or state['birth_index']>i:
                 complete=False;continue
-            preopen_holdings.append(dict(code=c,net_mark=float(prevmark[c]),rs5=float(rs5[i,j]),rs5_decay=float(rs5[i,j]-rs5[i-1,j]),rr3=float(rr3[i,j]),prior_return=float(C[i,j]/C[i-1,j]-1),prior_location=float((C[i,j]-L[i,j])/(H[i,j]-L[i,j]) if H[i,j]>L[i,j] else 1.),close_below_ema=bool(C[i,j]<EMA[i,j]),entry_age_next=int(i+1-state['birth_index']),entry_date=h['last_buy_date'],entry_price=h['last_buy_price'],state=state))
+            restore_inputs=restore_capture['positions'][c].copy()
+            restore_inputs.update(prior_high=float(H[i,j]),prior_close=float(P[i,j]),last_session_index=int(i),inner_cash_at_close=restore_capture['inner_cash'],inner_nav_at_close=float(cd.nav.iloc[-1]),prior_outer_risk=float(df.risk.iloc[-1]),account_scale=float(scale),source='frozen_run_recent_readonly_capture_v1')
+            if restore_capture['last_index']!=i or abs(restore_capture['inner_cash']-float(cd.cash.iloc[-1]))>1e-9:raise ValueError('restoration snapshot cash/date mismatch')
+            preopen_holdings.append(dict(restore_state=restore_inputs,code=c,net_mark=float(prevmark[c]),rs5=float(rs5[i,j]),rs5_decay=float(rs5[i,j]-rs5[i-1,j]),rr3=float(rr3[i,j]),prior_return=float(C[i,j]/C[i-1,j]-1),prior_location=float((C[i,j]-L[i,j])/(H[i,j]-L[i,j]) if H[i,j]>L[i,j] else 1.),close_below_ema=bool(C[i,j]<EMA[i,j]),entry_age_next=int(i+1-state['birth_index']),entry_date=h['last_buy_date'],entry_price=h['last_buy_price'],state=state))
         complete=complete and len(preopen_holdings)==sum(h['sleeve']=='core' for h in rows[-1]['holdings'])
-        core_preopen_state=dict(date=ds[-1],simple_lifecycle=bool(simple),full_lifecycle=bool(complete),holdings=preopen_holdings,source='current_frozen_replay')
+        core_preopen_state=dict(date=ds[-1],simple_lifecycle=bool(simple),full_lifecycle=bool(complete),restore_state_schema=1,holdings=preopen_holdings,source='current_frozen_replay')
         out.append(dict(route=route,rows=rows,core_preopen_state=core_preopen_state,open_execution_evidence=open_execution_evidence,intraday_execution_evidence=intraday_execution_evidence,core_transactions=ctx,recovery_transactions=rc,recovery_exit_state=recovery_exit_state,guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12},outer_state=dict(nav=float(df.nav.iloc[-1]),cash=float(df.cash.iloc[-1]),risk=float(df.risk.iloc[-1]),recovery_names=len(pos),core_count=int(core_counts[route][-1])),next_recovery_candidates=[dict(code=c,allocation_fraction=float(e['allocation_fraction'])/4) for e in events if e['date']==ds[-1] and e['accepted'] for c in e['ranked']]))
     missing_minutes=required_all-set(minutes)
     if missing_minutes:raise MissingMinutes(missing_minutes)
