@@ -5,7 +5,7 @@ html,body{max-width:100%;overflow-x:hidden}main,section{width:100%;min-width:0;m
 </style><main><h1>C30-P3 十年回測資料缺口補齊器</h1><p>原台光電（2383）補檔工具 · 2016–2026 BacktestDB · 99 項缺口 · 修正版 P3.2</p><p>只更新原補檔工具，不修改 C30 或 A56 策略。79 項 FinMind；2018 年 20 筆分K走外部資料，6 筆優先。</p>
 <section id="gbPITPanel"><h2>最新任務｜Guard B 歷史股期股池＋ADV 分母驗證（修正版 V3｜233檔逐股下載）</h2>
 <p>不改策略參數。使用原頁 FinMind Token，與既有共用回測資料庫合併，保留舊任務及本機進度。</p>
-<h3>④ 最新｜Guard B 動態現股核心策略法人補件</h3><p>只下載原核心策略必要的法人寬表：外資、投信、自營商避險買賣股數。2015/12/21～2026/11/20，保留初始化資料。單日全市場查詢，伺服器保留四位數候選證券原始列，不補零；完成後仍需逐日核對候選股覆蓋率。既有 ADV、股期與28項復甦資料不用重抓。</p><label>核心補件年度 <select id="gbPITCoreYear"><option value="all">全部年度</option></select></label><button id="gbPITCore">開始／繼續動態現股法人補件</button><button id="gbPITZipCore">下載核心法人 ZIP（依年度）</button><p id="gbPITCoreStatus" aria-live="polite">讀取本機進度中</p><small>建議先選2026年確認可下載，再選其他年度；每完成一年即可匯出。全市場查詢需符合FinMind會員權限。ZIP內包含已取得資料與待補清單。</small><h3>③ 最新研究｜Guard B 歷史現股動態股池（28項）</h3><p>已利用共用資料庫完成十年復甦訊號研究。只補14檔候選股票缺少的官方參考價／漲跌停與還原日K；不需重抓ADV或股期。</p><button id="gbPITCash">開始／繼續動態現股28項補件</button><button id="gbPITZipCash">下載動態現股 ZIP</button><p id="gbPITCashStatus" aria-live="polite">讀取本機進度中</p><h3>① 優先：ADV 分母（2026/11/23～12/04）</h3><p>下載每日全市場原始與還原日K、成交股數、成交金額；研究端用原始233檔及原始篩選條件逐檔重算分母。完整歷史初始化優先沿用既有資料庫。暖機改為固定233檔逐股查詢一年日K，不再下載大量無關權證及全市場日行情；舊資料保留。</p>
+<h3>④ 最新｜Guard B 動態現股核心策略法人補件（高速版）</h3><p>只下載原核心策略必要的法人寬表：外資、投信、自營商避險買賣股數。2015/12/21～2026/11/20，保留初始化資料。單日全市場查詢，伺服器保留四位數候選證券原始列，不補零；完成後仍需逐日核對候選股覆蓋率。既有 ADV、股期與28項復甦資料不用重抓。</p><label>核心補件年度 <select id="gbPITCoreYear"><option value="all">全部年度</option></select></label><label>核心下載速度 <select id="gbPITCoreSpeed"><option value="1">單線（最穩定）</option><option value="2">雙線</option><option value="3" selected>三線（建議）</option><option value="4">四線（高速）</option></select></label><button id="gbPITCore">開始／繼續動態現股法人補件</button><p><small>核心下載可同時執行多筆，仍共用下方請求間隔設定（最低350ms）。上游連續暫時異常自動降速，429或權限問題即暫停，不繞過限額。舊下載進度保留。</small></p><button id="gbPITZipCore">下載核心法人 ZIP（依年度）</button><p id="gbPITCoreStatus" aria-live="polite">讀取本機進度中</p><small>建議先選2026年確認可下載，再選其他年度；每完成一年即可匯出。全市場查詢需符合FinMind會員權限。ZIP內包含已取得資料與待補清單。</small><h3>③ 最新研究｜Guard B 歷史現股動態股池（28項）</h3><p>已利用共用資料庫完成十年復甦訊號研究。只補14檔候選股票缺少的官方參考價／漲跌停與還原日K；不需重抓ADV或股期。</p><button id="gbPITCash">開始／繼續動態現股28項補件</button><button id="gbPITZipCash">下載動態現股 ZIP</button><p id="gbPITCashStatus" aria-live="polite">讀取本機進度中</p><h3>① 優先：ADV 分母（2026/11/23～12/04）</h3><p>下載每日全市場原始與還原日K、成交股數、成交金額；研究端用原始233檔及原始篩選條件逐檔重算分母。完整歷史初始化優先沿用既有資料庫。暖機改為固定233檔逐股查詢一年日K，不再下載大量無關權證及全市場日行情；舊資料保留。</p>
 <button id="gbPITAdv">開始／繼續 ADV 補件</button><button id="gbPITAdvWarm">補充 ADV 暖機日K（233檔逐股下載）</button>
 <h3>② 歷史股期原始證據（2015/01/01～2026/12/04）</h3>
 <p>每日全商品期貨行情（含零成交契約）、商品代號總覽。結算價改為獨立下載每月第三個星期三（休市順延至下一交易日）的樣本，供標的代號對照；並非完整結算事件清單。資料是歷史資格重建證據，並非已驗證的掛牌資格。未列契約不得直接判定為未掛牌。</p>
@@ -229,20 +229,55 @@ async function fetchTask(t,token){
 async function run(kind){
  try{await ready}catch{return}if(running||busy){alert('已有下載任務執行中');return}
  const token=el('token').value.trim();if(!token){alert('請先在本頁下方輸入 FinMind Token');return}
- running=busy=true;stop=false;tryWake();for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash','Core','ZipCore'])el(prefix+id).disabled=true;el(prefix+'Stop').disabled=false;
+ running=busy=true;stop=false;tryWake();for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash','Core','ZipCore'])el(prefix+id).disabled=true;el(prefix+'Stop').disabled=false;el(prefix+'CoreSpeed').disabled=true;
  try{
  if(!got(calendar))await fetchTask(calendar,token);
  if(stop)return;
  const tasks=kind==='adv'?recentTasks:kind==='warm'?warmTasks():kind==='settle'?selectedSettlements():kind==='cash'?cashTasks:kind==='core'?selectedCore():selectedFutures().filter(t=>t.dataset!==settleDS), queue=tasks.filter(t=>!got(t));
  const pr=el(prefix+'Progress');pr.max=Math.max(1,queue.length);pr.value=0;let count=0,consecutive=0;
- for(const t of queue){if(stop)break;
- try{for(let attempt=0;;attempt++){try{await fetchTask(t,token);break}catch(e){if(stop||attempt>=2||!/HTTP (502|503|504)|timeout|network|Failed to fetch/i.test(String(e.message||e)))throw e;log('暫時連線異常，自動重試 '+(attempt+1)+'/2');await new Promise(r=>setTimeout(r,3000*(attempt+1)))}}consecutive=0}
- catch(e){const message=String(e.message||e).split(token).join('[已遮蔽]');await putMeta({...t,status:'error',message,at:new Date().toISOString()});log(t.dataset+' '+(t.code||t.start)+'：'+message);consecutive++;if(/HTTP (401|402|403|429|404|405)|非 JSON|QuotaExceeded/i.test(message)||(consecutive>=3&&kind!=='settle')){stop=true;log('已暫停：權限、限額、連續錯誤或儲存限制，請先匯出再重試。')}}
- pr.value=++count;render();if(!stop)await new Promise(r=>setTimeout(r,Math.max(100,Math.min(60000,1000*(Number(el('delay').value)||1)))));
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ const concurrency=kind==='core'?Math.max(1,Math.min(4,Number(el(prefix+'CoreSpeed').value)||3)):1;
+ // Global spacing between request starts, including retries. No quota bypass.
+ const spacing=kind==='core'?Math.max(350,Math.min(60000,1000*(Number(el('delay').value)||1))):Math.max(100,Math.min(60000,1000*(Number(el('delay').value)||1)));
+ let cursor=0,nextStart=0,gate=Promise.resolve(),cooldownUntil=0,activeLimit=concurrency,transientFailures=0;
+ function acquire(){const turn=gate.then(async()=>{while(!stop){const wait=Math.max(nextStart,cooldownUntil)-Date.now();if(wait<=0){nextStart=Date.now()+spacing;return true}await sleep(Math.min(wait,250))}return false});gate=turn.catch(()=>{});return turn}
+ async function worker(id){
+ while(!stop&&cursor<queue.length){
+ if(id>=activeLimit)return;
+ const t=queue[cursor++];
+ try{
+ let done=false;
+ for(let attempt=0;;attempt++){
+ if(!await acquire())break;
+ try{await fetchTask(t,token);done=true;break}
+ catch(e){
+ const msg=String(e.message||e);
+ if(stop||attempt>=2||!/HTTP (502|503|504)|timeout|network|Failed to fetch/i.test(msg))throw e;
+ transientFailures++;
+ if(kind==='core'&&transientFailures>=2&&activeLimit>1){activeLimit=1;log('上游不穩，自動降為單線下載；已取得資料保留')}
+ cooldownUntil=Math.max(cooldownUntil,Date.now()+3000*(attempt+1));
+ log('暫時連線異常，自動重試 '+(attempt+1)+'/2');
  }
+ }
+ if(done){consecutive=0;transientFailures=0}
+ }catch(e){
+ const message=String(e.message||e).split(token).join('[已遮蔽]');
+ if(/HTTP (401|402|403|429|404|405)|非 JSON|QuotaExceeded/i.test(message)){stop=true;log('已暫停：權限、限額或儲存限制；已完成資料保留')}
+ await putMeta({...t,status:'error',message,at:new Date().toISOString()});
+ log(t.dataset+' '+(t.code||t.start)+'：'+message);
+ consecutive++;
+ if(consecutive>=3&&kind!=='settle'){stop=true;log('連續錯誤，已暫停')}
+ }
+ pr.value=++count;render();
+ if(kind!=='core'&&!stop)await sleep(spacing);
+ }
+ }
+ log('本輪 '+queue.length+' 項；並行 '+concurrency+'；請求起始間隔至少 '+spacing+' ms');
+ const results=await Promise.allSettled(Array.from({length:concurrency},(_,id)=>worker(id)));
+ for(const result of results){if(result.status==='rejected'){stop=true;log('下載工作異常：'+String(result.reason?.message||result.reason).split(token).join('[已遮蔽]'))}}
  log(stop?'已暫停，既有資料已保留':'本輪完成，請匯出 ZIP；失敗項仍列待補');
  }catch(e){log('停止：'+String(e.message||e).split(token).join('[已遮蔽]'))}
- finally{running=busy=false;releaseWake();for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash','Core','ZipCore'])el(prefix+id).disabled=false;el(prefix+'Stop').disabled=true;render()}
+ finally{running=busy=false;releaseWake();for(const id of ['Adv','AdvWarm','Futures','Settle','ZipAdv','ZipYear','Cash','ZipCash','Core','ZipCore'])el(prefix+id).disabled=false;el(prefix+'Stop').disabled=true;el(prefix+'CoreSpeed').disabled=false;render()}
 }
 function rows(tasks){return tasks.map(t=>{const v=metas.get(t.key)||{};return {...t,status:v.status||'pending',rows:v.rows||0,products:v.products??'',zero_volume_rows:v.zero_volume_rows??'',underlying_codes:v.underlying_codes??'',stocks:v.stocks??'',upstream_rows:v.upstream_rows??'',valid_days:v.valid_days??'',missing_dates:(v.missing_dates||[]).join(';'),bytes:v.bytes||0,message:v.message||'',at:v.at||''}})}
 async function exportZip(kind){
