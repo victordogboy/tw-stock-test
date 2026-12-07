@@ -125,6 +125,8 @@ def main():
                                    side=action,type='OPEN' if minute==0 else 'INTRADAY',minute=int(minute),
                                    price=float(price),quantity=float(qty),filled=True,reason='reversal'))
         plan['shadow_orders']=sorted(orders,key=lambda o:o['date'])
+        from guard_reversal_source import reversal_source
+        plan['guard_reversal_source']=reversal_source(kernel.get('guard_reversal_source'))
         from continuation_plan import attach_holding_costs
         attach_holding_costs(plan,result['positions'],plan['shadow_orders'],report['signal_date'])
         # Separate Guard B source contract; a failed contract must not change C31 readiness.
