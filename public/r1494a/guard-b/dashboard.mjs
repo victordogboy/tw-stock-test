@@ -227,6 +227,7 @@ async function guardFrozenBook(){
  }catch{for(const id of ['guardFrozenStatus','guardFrozenOrdersStatus','guardFrozenDailyStatus'])el(id).textContent='接續帳本尚未取得；不能推定持股。';}
 }
 auditPanel('guardPlan','<h2>最新策略與成交核對</h2><p id="guardAutoStatus" aria-live="polite">核對中…</p><p id="guardAutoDates"></p><p id="guardAutoIssues"></p><details><summary>初始接續稽核（歷史）</summary><p id="guardMinuteStatus"></p><a id="guardAutoDownload" download>下載初始稽核 JSON</a></details>');
+el('guardPlan').append(el('guardAutoStatus').closest('.panel'));
 auditPanel('guardOrders','<h2>12/2 原始核心候選觸價稽核</h2><p>八檔候選不等於八筆實際委託。無來源委託者不可視為已成交。</p><div class="scroll"><table id="guardCandidateAudit"></table></div>');
 const guardIssueNames={
  invalid_checkpoint:'接續點格式異常',invalid_market_calendar:'交易日曆異常',private_market_cache_not_verified:'私有行情快取尚未驗證',
