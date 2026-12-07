@@ -1,5 +1,5 @@
 import unittest
-from forward_model import recovery_event_time
+from recovery_timing import recovery_event_time
 
 def price_at(path,t):
     k=min(2,int(t))
