@@ -16,3 +16,16 @@ test('stale source, invalid account and execution flags are rejected',()=>{
  const a=structuredClone(p);a.paths[0].rows.at(-1).estimated_cash+=100;
  assert.throws(()=>buildNextSession(a,c,r));
 });
+
+test('positive original reversal screen cannot be represented as no new entry signal',()=>{
+ if(p.signal_date!==c.full_market_last_verified||p.source_sha256!==c.sha256_gzip)return;
+ const a=structuredClone(p);
+ a.next_core_source.reversal_watch=false;
+ a.next_core_source.reversal_source_screen={schema:1,scope:'pending_session_source_reversal_screen',status:'screen_available',exact_entry_verified:false,execution_ready:false,orders_published:false,opening_screen:false,intraday_screen:true};
+ const n=buildNextSession(a,c,r);
+ assert.equal(n.original_reversal_watch,true);assert.equal(n.no_new_entry_signal,false);assert.equal(n.original_reversal_screen.exact_entry_verified,false);
+ a.next_core_source.reversal_source_screen.execution_ready=true;
+ const bad=buildNextSession(a,c,r);assert.equal(bad.original_reversal_screen.status,'unverified');
+ delete a.next_core_source.reversal_source_screen;
+ assert.equal(buildNextSession(a,c,r).original_reversal_screen.status,'unverified');
+});
