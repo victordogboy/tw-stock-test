@@ -63,11 +63,11 @@ jobs:
           const guardPath='public/r1494a/guard-b/original-forward.json';
           let guard=null;
           try { guard=readJson(guardPath); } catch {}
-          const guardCurrent=guard?.scope==='frozen_order_conditional_replay'&&guard?.signal_date===coverage.full_market_last_verified&&guard?.trade_date===coverage.next_exchange_trade_date&&guard?.source_sha256===coverage.sha256_gzip&&guard?.original_checkpoint_parity===true&&guard?.paths?.length===2&&guard.paths.every(x=>Array.isArray(x.recovery_exit_state)&&x.core_preopen_state?.full_lifecycle===true&&x.core_preopen_state?.restore_state_schema===1&&x.core_preopen_state.holdings.every(h=>h.restore_state?.source==='frozen_run_recent_readonly_capture_v1'))&&Array.isArray(guard.fill_limit_evidence);
+          const guardCurrent=guard?.scope==='frozen_order_conditional_replay'&&guard?.signal_date===coverage.full_market_last_verified&&guard?.trade_date===coverage.next_exchange_trade_date&&guard?.source_sha256===coverage.sha256_gzip&&guard?.original_checkpoint_parity===true&&guard?.paths?.length===2&&guard.paths.every(x=>Array.isArray(x.recovery_exit_state)&&x.core_preopen_state?.full_lifecycle===true&&x.core_preopen_state?.restore_state_schema===1&&x.core_preopen_state.holdings.every(h=>h.restore_state?.source==='frozen_run_recent_readonly_capture_v1'))&&Array.isArray(guard.fill_limit_evidence)&&guard.next_core_source?.reversal_source_screen?.status==='screen_available';
           let decision=refreshDecision({event:process.env.EVENT_NAME,cron:process.env.CRON,queue,status,c30,c31});
           // Guard B has its own retry requirement even when the other accounts are current.
           // Retry the expensive conditional replay once per scheduled hour, not every 15 minutes.
-          const guardSourceCurrent=c31Plan.checkpoint_plan?.guard_b_source_state?.status==='shadow_state_reconciled'&&c31Plan.checkpoint_plan.guard_b_source_state.signal_date===coverage.full_market_last_verified;
+          const guardSourceCurrent=c31Plan.checkpoint_plan?.guard_b_source_state?.status==='shadow_state_reconciled'&&c31Plan.checkpoint_plan.guard_b_source_state.signal_date===coverage.full_market_last_verified&&c31Plan.checkpoint_plan.guard_reversal_source?.status==='screen_available';
           if(!decision.proceed&&(!guardCurrent||!guardSourceCurrent)&&process.env.CRON==='7,22,37,52 * * * *'&&new Date().getUTCMinutes()<15&&coverage.full_market_last_verified>='2026-12-04')
             decision={...decision,proceed:true,reason:'guard_b_original_replay_pending'};
           console.log('A56_REFRESH_DECISION',JSON.stringify(decision));
@@ -174,7 +174,7 @@ jobs:
           const coverage=read('public/r1494a/c26/data/forward-status.json');
           process.exit(process.env.GITHUB_EVENT_NAME==='schedule' && (coverage.full_market_last_verified<='2026-12-01'||fs.existsSync('public/r1494a/c31/plans/2026-12-02.json')) && plan.signal_date===coverage.full_market_last_verified &&
             plan.trade_date===coverage.next_exchange_trade_date &&
-            ((plan.status==='checkpoint_plan_ready' && plan.checkpoint_plan?.mode==='rebased_checkpoint_v1' && plan.checkpoint_plan?.holding_cost_schema===1 && plan.checkpoint_plan?.guard_b_source_state?.status==='shadow_state_reconciled') ||
+            ((plan.status==='checkpoint_plan_ready' && plan.checkpoint_plan?.mode==='rebased_checkpoint_v1' && plan.checkpoint_plan?.holding_cost_schema===1 && plan.checkpoint_plan?.guard_b_source_state?.status==='shadow_state_reconciled' && plan.checkpoint_plan?.guard_reversal_source?.status==='screen_available') ||
              (plan.status==='verified_no_orders' && Array.isArray(plan.orders) && plan.orders.length===0) ||
              (plan.status==='verified_sizing_inputs' && Array.isArray(plan.orders) && plan.orders.length>0 && plan.account?.as_of===plan.signal_date)) ? 0 : 1);
           JS
@@ -221,7 +221,7 @@ jobs:
           const path='public/r1494a/guard-b/original-forward.json';
           const c=JSON.parse(fs.readFileSync('public/r1494a/c26/data/forward-status.json'));
           const p=fs.existsSync(path)?JSON.parse(fs.readFileSync(path)):null;
-          process.exit(p?.signal_date===c.full_market_last_verified&&p?.trade_date===c.next_exchange_trade_date&&p?.source_sha256===c.sha256_gzip&&p?.original_checkpoint_parity===true&&p.paths?.every(x=>Array.isArray(x.recovery_exit_state)&&x.core_preopen_state?.full_lifecycle===true&&x.core_preopen_state?.restore_state_schema===1&&x.core_preopen_state.holdings.every(h=>h.restore_state?.source==='frozen_run_recent_readonly_capture_v1'))&&Array.isArray(p.fill_limit_evidence)?0:1);
+          process.exit(p?.signal_date===c.full_market_last_verified&&p?.trade_date===c.next_exchange_trade_date&&p?.source_sha256===c.sha256_gzip&&p?.original_checkpoint_parity===true&&p.paths?.every(x=>Array.isArray(x.recovery_exit_state)&&x.core_preopen_state?.full_lifecycle===true&&x.core_preopen_state?.restore_state_schema===1&&x.core_preopen_state.holdings.every(h=>h.restore_state?.source==='frozen_run_recent_readonly_capture_v1'))&&Array.isArray(p.fill_limit_evidence)&&p.next_core_source?.reversal_source_screen?.status==='screen_available'?0:1);
           JS
           then
             echo 'Guard B original model already checked'
