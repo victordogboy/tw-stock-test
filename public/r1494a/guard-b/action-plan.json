@@ -30,17 +30,17 @@
       "allocation": {
         "scope": "prior_close_indicative_not_next_open_order",
         "outer_risk_fraction": 0.1914428182269677,
-        "outer_cash_fraction": 0.19517603455831076,
-        "actual_core_fraction": 0.05051314371832757,
-        "actual_recovery_fraction": 0.6133811472147217,
-        "inner_core_fraction": 0.26385499433277776,
+        "outer_cash_fraction": 0.19517603455831073,
+        "actual_core_fraction": 0.050513143718327644,
+        "actual_recovery_fraction": 0.6133811472147216,
+        "inner_core_fraction": 0.26385499433277815,
         "source_inner_target": 0.3,
         "source_outer_target": 1,
         "guard06_cap": 1,
         "guard10_floor": 0,
         "coexistence_reserve": 0.05,
-        "indicative_outer_target": 0.3366188527852783,
-        "indicative_stock_target": 0.10098565583558348,
+        "indicative_outer_target": 0.3366188527852784,
+        "indicative_stock_target": 0.10098565583558353,
         "integer_core_fraction": 0.05036863825049701,
         "integer_recovery_fraction": 0.6130851596613579,
         "integer_cash_fraction": 0.3365462020881452,
@@ -67,7 +67,7 @@
             "relative_strength5": 0.06609507510948365,
             "relative_strength5_change": -0.079443182388382,
             "prior_return": -0.0896738941705516,
-            "core_value_weight": 0.32636122883991237,
+            "core_value_weight": 0.32636122883991286,
             "warning_candidate": false,
             "early_loss_candidate": false,
             "tail_candidate": true,
@@ -108,9 +108,9 @@
             "rs5_decay": -0.079443182388382,
             "prior_return": -0.0896738941705516,
             "entry_age_next": 4,
-            "weight": 0.016485531656480486,
+            "weight": 0.016485531656480534,
             "basis": 74.3059205,
-            "quantity": 0.0750027146848666,
+            "quantity": 0.07500271468486681,
             "pending": 0,
             "stage": false,
             "block": false,
@@ -119,24 +119,41 @@
             "restored": 0,
             "amplified": false,
             "cycle_risk": [
-              0.0750027146848666,
-              5.57314575465788,
-              7.430861006210507,
-              7.430861006210507,
-              1.7647161292469984
+              0.07500271468486681,
+              5.5731457546578955,
+              7.430861006210527,
+              7.430861006210527,
+              1.764716129247003
             ]
           },
           "restoration": {
             "scope": "frozen_core_restore_eligibility",
             "execution_ready": false,
             "orders_published": false,
-            "status": "ineligible",
-            "reason": "prior_close_below_reduction_price",
             "kind": "temporary_group_restore",
-            "prior_sale_date": "2026-12-07",
             "prior_sale_price": 70.9,
             "prior_close": 67,
-            "remaining_reduced_inner_units": 0.025000904894955534
+            "remaining_reduced_inner_units": 0.025000904894955604,
+            "status": "ineligible",
+            "reason": "prior_close_below_reduction_price",
+            "branches": [
+              {
+                "kind": "temporary_group_restore",
+                "prior_sale_price": 70.9,
+                "prior_close": 67,
+                "remaining_reduced_inner_units": 0.025000904894955604,
+                "status": "ineligible",
+                "reason": "prior_close_below_reduction_price"
+              }
+            ],
+            "quantity_basis": {
+              "source": "frozen_run_recent_readonly_capture_v1",
+              "inner_target_quantity": 0.10000361957982241,
+              "inner_current_quantity": 0.07500271468486681,
+              "inner_cash_at_close": 42.95871446550431,
+              "inner_units_to_prior_risk_equivalent_shares": 10089.052804695888,
+              "requires_cash_at_event": true
+            }
           }
         },
         {
@@ -159,7 +176,7 @@
             "relative_strength5": 0.007653863941913808,
             "relative_strength5_change": 0.08774363173826305,
             "prior_return": -0.0279627163781625,
-            "core_value_weight": 0.448637741302052,
+            "core_value_weight": 0.44863774130205125,
             "warning_candidate": false,
             "early_loss_candidate": false,
             "tail_candidate": false,
@@ -223,7 +240,16 @@
             "execution_ready": false,
             "orders_published": false,
             "status": "none",
-            "reason": "no_restore_inventory"
+            "reason": "no_restore_inventory",
+            "branches": [],
+            "quantity_basis": {
+              "source": "frozen_run_recent_readonly_capture_v1",
+              "inner_target_quantity": 0.018925883688883573,
+              "inner_current_quantity": 0.018925883688883573,
+              "inner_cash_at_close": 42.95871446550431,
+              "inner_units_to_prior_risk_equivalent_shares": 10089.052804695888,
+              "requires_cash_at_event": true
+            }
           }
         },
         {
@@ -246,7 +272,7 @@
             "relative_strength5": 0.008473175843527803,
             "relative_strength5_change": 0.08458344835334752,
             "prior_return": 0,
-            "core_value_weight": 0.22500102985803563,
+            "core_value_weight": 0.2250010298580359,
             "warning_candidate": false,
             "early_loss_candidate": false,
             "tail_candidate": false,
@@ -284,9 +310,9 @@
             "rs5_decay": 0.08458344835334752,
             "prior_return": 0,
             "entry_age_next": 4,
-            "weight": 0.011365509357990666,
+            "weight": 0.011365509357990697,
             "basis": 30.107665466130506,
-            "quantity": 0.11266593146280801,
+            "quantity": 0.11266593146280832,
             "pending": 0,
             "stage": false,
             "block": false,
@@ -295,10 +321,10 @@
             "restored": 0,
             "amplified": false,
             "cycle_risk": [
-              0.11266593146280801,
-              3.392108173912211,
-              3.392108173912211,
-              3.392108173912211,
+              0.11266593146280832,
+              3.3921081739122205,
+              3.3921081739122205,
+              3.3921081739122205,
               0
             ]
           },
@@ -307,7 +333,16 @@
             "execution_ready": false,
             "orders_published": false,
             "status": "none",
-            "reason": "no_restore_inventory"
+            "reason": "no_restore_inventory",
+            "branches": [],
+            "quantity_basis": {
+              "source": "frozen_run_recent_readonly_capture_v1",
+              "inner_target_quantity": 0.11266593146280832,
+              "inner_current_quantity": 0.11266593146280832,
+              "inner_cash_at_close": 42.95871446550431,
+              "inner_units_to_prior_risk_equivalent_shares": 10089.052804695888,
+              "requires_cash_at_event": true
+            }
           }
         },
         {
@@ -414,11 +449,11 @@
       "model_nav": 3075390.8658325,
       "allocation": {
         "scope": "prior_close_indicative_not_next_open_order",
-        "outer_risk_fraction": 0.19144214637386545,
-        "outer_cash_fraction": 0.1951767140826581,
-        "actual_core_fraction": 0.05051296644653109,
+        "outer_risk_fraction": 0.19144214637386547,
+        "outer_cash_fraction": 0.19517671408265808,
+        "actual_core_fraction": 0.05051296644653116,
         "actual_recovery_fraction": 0.6133811395434764,
-        "inner_core_fraction": 0.2638549943327778,
+        "inner_core_fraction": 0.26385499433277815,
         "source_inner_target": 0.3,
         "source_outer_target": 1,
         "guard06_cap": 1,
@@ -452,7 +487,7 @@
             "relative_strength5": 0.06609507510948365,
             "relative_strength5_change": -0.079443182388382,
             "prior_return": -0.0896738941705516,
-            "core_value_weight": 0.3263612288399124,
+            "core_value_weight": 0.3263612288399128,
             "warning_candidate": false,
             "early_loss_candidate": false,
             "tail_candidate": true,
@@ -493,9 +528,9 @@
             "rs5_decay": -0.079443182388382,
             "prior_return": -0.0896738941705516,
             "entry_age_next": 4,
-            "weight": 0.01648547380183915,
+            "weight": 0.016485473801839193,
             "basis": 74.3059205,
-            "quantity": 0.07446064738672555,
+            "quantity": 0.07446064738672574,
             "pending": 0,
             "stage": false,
             "block": false,
@@ -504,24 +539,41 @@
             "restored": 0,
             "amplified": false,
             "cycle_risk": [
-              0.07446064738672555,
-              5.532866945096561,
-              7.377155926795415,
-              7.377155926795415,
-              1.7519619921709455
+              0.07446064738672574,
+              5.5328669450965755,
+              7.377155926795434,
+              7.377155926795434,
+              1.7519619921709502
             ]
           },
           "restoration": {
             "scope": "frozen_core_restore_eligibility",
             "execution_ready": false,
             "orders_published": false,
-            "status": "ineligible",
-            "reason": "prior_close_below_reduction_price",
             "kind": "temporary_group_restore",
-            "prior_sale_date": "2026-12-07",
             "prior_sale_price": 70.9,
             "prior_close": 67,
-            "remaining_reduced_inner_units": 0.024820215795575182
+            "remaining_reduced_inner_units": 0.024820215795575248,
+            "status": "ineligible",
+            "reason": "prior_close_below_reduction_price",
+            "branches": [
+              {
+                "kind": "temporary_group_restore",
+                "prior_sale_price": 70.9,
+                "prior_close": 67,
+                "remaining_reduced_inner_units": 0.024820215795575248,
+                "status": "ineligible",
+                "reason": "prior_close_below_reduction_price"
+              }
+            ],
+            "quantity_basis": {
+              "source": "frozen_run_recent_readonly_capture_v1",
+              "inner_target_quantity": 0.09928086318230099,
+              "inner_current_quantity": 0.07446064738672574,
+              "inner_cash_at_close": 42.64823884632477,
+              "inner_units_to_prior_risk_equivalent_shares": 10162.46472965768,
+              "requires_cash_at_event": true
+            }
           }
         },
         {
@@ -544,7 +596,7 @@
             "relative_strength5": 0.007653863941913808,
             "relative_strength5_change": 0.08774363173826305,
             "prior_return": -0.0279627163781625,
-            "core_value_weight": 0.44863774130205203,
+            "core_value_weight": 0.44863774130205136,
             "warning_candidate": false,
             "early_loss_candidate": false,
             "tail_candidate": false,
@@ -585,7 +637,7 @@
             "rs5_decay": 0.08774363173826305,
             "prior_return": -0.0279627163781625,
             "entry_age_next": 4,
-            "weight": 0.02266202317303805,
+            "weight": 0.022662023173038046,
             "basis": 392.55958,
             "quantity": 0.01878910060470762,
             "pending": 0,
@@ -608,7 +660,16 @@
             "execution_ready": false,
             "orders_published": false,
             "status": "none",
-            "reason": "no_restore_inventory"
+            "reason": "no_restore_inventory",
+            "branches": [],
+            "quantity_basis": {
+              "source": "frozen_run_recent_readonly_capture_v1",
+              "inner_target_quantity": 0.01878910060470762,
+              "inner_current_quantity": 0.01878910060470762,
+              "inner_cash_at_close": 42.64823884632477,
+              "inner_units_to_prior_risk_equivalent_shares": 10162.46472965768,
+              "requires_cash_at_event": true
+            }
           }
         },
         {
@@ -627,11 +688,11 @@
           "coverage": "frozen_core_lifecycle_snapshot",
           "stop_order": "FROZEN_CORE_INTRADAY_SEQUENCE_REQUIRED",
           "core_preopen": {
-            "prior_net_return": 0.0168126256563772,
+            "prior_net_return": 0.016812625656377422,
             "relative_strength5": 0.008473175843527803,
             "relative_strength5_change": 0.08458344835334752,
             "prior_return": 0,
-            "core_value_weight": 0.22500102985803563,
+            "core_value_weight": 0.22500102985803588,
             "warning_candidate": false,
             "early_loss_candidate": false,
             "tail_candidate": false,
@@ -664,14 +725,14 @@
             "source": "current_frozen_replay"
           },
           "risk_seed": {
-            "net_mark": 0.0168126256563772,
+            "net_mark": 0.016812625656377422,
             "rs5": 0.008473175843527803,
             "rs5_decay": 0.08458344835334752,
             "prior_return": 0,
             "entry_age_next": 4,
-            "weight": 0.011365469471653894,
+            "weight": 0.011365469471653922,
             "basis": 30.10766546613051,
-            "quantity": 0.11185166070851338,
+            "quantity": 0.1118516607085137,
             "pending": 0,
             "stage": false,
             "block": false,
@@ -680,10 +741,10 @@
             "restored": 0,
             "amplified": false,
             "cycle_risk": [
-              0.11185166070851338,
-              3.367592382443055,
-              3.367592382443055,
-              3.367592382443055,
+              0.1118516607085137,
+              3.3675923824430645,
+              3.3675923824430645,
+              3.3675923824430645,
               0
             ]
           },
@@ -692,7 +753,16 @@
             "execution_ready": false,
             "orders_published": false,
             "status": "none",
-            "reason": "no_restore_inventory"
+            "reason": "no_restore_inventory",
+            "branches": [],
+            "quantity_basis": {
+              "source": "frozen_run_recent_readonly_capture_v1",
+              "inner_target_quantity": 0.1118516607085137,
+              "inner_current_quantity": 0.1118516607085137,
+              "inner_cash_at_close": 42.64823884632477,
+              "inner_units_to_prior_risk_equivalent_shares": 10162.46472965768,
+              "requires_cash_at_event": true
+            }
           }
         },
         {
