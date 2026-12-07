@@ -444,7 +444,7 @@ async function guardActionBook(){
  el('guardActionCash').textContent='';el('guardActionNote').textContent='';
  el('guardActionTable').replaceChildren();el('guardActionKpis').replaceChildren();el('guardActionDownload').removeAttribute('href');
  try{
-  const [p,c,book]=await Promise.all([read('./action-plan.json'),read('../c26/data/forward-status.json'),read('./integer-continuation.json').catch(()=>null)]);
+  const [p,c,book,next]=await Promise.all([read('./action-plan.json'),read('../c26/data/forward-status.json'),read('./integer-continuation.json').catch(()=>null),read('./next-session.json').catch(()=>null)]);
   if(gen!==guardActionGen)return;
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   if(p.scope!=='conditional_action_plan'||p.status!=='conditional_actions_ready'||p.execution_ready!==false||p.orders_published!==false||p.signal_date!==c.full_market_last_verified||p.trade_date!==c.next_exchange_trade_date||p.source_sha256!==c.sha256_gzip||today>p.trade_date)throw Error(p.reason||'資料過期或未完成');
@@ -477,19 +477,28 @@ async function guardActionBook(){
    const stopLabel=riskIncomplete?'基礎停損觀察價 ':'基礎停損 ';
    const actionLabel=label[h.action]||'待核對';
    const guards=h.core_preopen?.guards;
-   const branchText=guards?Object.entries(guards).filter(([key,value])=>['warning_partial','early_gap','tail','group'].includes(key)&&value).map(([,value])=>'觸發才減碼 '+Math.round(value.fraction*100)+'%｜'+value.requires).join('\n'):'';
+   const branchText=guards?Object.entries(guards).filter(([key,value])=>['warning_partial','early_gap','tail','group'].includes(key)&&value).map(([key,value])=>{
+     const formulas={warning_partial:'含費均成本×0.92÷賣出淨收係數',early_gap:'min(官方參考價×0.96, 含費均成本×0.92÷賣出淨收係數)',tail:'min(含費均成本×0.90÷賣出淨收係數, 官方跌停價×1.01)',group:'開盤價×0.99'};
+     return '觸發才減碼 '+Math.round(value.fraction*100)+'%（按目前股數約 '+Math.round(h.shares*value.fraction)+' 股，非委託股數）｜'+value.requires+'｜原始價位公式：'+formulas[key];
+   }).join('\n'):'';
    const actionText=guards
     ? [actionLabel,'盤前｜沒有固定開盤賣單；先按模型續抱 '+h.shares+' 股',
      branchText||'目前無額外的盤前減碼訊號',
-     '開盤後須取得官方參考價與時序，才可確定賣出價及股數'].filter(Boolean).join('\n')
+     '基礎停損：'+fmt(h.base_stop)+' 元；若先觸發減碼，剩餘股數及後續風控須依時序重算',
+     '開盤後須取得官方參考價與時序；尚未驗證整戶盤中執行，不可視為正式委託'].filter(Boolean).join('\n')
     :riskIncomplete
     ? [actionLabel,h.source_method==='HOLD'?'盤前｜沒有已確認的固定開盤賣單':'盤前｜來源動作待核對',
      Number.isFinite(h.base_stop)?'盤中｜'+fmt(h.base_stop)+' 元或以下為基礎停損觀察價':'盤中｜停損觀察價待確認',
      '原策略減碼／停損條件與賣出股數尚未完整重建'].join('\n')
+    : h.sleeve==='recovery'
+    ? [actionLabel,'模型持股 '+h.shares+' 股；基礎停損 '+fmt(h.base_stop)+' 元',
+      h.action==='SELL_OPEN_IF_TRADABLE'?'開盤退出原因：'+({market_failure:'市場失敗',slot_guard:'名額風控',stop:'前次停損待賣',time:'前次到期待賣'}[h.open_reason]||'待核對'):'若開盤低於或等於停損價，按開盤可成交價觀察；否則盤中觸價觀察',
+      '第 '+h.next_holding_session+'/15 交易日'+(h.close_exit_due?'｜本日到期，未先停損則收盤退出':'｜第15交易日收盤退出（未提前退出時）'),
+      '無固定價格停利；市場失敗或名額風控亦可提前退出。跌停不可成交時保留待賣。'].join('\n')
     : actionLabel;
    const pnl=mark=>cost&&mark>0?((mark*.9955725/cost-1)*100).toFixed(2)+'%':'—';
    const extra=h.core_preopen?.group_candidate?'\n群組條件成立減碼25%':h.sleeve==='recovery'&&h.next_holding_session?'\n第 '+h.next_holding_session+'/15 交易日':'';
-   return {code:h.code,method:h.action==='SELL_OPEN_IF_TRADABLE'?'SELL_OPEN':'SELL_STOP',level:h.base_stop,pnl,holding:true,riskIncomplete,row:[stockLabel(h.code)+'\n'+(h.sleeve==='core'?'核心':'新復甦')+'｜昨收 '+fmt(h.prior_close),actionText,'—',firstLabel+'\n'+costLabel,pnl(h.prior_close),Number.isSafeInteger(h.shares)?cashfmt(h.shares)+' 股':'待核對',stopLabel+fmt(h.base_stop)+'\n停利 依策略'+extra]};
+   return {code:h.code,method:h.action==='SELL_OPEN_IF_TRADABLE'?'SELL_OPEN':'SELL_STOP',level:h.base_stop,pnl,holding:true,riskIncomplete,row:[stockLabel(h.code)+'\n'+(h.sleeve==='core'?'核心':'新復甦')+'｜昨收 '+fmt(h.prior_close),actionText,'—',firstLabel+'\n'+costLabel,pnl(h.prior_close),Number.isSafeInteger(h.shares)?cashfmt(h.shares)+' 股':'待核對',stopLabel+fmt(h.base_stop)+'\n'+(h.sleeve==='recovery'?'無固定價格停利｜依條件／到期退出':'無固定價格停利｜依核心訊號與風控退出')+extra]};
   });
   for(const h of [...p.core_candidates,...p.recovery_candidates])views.push({code:h.code,method:h.method||'BUY_OPEN',level:h.trigger,holding:false,row:[stockLabel(h.code),methods[h.method]||'條件候選',fmt(h.trigger),'—','—','待撮合','停損 '+fmt(h.stop)+'\n停利 依策略']});
   const actionHeaders=['標的／行情','計畫日動作','買入觸發價','首次買入／均成本','估算淨損益','模型持股','停損／停利'];
@@ -540,7 +549,14 @@ async function guardActionBook(){
    }finally{if(gen===guardActionGen){btn.disabled=!views.length;const now=new Date(Date.now()+28800000).toISOString();if(now.slice(0,10)===p.trade_date&&now.slice(11,16)>='09:00'&&now.slice(11,16)<'13:35')guardQuoteTimer=setTimeout(()=>refreshQuotes(true),60000)}}
   };
   btn.onclick=()=>refreshQuotes(true);refreshQuotes();
-  el('guardActionNote').textContent='群組減碼：至少50%核心市值的股票開盤較官方參考價跌1.5%以上；原本虧損且符合跳空條件者，再跌開盤價1%且保護價高於基礎停損時減碼25%。新復甦依市場失敗、名額、15交易日及停損規則退出。未成交不得假定成交。原反彈與整戶盤中撮合尚未完成驗收。均成本以整數股模型的逐筆買入加權，部分賣出按均成本扣除，淨損益含費稅，不代表券商帳戶。';
+  const nextFresh=next?.signal_date===p.signal_date&&next?.trade_date===p.trade_date&&next?.source_sha256===p.source_sha256;
+  const latestBook=model?.daily?.at(-1);
+  const pct=x=>Number.isFinite(x)?(x*100).toFixed(2)+'%':'待核對';
+  const coreValue=m.positions.filter(h=>h.sleeve==='core').reduce((v,h)=>v+h.shares*h.prior_close,0);
+  const recoveryValue=m.positions.filter(h=>h.sleeve==='recovery').reduce((v,h)=>v+h.shares*h.prior_close,0);
+  const diagnostic='模型曝險：核心 '+pct(coreValue/m.model_nav)+'｜恢復 '+pct(recoveryValue/m.model_nav)+'｜現金 '+pct(m.model_cash/m.model_nav)+'｜目前回撤 '+pct(latestBook?.drawdown)+'。'+
+   (nextFresh?' 核心來源開關 '+(p.core_gate?'開':'關')+'；來源買入候選 '+p.core_candidates.filter(h=>String(h.method).startsWith('BUY_')).length+'；原反彈觀察 '+(p.reversal_watch?'有':'無')+'；恢復廣度 '+pct(next.recovery_signal?.adv)+'（原規則至少85%），恢復新訊號 '+(next.recovery_signal?.accepted?'有':'無')+'。來源候選非獨立 Guard B 選股驗證。':' 隔日訊號診斷來源尚未核對。');
+  el('guardActionNote').textContent=diagnostic+' 群組減碼：至少50%核心市值的股票開盤較官方參考價跌1.5%以上；原本虧損且符合跳空條件者，再跌開盤價1%且保護價高於基礎停損時減碼25%。新復甦依市場失敗、名額、15交易日及停損規則退出。未成交不得假定成交。原反彈與整戶盤中撮合尚未完成驗收。均成本以整數股模型的逐筆買入加權，部分賣出按均成本扣除，淨損益含費稅，不代表券商帳戶。';
   el('guardActionDownload').href=new URL('./action-plan.json',import.meta.url);
  }catch(e){if(gen!==guardActionGen)return;el('guardActionTitle').textContent='今日買賣動作｜未通過';el('guardActionStatus').textContent='最新計畫尚未通過：'+String(e.message);el('guardQuoteRefresh').disabled=true;}
 }
