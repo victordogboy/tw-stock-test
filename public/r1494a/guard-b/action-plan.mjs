@@ -18,6 +18,35 @@ export function allocationDiagnostic(source,book,n,shared){
  const target=Math.min(gate?Math.max(raw,floor):Math.min(raw,.2),rec>0?Math.max(0,1-rec-.05):1,gate?cap:1);
  return {scope:'prior_close_indicative_not_next_open_order',outer_risk_fraction:outer,outer_cash_fraction:x.cash/x.nav,actual_core_fraction:core,actual_recovery_fraction:rec,inner_core_fraction:outer>0?core/outer:0,source_inner_target:inner,source_outer_target:raw,guard06_cap:cap,guard10_floor:floor,coexistence_reserve:.05,indicative_outer_target:target,indicative_stock_target:gate?target*inner:0,integer_core_fraction:sum(book.holdings,'core','market_value')/book.nav,integer_recovery_fraction:sum(book.holdings,'recovery','market_value')/book.nav,integer_cash_fraction:book.cash/book.nav,execution_ready:false};
 }
+// A restoration is not a new source entry. Never infer a fill or its size.
+export function restorationDiagnostic(source,h,s,signal){
+ const st=s?.state, base={scope:'frozen_core_restore_eligibility',execution_ready:false,orders_published:false};
+ const result=(status,reason,extra={})=>({...base,status,reason,...extra});
+ if(!st||![st.quantity,st.pending,st.gap_reduced,st.reduced].every(Number.isFinite)||st.quantity<=0||st.pending<0||st.gap_reduced<0||st.reduced<0)return result('unverified','lifecycle_state_missing');
+ const warning=s.net_mark<=-.07&&s.rs5<=-.03;
+ if(st.pending>1e-12)return result('ineligible','pending_sell');
+ if(st.gap_reduced>1e-12){
+  if(st.block&&!(st.restored>0&&!warning))return result('ineligible','post_stop_block');
+  if(st.group_origin!==true)return result('unverified','temporary_restore_branch_requires_original_event');
+  // A single matching group reduction in the active position history is enough
+  // to confirm the prior sale price; ambiguous reductions must fail closed.
+  const fills=(source.core_transactions??[]).filter(x=>x.code===h.code&&x.action==='SELL'&&x.date>=s.entry_date&&x.date<=signal);
+  const matches=fills.filter(x=>Math.abs(x.shares-st.gap_reduced)<1e-9&&Number.isFinite(x.price)&&x.price>0);
+  if(fills.length!==1||matches.length!==1)return result('unverified','group_reduction_sale_not_unique');
+  const sale=matches[0];
+  const extra={kind:'temporary_group_restore',prior_sale_date:sale.date,prior_sale_price:sale.price,prior_close:h.mark,remaining_reduced_inner_units:st.gap_reduced};
+  if(!Number.isFinite(h.mark)||h.mark<=0)return result('unverified','prior_close_missing',extra);
+  // KW early_restore='close', group_restore=None; no restore if yesterday's
+  // close is below the previous risk-reduction sale price.
+  if(h.mark<sale.price)return result('ineligible','prior_close_below_reduction_price',extra);
+  return result('conditional','cross_max_reference_and_sale_price',{...extra,trigger_rule:'MAX_OFFICIAL_REFERENCE_AND_PRIOR_SALE',size_requires_original_target_and_cash:true});
+ }
+ if(st.stage&&st.reduced>1e-12&&st.restored===0){
+  if(warning||s.rs5<=0)return result('ineligible','restore_rs_confirmation_failed',{kind:'stage_restore'});
+  return result('conditional','cross_prior_high',{kind:'stage_restore',trigger_rule:'PRIOR_HIGH',size_requires_original_target_and_cash:true,prior_high_verified:false});
+ }
+ return result('none','no_restore_inventory');
+}
 function corePreopen(source,plan,signal,digest){
  let snapshot=source.core_preopen_state;
  if(!snapshot&&signal==="2026-12-04"&&digest==="32817be636f2a4709ee5812b9c5caac55875c9ccc1ef0452c1aa089320b80e40"&&source.core_transactions?.length===3&&Object.keys(source.core_pending??{}).length===0){
@@ -87,7 +116,7 @@ export function buildActionPlan(p,integer,n,shared,c,r,a){
    if(hold&&risk?.guards){
     const s=source.core_preopen_state.holdings.find(x=>x.code===h.code),st=s.state;
     const risk_seed={net_mark:s.net_mark,rs5:s.rs5,rs5_decay:s.rs5_decay,prior_return:s.prior_return,entry_age_next:s.entry_age_next,weight:h.weight,basis:st.basis,quantity:st.quantity,pending:st.pending,stage:st.stage,block:st.block,gap_done:st.gap_done,tail_done:st.tail_done,restored:st.restored,amplified:st.amplified,cycle_risk:st.cycle_risk??null};
-    return {...common,action:'CORE_LIFECYCLE_CONDITIONAL',source_method:candidate.method,shared_stop:candidate.stop,coverage:'frozen_core_lifecycle_snapshot',stop_order:'FROZEN_CORE_INTRADAY_SEQUENCE_REQUIRED',core_preopen:risk,risk_seed};
+    return {...common,action:'CORE_LIFECYCLE_CONDITIONAL',source_method:candidate.method,shared_stop:candidate.stop,coverage:'frozen_core_lifecycle_snapshot',stop_order:'FROZEN_CORE_INTRADAY_SEQUENCE_REQUIRED',core_preopen:risk,risk_seed,restoration:restorationDiagnostic(source,h,s,signal)};
    }
    if(hold&&risk?.other_guard_inactive&&Number.isFinite(candidate.stop)&&candidate.stop<=h.base_stop)
     return {...common,action:'CORE_CONDITIONAL_HOLD',source_method:candidate.method,shared_stop:candidate.stop,coverage:'current_single_entry_core_conditions',stop_order:'BASE_STOP_OR_CONDITIONAL_GROUP_REDUCTION',core_preopen:risk};
