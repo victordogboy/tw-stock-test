@@ -88,7 +88,7 @@ export function restorationDiagnostic(source,h,s,signal){
  }
  return result('none','no_restore_inventory');
 }
-function corePreopen(source,plan,signal,digest){
+export function corePreopen(source,plan,signal,digest){
  let snapshot=source.core_preopen_state;
  if(!snapshot&&signal==="2026-12-04"&&digest==="32817be636f2a4709ee5812b9c5caac55875c9ccc1ef0452c1aa089320b80e40"&&source.core_transactions?.length===3&&Object.keys(source.core_pending??{}).length===0){
   snapshot={date:"2026-12-04",simple_lifecycle:true,holdings:[{code:"2355",net_mark:-.0138856501901902,rs5:.1455382574978652,rs5_decay:-.009317346062678533,prior_return:-.040417191622745374,entry_date:"2026-12-02",entry_price:74.2},{code:"1476",net_mark:-.0476923942347807,rs5:-.08008976779634969,rs5_decay:.006576490065076657,prior_return:-.013140604467805517,entry_date:"2026-12-02",entry_price:392},{code:"5457",net_mark:.0105856328108155,rs5:-.07611027250982016,rs5_decay:-.0942034962479743,prior_return:-.047987593612141666,entry_date:"2026-12-02",entry_price:30.25}],source:"verified_recent_minute_replay_20261204"};
