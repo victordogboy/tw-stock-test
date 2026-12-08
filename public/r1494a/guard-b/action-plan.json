@@ -9,9 +9,17 @@
   "execution_ready": false,
   "orders_published": false,
   "reason": "Guard B action plan: data not current",
+  "integer_blocker": {
+    "reason": "integer continuation 2026-12-08: unexplained portfolio transfer or share adjustment",
+    "trade_date": "2026-12-09"
+  },
   "blocker": null,
   "last_verified_replay": {
     "signal_date": "2026-12-08",
     "trade_date": "2026-12-09"
+  },
+  "last_verified_integer": {
+    "as_of": "2026-12-07",
+    "trade_date": "2026-12-08"
   }
 }
