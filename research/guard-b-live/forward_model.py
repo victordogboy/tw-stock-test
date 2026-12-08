@@ -243,10 +243,14 @@ def run_model(z,source,events,limits,minutes,rules_path,*,research_original_reve
             today=rows[k]['holdings']
             events_today=[x for x in ctx+rc+side_tx if x['date']==d]
             names=sorted({x['code'] for x in before+today+events_today})
+            required_all.update((d,c) for c in names)
+            # Batch all missing minute requests across dates/routes. The
+            # caller fetches the full set in one convergence pass.
+            if any((d,c) not in minutes for c in names):continue
             quotes=[]
             for c in names:
-                if (d,c) not in minutes or (d,c) not in limits:
-                    raise MissingMinutes([(d,c)]) if (d,c) not in minutes else ValueError('paper session limit missing '+d+' '+c)
+                if (d,c) not in limits:
+                    raise ValueError('paper session limit missing '+d+' '+c)
                 r,u,l=limits[d,c];j=cols[c];i=ix[d];bars=minutes[d,c]
                 opening=float(bars.iloc[0]['open']);close=float(P[i,j])
                 if not np.isfinite([opening,close,r,u,l]).all() or not l<=opening<=u or not l<=close<=u:
