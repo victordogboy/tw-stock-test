@@ -17,7 +17,13 @@ try{
   const dated=dir+'candidate-ratio175/'+candidate.trade_date+'.json';
   if(fs.existsSync(dated)){
    const old=read(dated);
-   if(old.source_sha256!==candidate.source_sha256)throw Error('dated candidate source changed; retain archive and refuse replacement');
+   if(old.source_sha256!==candidate.source_sha256){
+    // Source can be regenerated on the same market date. Preserve the old
+    // version immutably, but allow a newly independently verified snapshot.
+    if(!/^[a-f0-9]{64}$/.test(old.source_sha256))throw Error('invalid archived digest');
+    const archive=dir+'candidate-ratio175/'+candidate.trade_date+'-'+old.source_sha256+'.json';
+    if(!fs.existsSync(archive))fs.writeFileSync(archive,fs.readFileSync(dated),{flag:'wx'});
+   }
   }
   write(dated,candidate);
  }
