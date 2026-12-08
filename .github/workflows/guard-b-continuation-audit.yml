@@ -95,7 +95,7 @@ jobs:
             node research/guard-b-live/publish-partial-risk.mjs
             node research/guard-b-live/publish-virtual-allocation.mjs
             git add public/r1494a/guard-b/virtual-allocation.json
-            git add public/r1494a/guard-b/partial-risk.json public/r1494a/guard-b/candidate-ratio175
+            git add public/r1494a/guard-b/partial-risk.json public/r1494a/guard-b/paper-plan.json public/r1494a/guard-b/candidate-ratio175
             git add public/r1494a/guard-b/physical-forward.json public/r1494a/guard-b/action-plan.json public/r1494a/guard-b/action-plans public/r1494a/guard-b/next-session.json public/r1494a/guard-b/plans
             node research/guard-b-live/publish-integer-model.mjs
             if [ -f public/r1494a/guard-b/integer-model-ledger.json ]; then git add public/r1494a/guard-b/integer-model-ledger.json; fi
