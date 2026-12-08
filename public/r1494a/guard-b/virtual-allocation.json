@@ -5,7 +5,7 @@
   "status": "virtual_model_audit_ready",
   "signal_date": "2026-12-08",
   "trade_date": "2026-12-09",
-  "source_sha256": "b3fe79f3b0d8c1efea23815813829261330b3252dea2b03f26868b1c7c52245b",
+  "source_sha256": "e0d168eb1fb99ed08ae01f1def130f3d07f4950c9dad1f2859203afbd2fc7a47",
   "paths": [
     {
       "route": "OHLC",
@@ -17,12 +17,12 @@
           "virtual_nav": 3000000,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 0,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": -600000,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": []
@@ -34,12 +34,12 @@
           "virtual_nav": 2999999.9999999995,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 4.656612873077393e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": -600000,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": []
@@ -51,12 +51,12 @@
           "virtual_nav": 2999999.999999999,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 4.656612873077393e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": -600000,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": []
@@ -68,12 +68,12 @@
           "virtual_nav": 2999999.999999999,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 0,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": []
@@ -118,12 +118,12 @@
             }
           ],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": -4.656612873077393e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -164,12 +164,12 @@
           "virtual_nav": 3146030.47484107,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": -2.3283064365386963e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -210,12 +210,12 @@
           "virtual_nav": 3299673.9566398575,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 2.3283064365386963e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -281,12 +281,12 @@
             }
           ],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 1.1641532182693481e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -348,12 +348,12 @@
           "virtual_nav": 3433425.5677916394,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": -4.656612873077393e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -415,12 +415,12 @@
           "virtual_nav": 3290917.5311453897,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 4.656612873077393e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -499,12 +499,12 @@
             }
           ],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 5.820766091346741e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -575,7 +575,7 @@
             }
           ],
           "allocation": {
-            "evidence": "legacy_common_ratio_inferred_not_export_verified",
+            "evidence": "exported_outer_transfer",
             "changes": [
               {
                 "code": "2355",
@@ -610,8 +610,8 @@
             ],
             "virtual_stock_value_delta": 165088.19034423114,
             "implied_cash_residual": 260.66938597295666,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 604518.1722666495,
+            "exported_fee_twd": 260.6693859738259,
             "stock_fill": false
           },
           "holdings": [
@@ -673,12 +673,12 @@
           "virtual_nav": 3000000,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 0,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": -600000.0000000001,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": []
@@ -690,12 +690,12 @@
           "virtual_nav": 3000000,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 0,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": -600000.0000000001,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": []
@@ -707,12 +707,12 @@
           "virtual_nav": 3000000,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 0,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": -600000.0000000001,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": []
@@ -724,12 +724,12 @@
           "virtual_nav": 3000000,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 0,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": []
@@ -774,12 +774,12 @@
             }
           ],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 2.3283064365386963e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -820,12 +820,12 @@
           "virtual_nav": 3146030.4748410704,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": -2.3283064365386963e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -866,12 +866,12 @@
           "virtual_nav": 3299673.9566398584,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 0,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -937,12 +937,12 @@
             }
           ],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": -1.1641532182693481e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -1004,12 +1004,12 @@
           "virtual_nav": 3433425.562704213,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 3.4924596548080444e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -1071,12 +1071,12 @@
           "virtual_nav": 3290917.5439586593,
           "source_events": [],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": -1.1641532182693481e-10,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -1155,12 +1155,12 @@
             }
           ],
           "allocation": {
-            "evidence": "no_allocation_gap",
+            "evidence": "exported_outer_transfer",
             "changes": [],
             "virtual_stock_value_delta": 0,
             "implied_cash_residual": 0,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
             "stock_fill": false
           },
           "holdings": [
@@ -1231,7 +1231,7 @@
             }
           ],
           "allocation": {
-            "evidence": "legacy_common_ratio_inferred_not_export_verified",
+            "evidence": "exported_outer_transfer",
             "changes": [
               {
                 "code": "2355",
@@ -1266,8 +1266,8 @@
             ],
             "virtual_stock_value_delta": 165088.19101626426,
             "implied_cash_residual": 260.6693870346062,
-            "exported_transfer_twd": null,
-            "exported_fee_twd": null,
+            "exported_transfer_twd": 604518.1747274933,
+            "exported_fee_twd": 260.6693870349464,
             "stock_fill": false
           },
           "holdings": [
