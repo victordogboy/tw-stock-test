@@ -10,6 +10,18 @@ try{
  if(models.some(m=>Math.abs(m.daily[a.sessions.length-1].nav-3290811.1854979144)>.001))throw Error('initial integer checkpoint parity');
  out.status='conditional_integer_ledger_ready';out.as_of=p.signal_date;out.models=models;
 }catch(e){out.status='blocked';out.reason=String(e.message);out.as_of=null;}
+// Preserve a separate dated, verified ledger if the new replay is blocked.
+const archive=dir+'last-verified-integer-continuation.json';
+let previous=null;
+try{previous=read(dir+'integer-continuation.json')}catch{}
+const good=x=>x?.model==='Guard10-B'&&x.status==='conditional_integer_ledger_ready'&&typeof x.as_of==='string'&&x.execution_ready===false&&x.orders_published===false&&x.models?.length===2&&x.models.every(m=>m.daily?.at(-1)?.date===x.as_of);
+const keep=good(out)?out:good(previous)?previous:null;
+if(keep){
+ let existing=null;try{existing=read(archive)}catch{}
+ if(!good(existing)||keep.as_of>=existing.as_of){
+  fs.writeFileSync(archive+'.tmp',JSON.stringify(keep,null,2)+'\n');fs.renameSync(archive+'.tmp',archive);
+ }
+}
 fs.writeFileSync(dir+'integer-continuation.json.tmp',JSON.stringify(out,null,2)+'\n');
 fs.renameSync(dir+'integer-continuation.json.tmp',dir+'integer-continuation.json');
 console.log('Guard B integer continuation:',out.status,out.reason??out.as_of);
