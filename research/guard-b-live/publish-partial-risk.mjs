@@ -2,11 +2,13 @@
 import fs from 'node:fs';
 import {buildCandidateAudit} from './candidate-allocation-audit.mjs';
 import {buildPartialRisk} from '../../public/r1494a/guard-b/partial-risk.mjs';
+import {createPaperPlan} from '../../public/r1494a/guard-b/paper-execution.mjs';
 const dir='public/r1494a/guard-b/',read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const c=read('public/r1494a/c26/data/forward-status.json'),p=read(dir+'action-plan.json');
 const meta={schema:1,model:'Guard10-B',scope:'partial_holding_risk_observation',signal_date:c.full_market_last_verified,trade_date:c.next_exchange_trade_date,source_sha256:c.sha256_gzip,execution_ready:false,orders_published:false,production_policy_changed:false,allocation_orders_published:false};
 const write=(path,value)=>{const data=JSON.stringify(value,null,2)+'\n';fs.writeFileSync(path+'.tmp',data);fs.renameSync(path+'.tmp',path);};
-let output;
+let output,paper;
+const paperMeta={...meta,scope:'conditional_integer_paper_plan',policy:'guardb_paper_next_open_v1',physical_account_verified:false};
 try{
  if(p.status!=='blocked')output={...meta,status:'not_required',reason:'formal plan is not blocked'};
  else{
@@ -26,7 +28,9 @@ try{
    }
   }
   write(dated,candidate);
+  try{paper=createPaperPlan(c,p,prior,candidate,next,output);}catch(e){paper={...paperMeta,status:'blocked',reason:String(e.message)};}
  }
 }catch(e){output={...meta,status:'blocked',reason:String(e.message)};}
 write(dir+'partial-risk.json',output);
+write(dir+'paper-plan.json',paper??{...paperMeta,status:'blocked',reason:output.reason??'partial plan not applicable'});
 console.log(JSON.stringify({date:output.signal_date,trade:output.trade_date,status:output.status,reason:output.reason??null,execution_ready:false,orders_published:false}));
