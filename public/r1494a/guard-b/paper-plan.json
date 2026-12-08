@@ -29,8 +29,8 @@
           "entry_date_reference": "2026-12-02",
           "first": 74.2,
           "avg": 74.3059205,
-          "target": 1523,
-          "delta": 767,
+          "target": 756,
+          "delta": 0,
           "net_pnl": -5295.947090457052,
           "net_rate": -0.09427540863480832,
           "holding_sessions": null,
@@ -135,7 +135,9 @@
                 "requires_cash_at_event": true
               }
             }
-          }
+          },
+          "source_target_shares": 1523,
+          "allocation_basis": "virtual_reference_only"
         },
         {
           "code": "1476",
@@ -148,8 +150,8 @@
           "entry_date_reference": "2026-12-02",
           "first": 392,
           "avg": 392.55958,
-          "target": 384,
-          "delta": 194,
+          "target": 190,
+          "delta": 0,
           "net_pnl": 1360.9279625000056,
           "net_rate": 0.018246348108483357,
           "holding_sessions": null,
@@ -241,7 +243,9 @@
                 "requires_cash_at_event": true
               }
             }
-          }
+          },
+          "source_target_shares": 384,
+          "allocation_basis": "virtual_reference_only"
         },
         {
           "code": "5457",
@@ -254,8 +258,8 @@
           "entry_date_reference": "2026-12-07",
           "first": 30.25,
           "avg": 30.10776338237886,
-          "target": 2289,
-          "delta": 1154,
+          "target": 1135,
+          "delta": 0,
           "net_pnl": 630.9111538976466,
           "net_rate": 0.018462642043511446,
           "holding_sessions": null,
@@ -347,7 +351,9 @@
                 "requires_cash_at_event": true
               }
             }
-          }
+          },
+          "source_target_shares": 2289,
+          "allocation_basis": "virtual_reference_only"
         },
         {
           "code": "3532",
@@ -455,50 +461,7 @@
           }
         }
       ],
-      "allocation": [
-        {
-          "id": "2026-12-09:allocation:2355",
-          "code": "2355",
-          "sleeve": "core",
-          "action": "BUY",
-          "requested_shares": 767,
-          "prior_shares": 756,
-          "target_shares": 1523,
-          "reference_price": 67.5999984741211,
-          "method": "NEXT_SESSION_OPEN_PROXY",
-          "status": "PENDING_MODEL_FILL",
-          "condition": "opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight",
-          "expires": "2026-12-09"
-        },
-        {
-          "id": "2026-12-09:allocation:1476",
-          "code": "1476",
-          "sleeve": "core",
-          "action": "BUY",
-          "requested_shares": 194,
-          "prior_shares": 190,
-          "target_shares": 384,
-          "reference_price": 401.5,
-          "method": "NEXT_SESSION_OPEN_PROXY",
-          "status": "PENDING_MODEL_FILL",
-          "condition": "opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight",
-          "expires": "2026-12-09"
-        },
-        {
-          "id": "2026-12-09:allocation:5457",
-          "code": "5457",
-          "sleeve": "core",
-          "action": "BUY",
-          "requested_shares": 1154,
-          "prior_shares": 1135,
-          "target_shares": 2289,
-          "reference_price": 30.799999237060547,
-          "method": "NEXT_SESSION_OPEN_PROXY",
-          "status": "PENDING_MODEL_FILL",
-          "condition": "opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight",
-          "expires": "2026-12-09"
-        }
-      ],
+      "allocation": [],
       "previous_events": [
         {
           "date": "2026-12-08",
@@ -515,7 +478,8 @@
           "lower": 468,
           "upper": 572
         }
-      ]
+      ],
+      "entries": []
     },
     {
       "route": "OLHC",
@@ -533,8 +497,8 @@
           "entry_date_reference": "2026-12-02",
           "first": 74.2,
           "avg": 74.3059205,
-          "target": 1523,
-          "delta": 767,
+          "target": 756,
+          "delta": 0,
           "net_pnl": -5295.947090457052,
           "net_rate": -0.09427540863480832,
           "holding_sessions": null,
@@ -639,7 +603,9 @@
                 "requires_cash_at_event": true
               }
             }
-          }
+          },
+          "source_target_shares": 1523,
+          "allocation_basis": "virtual_reference_only"
         },
         {
           "code": "1476",
@@ -652,8 +618,8 @@
           "entry_date_reference": "2026-12-02",
           "first": 392,
           "avg": 392.55958,
-          "target": 384,
-          "delta": 194,
+          "target": 190,
+          "delta": 0,
           "net_pnl": 1360.9279625000056,
           "net_rate": 0.018246348108483357,
           "holding_sessions": null,
@@ -745,7 +711,9 @@
                 "requires_cash_at_event": true
               }
             }
-          }
+          },
+          "source_target_shares": 384,
+          "allocation_basis": "virtual_reference_only"
         },
         {
           "code": "5457",
@@ -758,8 +726,8 @@
           "entry_date_reference": "2026-12-07",
           "first": 30.25,
           "avg": 30.10776338237886,
-          "target": 2289,
-          "delta": 1154,
+          "target": 1135,
+          "delta": 0,
           "net_pnl": 630.9111538976466,
           "net_rate": 0.018462642043511446,
           "holding_sessions": null,
@@ -851,7 +819,9 @@
                 "requires_cash_at_event": true
               }
             }
-          }
+          },
+          "source_target_shares": 2289,
+          "allocation_basis": "virtual_reference_only"
         },
         {
           "code": "3532",
@@ -959,50 +929,7 @@
           }
         }
       ],
-      "allocation": [
-        {
-          "id": "2026-12-09:allocation:2355",
-          "code": "2355",
-          "sleeve": "core",
-          "action": "BUY",
-          "requested_shares": 767,
-          "prior_shares": 756,
-          "target_shares": 1523,
-          "reference_price": 67.5999984741211,
-          "method": "NEXT_SESSION_OPEN_PROXY",
-          "status": "PENDING_MODEL_FILL",
-          "condition": "opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight",
-          "expires": "2026-12-09"
-        },
-        {
-          "id": "2026-12-09:allocation:1476",
-          "code": "1476",
-          "sleeve": "core",
-          "action": "BUY",
-          "requested_shares": 194,
-          "prior_shares": 190,
-          "target_shares": 384,
-          "reference_price": 401.5,
-          "method": "NEXT_SESSION_OPEN_PROXY",
-          "status": "PENDING_MODEL_FILL",
-          "condition": "opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight",
-          "expires": "2026-12-09"
-        },
-        {
-          "id": "2026-12-09:allocation:5457",
-          "code": "5457",
-          "sleeve": "core",
-          "action": "BUY",
-          "requested_shares": 1154,
-          "prior_shares": 1135,
-          "target_shares": 2289,
-          "reference_price": 30.799999237060547,
-          "method": "NEXT_SESSION_OPEN_PROXY",
-          "status": "PENDING_MODEL_FILL",
-          "condition": "opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight",
-          "expires": "2026-12-09"
-        }
-      ],
+      "allocation": [],
       "previous_events": [
         {
           "date": "2026-12-08",
@@ -1019,13 +946,16 @@
           "lower": 468,
           "upper": 572
         }
-      ]
+      ],
+      "entries": []
     }
   ],
   "limitations": [
     "New operational paper execution assumption: allocate at next regular-session open proxy, not actual odd-lot match.",
     "Requested share count is a maximum; protection, official limits, cash and concentration may reduce it.",
     "Original strategy source unchanged; historical performance does not certify this execution assumption.",
-    "The original full account audit remains separate."
-  ]
+    "The original full account audit remains separate.",
+    "Virtual outer risk transfer is not a stock order. Only explicit source entry/restoration or exit events may change physical shares."
+  ],
+  "plan_revision": "2026-12-09-virtual-allocation-correction"
 }

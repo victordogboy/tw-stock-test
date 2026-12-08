@@ -6,7 +6,7 @@ const read=p=>JSON.parse(fs.readFileSync(p,'utf8')),dir='public/r1494a/guard-b/'
 const plan=read(dir+'paper-plans/2026-12-09.json');
 function fixture(route){
  const p=plan.paths.find(x=>x.route===route),date=plan.trade_date,trade='2026-12-10',sha='synthetic-test-only';
- const prior={date:plan.signal_date,holdings:p.positions.map(h=>({code:h.code,sleeve:h.sleeve,quantity:h.target,mark:h.mark}))};
+ const prior={date:plan.signal_date,holdings:p.positions.map(h=>({code:h.code,sleeve:h.sleeve,quantity:h.source_target_shares??h.target,mark:h.mark}))};
  const coverage={full_market_last_verified:date,next_exchange_trade_date:trade,sha256_gzip:sha,private_storage_verified:true,private_storage_as_of:date,days:[{date:plan.signal_date,state:'available'},{date,state:'available'}]};
  const src={route,rows:[prior,{...structuredClone(prior),date}],core_transactions:[],recovery_transactions:[]};
  const source={signal_date:date,trade_date:trade,source_sha256:sha,original_checkpoint_parity:true,limits_verified_against_vendor:true,execution_ready:false,orders_published:false,paths:[src]};
@@ -14,12 +14,12 @@ function fixture(route){
  return {source,src,coverage,session,run:()=>settlePaperDay(plan,route,session,source,coverage)};
 }
 for(const route of ['OHLC','OLHC']){
- test(route+' opening allocation, closing accounting, no carry of unfilled buy',()=>{
+ test(route+' virtual transfer does not create a stock order; closing accounting',()=>{
   const f=fixture(route),b=f.run();
-  assert.equal(b.status,'paper_day_reconciled');assert.ok(Math.abs(b.cash-1274244.264638959)<.01);assert.ok(Math.abs(b.nav-b.cash-b.stock_value)<.001);
-  assert.equal(b.holdings.find(h=>h.code==='2355').shares,1523);
+  assert.equal(b.status,'paper_day_reconciled');assert.ok(Math.abs(b.cash-plan.paths.find(x=>x.route===route).opening_cash)<.01);assert.ok(Math.abs(b.nav-b.cash-b.stock_value)<.001);
+  assert.equal(b.holdings.find(h=>h.code==='2355').shares,756);assert.equal(b.events.length,0);
   const q=f.session.quotes.find(q=>q.code==='1476');q.open=q.upper;
-  const limited=f.run();assert.equal(limited.events.find(e=>e.code==='1476').shares,0);assert.equal(limited.holdings.find(h=>h.code==='1476').shares,190);
+  const limited=f.run();assert.equal(limited.events.length,0);assert.equal(limited.holdings.find(h=>h.code==='1476').shares,190);
  });
  test(route+' chronological full recovery exit, stale source and unsupported buy rejected',()=>{
   const f=fixture(route),h=f.session.prior_equivalent_holdings.find(x=>x.code==='3532');
@@ -50,6 +50,12 @@ for(const route of ['OHLC','OLHC']){
   const e={code:h.code,sleeve:'core',action:'BUY',quantity:50,price:h.mark,time:1,marks:Object.fromEntries(f.session.quotes.map(q=>[q.code,q.open]))};
   f.src.core_transactions=[{...e,date,equivalent_shares:e.quantity}];f.session.source_events=[e];f.session.event_count=1;
   const b=settlePaperDay(copy,route,f.session,f.source,f.coverage),lot=b.holdings.find(h=>h.code===h.code&&h.code==='2355');
-  assert.equal(lot.shares,1573);assert.ok(lot.avg<h.avg);assert.ok(Math.abs(b.nav-b.cash-b.stock_value)<.01);
+  assert.equal(lot.shares,806);assert.ok(lot.avg<h.avg);assert.ok(Math.abs(b.nav-b.cash-b.stock_value)<.01);
  });
 }
+
+for(const route of ['OHLC','OLHC']) test(route+' rejects resurrected virtual allocation',()=>{
+ const f=fixture(route),copy=structuredClone(plan),p=copy.paths.find(x=>x.route===route);
+ p.allocation=[{id:'bad',code:'2355',sleeve:'core',action:'BUY',requested_shares:767,prior_shares:756,target_shares:1523,expires:plan.trade_date,status:'PENDING_MODEL_FILL'}];
+ assert.throws(()=>settlePaperDay(copy,route,f.session,f.source,f.coverage),/virtual allocation/);
+});

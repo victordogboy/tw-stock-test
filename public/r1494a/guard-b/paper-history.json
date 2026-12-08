@@ -500,8 +500,8 @@
               "entry_date_reference": "2026-12-02",
               "first": 74.2,
               "avg": 74.3059205,
-              "target": 1523,
-              "delta": 767,
+              "target": 756,
+              "delta": 0,
               "net_pnl": -5295.947090457052,
               "net_rate": -0.09427540863480832,
               "holding_sessions": null,
@@ -607,7 +607,9 @@
                   }
                 }
               },
-              "weight": 0.016907756260717728
+              "weight": 0.016907756260717728,
+              "source_target_shares": 1523,
+              "allocation_basis": "virtual_reference_only"
             },
             {
               "code": "1476",
@@ -620,8 +622,8 @@
               "entry_date_reference": "2026-12-02",
               "first": 392,
               "avg": 392.55958,
-              "target": 384,
-              "delta": 194,
+              "target": 190,
+              "delta": 0,
               "net_pnl": 1360.9279625000056,
               "net_rate": 0.018246348108483357,
               "holding_sessions": null,
@@ -714,7 +716,9 @@
                   }
                 }
               },
-              "weight": 0.025238099454122958
+              "weight": 0.025238099454122958,
+              "source_target_shares": 384,
+              "allocation_basis": "virtual_reference_only"
             },
             {
               "code": "5457",
@@ -727,8 +731,8 @@
               "entry_date_reference": "2026-12-07",
               "first": 30.25,
               "avg": 30.10776338237886,
-              "target": 2289,
-              "delta": 1154,
+              "target": 1135,
+              "delta": 0,
               "net_pnl": 630.9111538976466,
               "net_rate": 0.018462642043511446,
               "holding_sessions": null,
@@ -821,7 +825,9 @@
                   }
                 }
               },
-              "weight": 0.011565490710659296
+              "weight": 0.011565490710659296,
+              "source_target_shares": 2289,
+              "allocation_basis": "virtual_reference_only"
             },
             {
               "code": "3532",
@@ -1594,8 +1600,8 @@
               "entry_date_reference": "2026-12-02",
               "first": 74.2,
               "avg": 74.3059205,
-              "target": 1523,
-              "delta": 767,
+              "target": 756,
+              "delta": 0,
               "net_pnl": -5295.947090457052,
               "net_rate": -0.09427540863480832,
               "holding_sessions": null,
@@ -1701,7 +1707,9 @@
                   }
                 }
               },
-              "weight": 0.016907756260717728
+              "weight": 0.016907756260717728,
+              "source_target_shares": 1523,
+              "allocation_basis": "virtual_reference_only"
             },
             {
               "code": "1476",
@@ -1714,8 +1722,8 @@
               "entry_date_reference": "2026-12-02",
               "first": 392,
               "avg": 392.55958,
-              "target": 384,
-              "delta": 194,
+              "target": 190,
+              "delta": 0,
               "net_pnl": 1360.9279625000056,
               "net_rate": 0.018246348108483357,
               "holding_sessions": null,
@@ -1808,7 +1816,9 @@
                   }
                 }
               },
-              "weight": 0.025238099454122958
+              "weight": 0.025238099454122958,
+              "source_target_shares": 384,
+              "allocation_basis": "virtual_reference_only"
             },
             {
               "code": "5457",
@@ -1821,8 +1831,8 @@
               "entry_date_reference": "2026-12-07",
               "first": 30.25,
               "avg": 30.10776338237886,
-              "target": 2289,
-              "delta": 1154,
+              "target": 1135,
+              "delta": 0,
               "net_pnl": 630.9111538976466,
               "net_rate": 0.018462642043511446,
               "holding_sessions": null,
@@ -1915,7 +1925,9 @@
                   }
                 }
               },
-              "weight": 0.011565490710659296
+              "weight": 0.011565490710659296,
+              "source_target_shares": 2289,
+              "allocation_basis": "virtual_reference_only"
             },
             {
               "code": "3532",

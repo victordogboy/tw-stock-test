@@ -12,6 +12,8 @@ for(const route of ['OHLC','OLHC']){
  assert.ok(q&&d&&d.date===date&&m.as_of===date);
  assert.ok(Math.abs(d.cash-q.opening_cash)<.01&&Math.abs(d.nav-q.opening_nav)<.01&&Math.abs(d.cash+d.stock_value-d.nav)<.01);
  assert.equal(q.positions.length,d.holdings.length);
+ assert.deepEqual(q.allocation,[],'virtual equivalent exposure must never create a stock order');
+ assert.ok(q.positions.every(v=>v.target===v.shares&&v.delta===0),'physical target differs from ledger without explicit order');
  for(const v of q.positions){const b=d.holdings.find(x=>x.code===v.code&&x.sleeve===v.sleeve);assert.ok(b&&b.shares===v.shares&&Math.abs(b.avg-v.avg)<1e-5&&Math.abs(b.mark-v.mark)<1e-5);}
  const src=o.paths.find(x=>x.route===route),session=src?.paper_sessions?.find(x=>x.date===date);
  assert.ok(o.signal_date===date&&o.source_sha256===sha&&session?.event_sequence_verified===true&&session.quotes.length>=q.positions.length,'current session evidence missing');

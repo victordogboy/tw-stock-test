@@ -1,0 +1,203 @@
+{
+  "schema": 1,
+  "scope": "preopen_plan_correction",
+  "date": "2026-12-09",
+  "signal_date": "2026-12-08",
+  "original_plan_commit": "1842c3a320d06a587db0b95594b7c53dc49276c9",
+  "source_sha256": "e0d168eb1fb99ed08ae01f1def130f3d07f4950c9dad1f2859203afbd2fc7a47",
+  "reason": "Virtual outer risk transfer is not a stock order. Only explicit source entry/restoration or exit events may change physical shares.",
+  "paths": [
+    {
+      "route": "OHLC",
+      "removed": [
+        {
+          "id": "2026-12-09:allocation:2355",
+          "code": "2355",
+          "sleeve": "core",
+          "action": "BUY",
+          "requested_shares": 767,
+          "prior_shares": 756,
+          "target_shares": 1523,
+          "reference_price": 67.5999984741211,
+          "method": "NEXT_SESSION_OPEN_PROXY",
+          "status": "CANCELLED_INVALID_VIRTUAL_ALLOCATION",
+          "condition": "opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight",
+          "expires": "2026-12-09"
+        },
+        {
+          "id": "2026-12-09:allocation:1476",
+          "code": "1476",
+          "sleeve": "core",
+          "action": "BUY",
+          "requested_shares": 194,
+          "prior_shares": 190,
+          "target_shares": 384,
+          "reference_price": 401.5,
+          "method": "NEXT_SESSION_OPEN_PROXY",
+          "status": "CANCELLED_INVALID_VIRTUAL_ALLOCATION",
+          "condition": "opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight",
+          "expires": "2026-12-09"
+        },
+        {
+          "id": "2026-12-09:allocation:5457",
+          "code": "5457",
+          "sleeve": "core",
+          "action": "BUY",
+          "requested_shares": 1154,
+          "prior_shares": 1135,
+          "target_shares": 2289,
+          "reference_price": 30.799999237060547,
+          "method": "NEXT_SESSION_OPEN_PROXY",
+          "status": "CANCELLED_INVALID_VIRTUAL_ALLOCATION",
+          "condition": "opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight",
+          "expires": "2026-12-09"
+        }
+      ],
+      "outer_allocation": {
+        "kind": "virtual_outer_risk_transfer",
+        "source": "frozen_run_recent_outer_close",
+        "timing": "after_close_valuation",
+        "transfer_twd": 604518.1722666495,
+        "fee_twd": 260.6693859738259,
+        "risk_before_twd": 596240.3281365057,
+        "risk_after_twd": 1200758.500403155,
+        "inner_nav": 59.097750767940205,
+        "gate": 1,
+        "pre_transfer_equivalent_factor": 10089.052804695886,
+        "post_transfer_equivalent_factor": 20318.175984703495,
+        "stock_fill": false,
+        "orders_published": false
+      },
+      "cash": 1439763.6046387502,
+      "nav": 3022612.7026192495,
+      "holdings": [
+        {
+          "code": "2355",
+          "shares": 756,
+          "delta": 0
+        },
+        {
+          "code": "1476",
+          "shares": 190,
+          "delta": 0
+        },
+        {
+          "code": "5457",
+          "shares": 1135,
+          "delta": 0
+        },
+        {
+          "code": "3532",
+          "shares": 2482,
+          "delta": 0
+        },
+        {
+          "code": "2492",
+          "shares": 2099,
+          "delta": 0
+        },
+        {
+          "code": "6173",
+          "shares": 2995,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "route": "OLHC",
+      "removed": [
+        {
+          "id": "2026-12-09:allocation:2355",
+          "code": "2355",
+          "sleeve": "core",
+          "action": "BUY",
+          "requested_shares": 767,
+          "prior_shares": 756,
+          "target_shares": 1523,
+          "reference_price": 67.5999984741211,
+          "method": "NEXT_SESSION_OPEN_PROXY",
+          "status": "CANCELLED_INVALID_VIRTUAL_ALLOCATION",
+          "condition": "opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight",
+          "expires": "2026-12-09"
+        },
+        {
+          "id": "2026-12-09:allocation:1476",
+          "code": "1476",
+          "sleeve": "core",
+          "action": "BUY",
+          "requested_shares": 194,
+          "prior_shares": 190,
+          "target_shares": 384,
+          "reference_price": 401.5,
+          "method": "NEXT_SESSION_OPEN_PROXY",
+          "status": "CANCELLED_INVALID_VIRTUAL_ALLOCATION",
+          "condition": "opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight",
+          "expires": "2026-12-09"
+        },
+        {
+          "id": "2026-12-09:allocation:5457",
+          "code": "5457",
+          "sleeve": "core",
+          "action": "BUY",
+          "requested_shares": 1154,
+          "prior_shares": 1135,
+          "target_shares": 2289,
+          "reference_price": 30.799999237060547,
+          "method": "NEXT_SESSION_OPEN_PROXY",
+          "status": "CANCELLED_INVALID_VIRTUAL_ALLOCATION",
+          "condition": "opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight",
+          "expires": "2026-12-09"
+        }
+      ],
+      "outer_allocation": {
+        "kind": "virtual_outer_risk_transfer",
+        "source": "frozen_run_recent_outer_close",
+        "timing": "after_close_valuation",
+        "transfer_twd": 604518.1747274933,
+        "fee_twd": 260.6693870349464,
+        "risk_before_twd": 596238.2431360973,
+        "risk_after_twd": 1200756.4178635906,
+        "inner_nav": 58.67063345332579,
+        "gate": 1,
+        "pre_transfer_equivalent_factor": 10162.46472965768,
+        "post_transfer_equivalent_factor": 20466.05511458859,
+        "stock_fill": false,
+        "orders_published": false
+      },
+      "cash": 1439763.6046387502,
+      "nav": 3022612.7026192495,
+      "holdings": [
+        {
+          "code": "2355",
+          "shares": 756,
+          "delta": 0
+        },
+        {
+          "code": "1476",
+          "shares": 190,
+          "delta": 0
+        },
+        {
+          "code": "5457",
+          "shares": 1135,
+          "delta": 0
+        },
+        {
+          "code": "3532",
+          "shares": 2482,
+          "delta": 0
+        },
+        {
+          "code": "2492",
+          "shares": 2099,
+          "delta": 0
+        },
+        {
+          "code": "6173",
+          "shares": 2995,
+          "delta": 0
+        }
+      ]
+    }
+  ]
+}

@@ -12,12 +12,12 @@ function buildPaperPlan(c,p,prior,candidate,next,risk,buildBlockedSnapshot){
    if(!x||x.shares!==h.shares||x.base_stop!==h.base_stop_reference||x.execution_ready!==false||x.orders_published!==false)fail('position risk');
    if(h.sleeve==='core'&&(x.action!=='CORE_INITIAL_RISK_OBSERVATION'||x.source_method!=='HOLD'||!x.risk_seed))fail('core lifecycle');
    if(h.sleeve==='recovery'&&!['HOLD_WITH_STOP','SELL_OPEN_IF_TRADABLE','SELL_STOP_OR_CLOSE_IF_TRADABLE'].includes(x.action))fail('recovery action');
-   return {...h,risk:x};
+   return {...h,source_target_shares:h.target,target:h.shares,delta:0,allocation_basis:'virtual_reference_only',risk:x};
   });
   const allocation=positions.filter(h=>h.sleeve==='core'&&h.delta!==0).map(h=>({id:trade+':allocation:'+h.code,code:h.code,sleeve:h.sleeve,action:h.delta>0?'BUY':'SELL',requested_shares:Math.abs(h.delta),prior_shares:h.shares,target_shares:h.target,reference_price:h.mark,method:'NEXT_SESSION_OPEN_PROXY',status:'PENDING_MODEL_FILL',condition:'opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight',expires:trade}));
   return {route,opening_cash:s.cash,opening_nav:s.nav,positions,allocation,previous_events:s.events};
  });
- return {schema:1,model:'Guard10-B',scope:'conditional_integer_paper_plan',status:'paper_plan_ready',signal_date:date,trade_date:trade,source_sha256:sha,policy:'guardb_paper_next_open_v1',policy_is_new_execution_assumption:true,execution_ready:false,orders_published:false,physical_account_verified:false,no_new_entry_signal:true,paths,limitations:['New operational paper execution assumption: allocate at next regular-session open proxy, not actual odd-lot match.','Requested share count is a maximum; protection, official limits, cash and concentration may reduce it.','Original strategy source unchanged; historical performance does not certify this execution assumption.','The original full account audit remains separate.']};
+ return {schema:1,model:'Guard10-B',scope:'conditional_integer_paper_plan',status:'paper_plan_ready',signal_date:date,trade_date:trade,source_sha256:sha,policy:'guardb_paper_next_open_v1',policy_is_new_execution_assumption:true,execution_ready:false,orders_published:false,physical_account_verified:false,no_new_entry_signal:true,paths,limitations:['Virtual outer risk allocation is reference-only; explicit stock source events are required.','Requested share count is a maximum; protection, official limits, cash and concentration may reduce it.','Original strategy source unchanged; historical performance does not certify this execution assumption.','The original full account audit remains separate.']};
 }
 export function createPaperPlan(c,p,b,a,n,r){return buildPaperPlan(c,p,b,a,n,r,buildBlockedSnapshot);}
 export function settlePaperOpening(plan,route,market){
@@ -67,6 +67,7 @@ export function settlePaperOpening(plan,route,market){
   if(x.action==='LOCKED'&&q.open>q.lower+1e-8||x.action==='SELL'&&q.open<=q.lower+1e-8)fail('protection limit conflict');
   execute({id:plan.trade_date+':protection:'+h.code,code:h.code,sleeve:h.sleeve,action:'SELL',requested_shares:x.shares},x.shares,'opening_protection');
  }
+ if(p.allocation.length)fail('virtual allocation is not an executable stock order');
  const orders=p.allocation.slice().sort((a,b)=>Number(a.action==='BUY')-Number(b.action==='BUY'));
  if(new Set(orders.map(o=>o.id)).size!==orders.length)fail('duplicate allocation order');
  for(const o of orders){

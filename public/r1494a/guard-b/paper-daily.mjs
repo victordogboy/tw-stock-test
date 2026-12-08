@@ -110,9 +110,9 @@ function nextPaperPlan(prior,books,source,coverage,next,shared,recovery,corePreo
     const risk_seed={net_mark:x.net_mark,rs5:x.rs5,rs5_decay:x.rs5_decay,prior_return:x.prior_return,entry_age_next:x.entry_age_next,weight:ref.weight,basis:st.basis,quantity:st.quantity,pending:st.pending,stage:st.stage,block:st.block,gap_done:st.gap_done,tail_done:st.tail_done,restored:st.restored,amplified:st.amplified,cycle_risk:st.cycle_risk??null};
     risk={...common,action:'CORE_INITIAL_RISK_OBSERVATION',source_method:'HOLD',source_exit:sourceExit,risk_seed,core_preopen:risks[h.code],restoration:sourceExit?{status:'ineligible',reason:'source_exit_priority'}:restorationDiagnostic(src,ref,x,date),conditional_sell_shares:sourceExit?h.shares:null,reason:'source_following_risk_not_paper_cost_stop'};
     const sourceTarget=Math.floor(ref.model_quantity);
-    // An expired unfilled allocation is not automatically carried. Only a
-    // changed source target generates a new order.
-    target=sourceExit||!prev||sourceTarget===(prev.source_target_shares??prev.target)?h.shares:sourceTarget;
+    // The source quantity is an equivalent exposure, not a physical stock order.
+    // Only explicit dated source entry/restoration and exit events change inventory.
+    target=h.shares;
     delta=target-h.shares;
     return {...h,first:h.first,base_stop_reference:ref.base_stop,entry_price_reference:ref.entry_price,entry_date_reference:ref.entry_date,target,source_target_shares:sourceTarget,delta,net_pnl:(h.mark*.9955725-h.avg)*h.shares,net_rate:h.mark*.9955725/h.avg-1,holding_sessions:ref.holding_sessions,risk};
    }
@@ -150,6 +150,6 @@ function nextPaperPlan(prior,books,source,coverage,next,shared,recovery,corePreo
   }
   return {route,opening_cash:b.cash,opening_nav:b.nav,positions,allocation,entries,source_quantity_scale:accountRatio,previous_events:b.events};
  });
- return {...prior,signal_date:date,trade_date:trade,source_sha256:sha,paths,no_new_entry_signal:next.no_new_entry_signal,continuation_from:'paper_day_reconciled',prior_plan_source_sha256:prior.source_sha256,limitations:[...prior.limitations,'Source-following risk uses original model lifecycle and stop prices, not paper-cost-derived independent stops.','Expired allocation not carried unless the source target changes.','New core/recovery entries use frozen source quantity subject to prior-day budget, cash and concentration. Reversal source screen must still be negative.']};
+ return {...prior,signal_date:date,trade_date:trade,source_sha256:sha,paths,no_new_entry_signal:next.no_new_entry_signal,continuation_from:'paper_day_reconciled',prior_plan_source_sha256:prior.source_sha256,limitations:[...prior.limitations,'Source-following risk uses original model lifecycle and stop prices, not paper-cost-derived independent stops.','Virtual source exposure is reference-only; no automatic allocation from equivalent share changes.','New core/recovery entries use frozen source quantity subject to prior-day budget, cash and concentration. Reversal source screen must still be negative.']};
 }
 export function rollPaperPlan(prior,books,source,coverage,next,shared,recovery){return nextPaperPlan(prior,books,source,coverage,next,shared,recovery,corePreopen,restorationDiagnostic,recoveryDecision);}
