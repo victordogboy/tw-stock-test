@@ -516,21 +516,29 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  const accountOK=pp&&Math.abs(pp.opening_cash-s.cash)<.01&&Math.abs(pp.opening_nav-s.nav)<.01&&pp.positions?.length===s.rows.length&&pp.allocation?.length===s.rows.filter(h=>h.sleeve==='core'&&h.delta!==0).length&&s.rows.every(h=>pp.positions.some(x=>x.code===h.code&&x.sleeve===h.sleeve&&x.shares===h.shares&&Math.abs(x.avg-h.avg)<1e-6));
  const allocation=h=>accountOK?pp.allocation.find(x=>x.code===h.code&&x.sleeve==='core'&&x.prior_shares===h.shares&&x.target_shares===h.target&&x.requested_shares===Math.abs(h.delta)&&x.action===(h.delta>0?'BUY':'SELL')&&x.method==='NEXT_SESSION_OPEN_PROXY'&&x.status==='PENDING_MODEL_FILL'&&x.expires===s.trade&&Math.abs(x.reference_price-h.mark)<1e-5):null;
  const allocationText=h=>{const o=allocation(h);return o?'開盤條件'+(o.action==='BUY'?'加碼':'減碼')+'；昨收參考 '+fmt(o.reference_price)+' 元（非限價）；先核對風控及漲跌停，不保證成交':'';};
- const buy=h=>allocation(h)?.action==='BUY'?'最多 '+cashfmt(allocation(h).requested_shares)+' 股（模型）':'未發布';
+ const entries=accountOK&&Array.isArray(pp.entries)?pp.entries.filter(e=>e.expires===s.trade&&Number.isFinite(e.max_budget)&&e.max_budget>0&&Number.isSafeInteger(e.estimated_max_shares)&&e.estimated_max_shares>=0&&Number.isFinite(e.reference_price)&&e.reference_price>0):[];
+ const entryText=e=>({BUY_OPEN:'開盤買入',BUY_STOP_BREAKOUT:'突破買入',BUY_LIMIT_PULLBACK:'回踩買入',BUY_MOC:'收盤買入',PRIOR_HIGH:'突破前高復倉',MAX_OFFICIAL_REFERENCE_AND_PRIOR_SALE:'突破正式參考價與前次賣出價復倉',OFFICIAL_REFERENCE:'正式參考價復倉'})[e.method]||e.method;
+ const entryCondition=e=>entryText(e)+(Number.isFinite(e.trigger_price)?'｜觸發 '+fmt(e.trigger_price)+' 元':'｜參考 '+fmt(e.reference_price)+' 元')+'｜額度 '+cashfmt(e.max_budget)+' 元；實際股數受觸發價、資金及來源成交約束';
+ const restore=h=>entries.find(e=>e.code===h.code&&e.sleeve===h.sleeve&&e.kind==='RESTORATION');
+ const buy=h=>[allocation(h)?.action==='BUY'?'配置最多 '+cashfmt(allocation(h).requested_shares)+' 股（模型）':'',restore(h)?'復倉參考 '+cashfmt(restore(h).estimated_max_shares)+' 股':''].filter(Boolean).join('\n')||'無已發布買單';
  const state=h=>allocation(h)?'待開盤模型撮合；未成交不增加持股':h.delta?'配置差額 '+cashfmt(h.delta)+' 股（未下單）'+(confirmedCore(h)?'｜初始風控已重建':''):confirmedRecovery(h)?'已重建恢復退出條件｜模型第 '+confirmedRecovery(h).next_holding_session+'/15 日':'持股已核對；今日動作待驗';
  const stop=h=>{const x=confirmedRecovery(h);return x?(x.action==='SELL_OPEN_IF_TRADABLE'?'開盤可成交則退出（'+(x.open_reason||'風控')+'）': '≤ '+fmt(h.base_stop_reference)+'｜條件停損'+(x.close_exit_due?'；到期收盤退出':''))+'；跌停不能確認成交；無固定停利':confirmedCore(h)?coreInfo(h):'基礎觀察價 '+fmt(h.base_stop_reference)+'；'+(decision(h)?.source_method==='HOLD'?'核心來源續抱／完整風控待核':h.sleeve==='recovery'?'恢復策略風控待核':'核心完整風控待核對')+'；無固定停利';};
  const sell=h=>allocation(h)?.action==='SELL'?'最多 '+cashfmt(allocation(h).requested_shares)+' 股（模型）':confirmedRecovery(h)?cashfmt(h.shares)+' 股（條件成立且可成交）':'未發布';
- const quickRows=s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),cost(h),pnl(h,h.mark)+'\n昨收估算',buy(h),[allocationText(h),stop(h)].filter(Boolean).join('\n'),sell(h),state(h)]);
+ const quickRows=s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),cost(h),pnl(h,h.mark)+'\n昨收估算',buy(h),[allocationText(h),restore(h)?entryCondition(restore(h)):'',stop(h)].filter(Boolean).join('\n'),sell(h),state(h)]);
+ const freshEntries=entries.filter(e=>e.kind==='NEW_ENTRY');
+ for(const e of freshEntries)quickRows.push([stockLabel(e.code)+'\n'+(e.sleeve==='core'?'核心新進場':'恢復新進場'),'尚未買入','—','參考 '+cashfmt(e.estimated_max_shares)+' 股',entryCondition(e),'—','待來源觸發（非成交）']);
  auditTable('guardQuickTable',headers,quickRows);
- auditTable('guardActionTable',detailHeaders,s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),(confirmedRecovery(h)?stop(h)+'；條件賣出 '+cashfmt(h.shares)+' 股（模型）':'僅持股與風控觀察，禁止當成正式買賣指令'),allocation(h)?allocationText(h)+'；最多 '+cashfmt(allocation(h).requested_shares)+' 股':h.delta?cashfmt(h.target)+' 股（差額 '+cashfmt(h.delta)+'）':'—',cost(h),pnl(h,h.mark),cashfmt(h.shares)+' 股',stop(h)]));
+ const detailRows=s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),(confirmedRecovery(h)?stop(h)+'；條件賣出 '+cashfmt(h.shares)+' 股（模型）':'僅持股與風控觀察，禁止當成正式買賣指令'),allocation(h)?allocationText(h)+'；最多 '+cashfmt(allocation(h).requested_shares)+' 股':h.delta?cashfmt(h.target)+' 股（差額 '+cashfmt(h.delta)+'）':'—',cost(h),pnl(h,h.mark),cashfmt(h.shares)+' 股',[stop(h),restore(h)?entryCondition(restore(h)):''].filter(Boolean).join('\n')]);
+ for(const e of freshEntries)detailRows.push([stockLabel(e.code),entryCondition(e),'參考 '+cashfmt(e.estimated_max_shares)+' 股','—','—','0 股','來源進場後重新計算']);
+ auditTable('guardActionTable',detailHeaders,detailRows);
  for(const [i,row] of [...el('guardQuickTable').tBodies[0].rows].entries()){
   for(const [j,cell] of [...row.cells].entries())cell.dataset.label=headers[j];
-  row.cells[2].classList.add(s.rows[i].net_pnl>=0?'guardGain':'guardLoss');
+  if(s.rows[i])row.cells[2].classList.add(s.rows[i].net_pnl>=0?'guardGain':'guardLoss');
  }
  el('guardActionTitle').textContent=s.trade+(accountOK?'｜整數股條件模型計畫（開盤待撮合）':'｜盤前持股已核對・交易計畫受阻');
  el('guardActionStatus').textContent=accountOK?'獨立整數股模型｜新配置採次日一般盤開盤價代理；非零股實際成交、非券商委託。完整盤中接續尚未驗收。':'部分資料可用｜外層配置與成交帳本尚未一致，正式買賣股數未發布。';
  el('guardActionCash').textContent='模型帳本截至 '+s.date+'｜總資產 '+cashfmt(s.nav)+' 元｜現金 '+cashfmt(s.cash)+' 元';
- el('guardActionKpis').textContent='已核對持股 '+s.rows.length+' 檔｜未執行配置差額 '+s.rows.filter(h=>h.delta!==0).length+' 檔｜'+(s.source_no_new_entry?'來源無新進場訊號（不等於無需操作）':'新進場訊號待核對');
+ el('guardActionKpis').textContent='已核對持股 '+s.rows.length+' 檔｜未執行配置差額 '+s.rows.filter(h=>h.delta!==0).length+' 檔｜'+(s.source_no_new_entry?'來源無新進場訊號（不等於無需操作）':'新進場候選 '+freshEntries.length+' 檔')+'｜復倉候選 '+entries.filter(e=>e.kind==='RESTORATION').length+' 檔';
  el('guardActionNote').textContent='部分帳本由前日整數持股及當日已核對模型事件接續；非券商成交。'+s.events.map(e=>e.date+' '+stockLabel(e.code)+' '+(e.status==='NOT_FILLED'?'模型未成交':e.action==='BUY'?'模型買入':'模型賣出')+' '+e.shares+' 股、價格 '+fmt(e.price)+'（非券商成交）').join('；')+'。核心配置增加是目標差額，沒有成交，不可當作買入股數。原完整策略仍受阻：'+p.reason;
  el('guardActionDownload').href=new URL(accountOK?'./paper-plan.json':'./candidate-ratio175/'+s.trade+'.json',import.meta.url);
  el('guardActionDownload').textContent=accountOK?'下載整數股條件模型計畫 JSON（非委託）':'下載部分帳本稽核 JSON（非委託）';
@@ -561,7 +569,7 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
    el('guardQuoteStatus').textContent='計畫日現價 '+count+'/'+s.rows.length+' 檔；未取得者保留昨收估算，非成交確認';
    const cores=s.rows.filter(h=>h.sleeve==='core');
    const positions=cores.map(confirmedCore);
-   if(!s.source_no_new_entry||!cores.length||positions.some(x=>!x))return;
+   if(!cores.length||positions.some(x=>!x))return;
    const token=globalThis.C26DeviceFinMind?.activeToken?.()||globalThis.TWFinMindTokens?.activeToken?.()||'';
    const opens=cores.map(h=>{const d=bars.get(h.code);if(!d||d.stale)return null;const o=summarizeSession(d.bars,s.trade,h.code,'SELL_OPEN',null);return o.state==='hit'&&!o.incomplete&&o.minute==='09:00:00'&&Number.isFinite(o.observedPrice)?o.observedPrice:null;});
    if(!token||opens.some(x=>x===null)){el('guardQuoteStatus').textContent+='｜核心初始風控等待正式參考價及開盤資料';return;}
