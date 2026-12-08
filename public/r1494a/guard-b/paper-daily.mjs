@@ -60,3 +60,43 @@ function closePaperDay(plan,route,session,source,coverage,settlePaperOpening,ope
  return {schema:1,scope:'integer_paper_daily_checkpoint',status:'paper_day_reconciled',route,as_of:date,plan_source_sha256:plan.source_sha256,market_source_sha256:source.source_sha256,cash,stock_value:stock,nav,daily_return:nav/p.opening_nav-1,holdings:closed.map(h=>({...h,weight:h.market_value/nav})),events,weight_breaches:closed.filter(h=>h.market_value/nav>.3+1e-8).map(h=>h.code),execution_ready:false,orders_published:false,broker_fill_verified:false,policy:'guardb_paper_next_open_v1',limitations:['Source-following sell timing and proportional exits; not independently recalculated paper-cost stop logic.','Regular-session open proxy, not actual odd-lot match.','New source buy/restoration fills are not supported by this branch.']};
 }
 export function settlePaperDay(plan,route,session,source,coverage){return closePaperDay(plan,route,session,source,coverage,settlePaperOpening,openingProtection);}
+
+import {corePreopen,restorationDiagnostic,recoveryDecision} from './action-plan.mjs';
+function nextPaperPlan(prior,books,source,coverage,next,shared,recovery,corePreopen,restorationDiagnostic,recoveryDecision){
+ const fail=m=>{throw Error('paper next: '+m)},date=coverage.full_market_last_verified,trade=coverage.next_exchange_trade_date,sha=coverage.sha256_gzip;
+ const fresh=x=>x?.signal_date===date&&x.trade_date===trade&&x.source_sha256===sha&&x.execution_ready===false&&x.orders_published===false;
+ if(!fresh(source)||!fresh(next)||!fresh(recovery)||next.status!=='conditional_plan_ready'||next.no_new_entry_signal!==true||next.original_reversal_screen?.status!=='screen_available'||next.original_reversal_screen.opening_screen!==false||next.original_reversal_screen.intraday_screen!==false||next.recovery_signal?.accepted!==false||shared.signal_date!==date||shared.trade_date!==trade||shared.shadow_replay?.source_verified!==true||shared.checkpoint_plan?.gate_open!==next.core_gate)fail('new-entry or source branch not covered');
+ const snaps=shared.checkpoint_plan.snapshots,market=snaps.at(-1)?.market;
+ if(snaps.at(-1)?.date!==date||!Number.isFinite(market)||market<=0)fail('market');
+ const paths=['OHLC','OLHC'].map(route=>{
+  const b=books.find(x=>x.route===route),old=prior.paths.find(x=>x.route===route),src=source.paths.find(x=>x.route===route),np=next.paths.find(x=>x.route===route);
+  if(!b||b.status!=='paper_day_reconciled'||b.as_of!==date||b.market_source_sha256!==sha||b.plan_source_sha256!==prior.source_sha256||b.execution_ready!==false||b.orders_published!==false||!old||!src||!np||b.holdings.length!==np.holdings.length||Math.abs(b.cash+b.stock_value-b.nav)>.01)fail('daily inventory or provenance');
+  const risks=corePreopen(src,np,date,sha),rec=np.holdings.filter(h=>h.sleeve==='recovery');
+  const positions=b.holdings.map(h=>{
+   const ref=np.holdings.find(x=>x.code===h.code&&x.sleeve===h.sleeve),prev=old.positions.find(x=>x.code===h.code&&x.sleeve===h.sleeve);
+   if(!ref||!prev||Math.abs(ref.mark-h.mark)>1e-5||!Number.isSafeInteger(h.shares)||h.shares<=0||!Number.isFinite(h.avg)||h.avg<=0)fail('position mismatch '+h.code);
+   const common={code:h.code,sleeve:h.sleeve,shares:h.shares,base_stop:ref.base_stop,execution_ready:false,orders_published:false};
+   let risk,target=h.shares,delta=0;
+   if(h.sleeve==='core'){
+    const c=next.core_source_candidates.find(x=>x.code===h.code&&x.sleeve==='core'),x=src.core_preopen_state?.holdings?.find(x=>x.code===h.code),st=x?.state;
+    if(c?.method!=='HOLD'||!risks?.[h.code]?.guards||!st||st.pending!==0)fail('core lifecycle '+h.code);
+    const risk_seed={net_mark:x.net_mark,rs5:x.rs5,rs5_decay:x.rs5_decay,prior_return:x.prior_return,entry_age_next:x.entry_age_next,weight:ref.weight,basis:st.basis,quantity:st.quantity,pending:st.pending,stage:st.stage,block:st.block,gap_done:st.gap_done,tail_done:st.tail_done,restored:st.restored,amplified:st.amplified,cycle_risk:st.cycle_risk??null};
+    risk={...common,action:'CORE_INITIAL_RISK_OBSERVATION',source_method:'HOLD',risk_seed,core_preopen:risks[h.code],restoration:restorationDiagnostic(src,ref,x,date),conditional_sell_shares:null,reason:'source_following_risk_not_paper_cost_stop'};
+    const sourceTarget=Math.floor(ref.model_quantity);
+    // An expired unfilled allocation is not automatically carried. Only a
+    // changed source target generates a new order.
+    target=sourceTarget===prev.source_target_shares||sourceTarget===(prev.source_target_shares??prev.target)?h.shares:sourceTarget;
+    delta=target-h.shares;
+    return {...h,first:h.first,base_stop_reference:ref.base_stop,entry_price_reference:ref.entry_price,entry_date_reference:ref.entry_date,target,source_target_shares:sourceTarget,delta,net_pnl:(h.mark*.9955725-h.avg)*h.shares,net_rate:h.mark*.9955725/h.avg-1,holding_sessions:ref.holding_sessions,risk};
+   }
+   const state=src.recovery_exit_state?.find(x=>x.code===h.code),event=recovery.historical_signals.find(x=>x.date===state?.signal_date&&x.accepted&&x.ranked.includes(h.code)),sig=snaps.find(x=>x.date===state?.signal_date)?.market;
+   if(!state||!event||state.signal_date>=ref.entry_date)fail('recovery state');
+   risk={...common,...recoveryDecision({pending:state.pending,market,signalMarket:sig,nextGate:next.core_gate,coreCount:src.outer_state.core_count,recoveryCount:rec.length,heldSessions:ref.holding_sessions}),conditional_sell_shares:h.shares};
+   return {...h,base_stop_reference:ref.base_stop,entry_price_reference:ref.entry_price,entry_date_reference:ref.entry_date,target,delta,net_pnl:(h.mark*.9955725-h.avg)*h.shares,net_rate:h.mark*.9955725/h.avg-1,holding_sessions:ref.holding_sessions,risk};
+  });
+  const allocation=positions.filter(h=>h.sleeve==='core'&&h.delta!==0).map(h=>({id:trade+':allocation:'+h.code,code:h.code,sleeve:h.sleeve,action:h.delta>0?'BUY':'SELL',requested_shares:Math.abs(h.delta),prior_shares:h.shares,target_shares:h.target,reference_price:h.mark,method:'NEXT_SESSION_OPEN_PROXY',status:'PENDING_MODEL_FILL',condition:'opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight',expires:trade}));
+  return {route,opening_cash:b.cash,opening_nav:b.nav,positions,allocation,previous_events:b.events};
+ });
+ return {...prior,signal_date:date,trade_date:trade,source_sha256:sha,paths,continuation_from:'paper_day_reconciled',prior_plan_source_sha256:prior.source_sha256,limitations:[...prior.limitations,'Source-following risk uses original model lifecycle and stop prices, not paper-cost-derived independent stops.','Expired allocation not carried unless the source target changes.','Current continuation supports existing-name exits only; new entry/restoration requires separate execution contract.']};
+}
+export function rollPaperPlan(prior,books,source,coverage,next,shared,recovery){return nextPaperPlan(prior,books,source,coverage,next,shared,recovery,corePreopen,restorationDiagnostic,recoveryDecision);}
