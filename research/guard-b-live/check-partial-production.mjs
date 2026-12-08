@@ -1,0 +1,27 @@
+// Read-only production check of the partial ledger view; not an execution acceptance.
+import assert from 'node:assert/strict';
+const base='https://tw-stock-api.victordogboy.workers.dev/r1494a/';
+const get=async path=>{const r=await fetch(base+path,{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('HTTP '+r.status+' '+path);return r;};
+const html=await get('?strategy=GuardB').then(r=>r.text());
+const asset=html.match(/\.\/guard-b\/dashboard\.mjs\?v=([A-Za-z0-9-]+)/);
+assert.ok(asset,'Guard B asset absent');
+const dashboard=await get('guard-b/dashboard.mjs?v='+asset[1]).then(r=>r.text());
+assert.ok(dashboard.includes('renderBlockedSnapshot')&&dashboard.includes('盤前持股已核對・交易計畫受阻'),'partial view is not deployed');
+const module=await get('guard-b/blocked-snapshot.mjs?v=20261208-1').then(r=>r.text());
+const {buildBlockedSnapshot}=await import('data:text/javascript;base64,'+Buffer.from(module).toString('base64'));
+const read=p=>get(p).then(r=>r.json());
+const [c,p,b,n]=await Promise.all(['c26/data/forward-status.json','guard-b/action-plan.json','guard-b/last-verified-integer-continuation.json','guard-b/next-session.json'].map(read));
+assert.equal(p.execution_ready,false);
+assert.equal(p.orders_published,false);
+if(p.status==='blocked'){
+ const a=await read('guard-b/candidate-ratio175/'+p.trade_date+'.json');
+ for(const route of ['OHLC','OLHC']){
+  const s=buildBlockedSnapshot(c,p,b,a,n,route);
+  assert.equal(s.execution_ready,false);assert.equal(s.orders_published,false);
+  console.log(JSON.stringify({route,date:s.date,trade:s.trade,positions:s.rows.length,cash:s.cash,nav:s.nav,partial_view_only:true,asset:asset[1]}));
+  const invalid=structuredClone(a);invalid.trade_date=b.trade_date;
+  assert.throws(()=>buildBlockedSnapshot(c,p,b,invalid,n,route));
+ }
+}else{
+ console.log('Formal plan no longer blocked; partial-view data test not applicable. Full acceptance is separate.');
+}
