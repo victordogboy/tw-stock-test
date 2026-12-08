@@ -118,9 +118,18 @@ function corePreopen(source,plan,signal,digest){
  }
  return result;
 }
+// A verified original reversal episode requires a prospective sizing policy.
+ // Do not silently turn a source transaction into an approved Guard B order.
+export function pendingReversalPolicy(shared,c){
+ const plan=shared?.checkpoint_plan,source=plan?.guard_b_source_state;
+ if(shared?.status!=='checkpoint_plan_ready'||shared.signal_date!==c?.full_market_last_verified||shared.trade_date!==c?.next_exchange_trade_date||shared.shadow_replay?.source_verified!==true||source?.status!=='shadow_state_reconciled'||source.signal_date!==shared.signal_date||source.trade_date!==shared.trade_date)return null;
+ const dates=[...new Set([...(plan.shadow_orders??[]).filter(o=>o.filled===true&&o.sleeve==='reversal').map(o=>o.date),...(source.daily??[]).filter(d=>d.holdings?.some(h=>h.sleeve==='reversal')).map(d=>d.date)])].filter(d=>typeof d==='string'&&d>source.anchor&&d<=shared.signal_date).sort();
+ return dates.length?{code:'original_reversal_policy_undefined',first_event_date:dates[0],event_dates:dates,source_cash_reconciled:source.reversal_cash_contract?.status==='daily_source_cash_reconciled'}:null;
+}
 export function buildActionPlan(p,integer,n,shared,c,r,a){
  const fail=x=>{throw Error('Guard B action plan: '+x)};
  const signal=c.full_market_last_verified,trade=c.next_exchange_trade_date,digest=c.sha256_gzip;
+ if(pendingReversalPolicy(shared,c))fail('original_reversal_policy_undefined');
  const fresh=(x,asof)=>x&&asof===signal&&x.trade_date===trade&&x.source_sha256===digest&&x.execution_ready===false&&x.orders_published===false;
  if(c.private_storage_verified!==true||c.private_storage_as_of!==signal||!fresh(p,p.signal_date)||p.scope!=='frozen_order_conditional_replay'||p.original_checkpoint_parity!==true||!fresh(integer,integer.as_of)||integer.status!=='conditional_integer_ledger_ready'||!fresh(n,n.signal_date)||n.scope!=='verified_conditional_next_session'||!fresh(r,r.signal_date)||r.original_checkpoint_parity!==true||shared.signal_date!==signal||shared.trade_date!==trade||shared.shadow_replay?.source_verified!==true||shared.status!=='checkpoint_plan_ready')fail('data not current');
  const snap=shared.checkpoint_plan.snapshots,market=snap.at(-1)?.market;
