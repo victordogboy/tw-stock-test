@@ -37,7 +37,7 @@ def run_model(z,source,events,limits,minutes,rules_path,*,research_original_reve
     has_side=any(x['shadow_side'] for x in source['snapshots']) or any(x['sleeve']!='core' and x['filled'] for x in source['orders'])
     if has_side and not research_original_reversal:raise ValueError('original_side_episode_requires_exact_state_contract')
     if research_original_reversal:
-        from reversal_research import build_research_side, handoff_floors
+        from reversal_research import build_research_side, handoff_floors, reversal_event_time
         side_codes={str(x['code']) for x in source['orders'] if x['sleeve']=='reversal' and x['filled']}
         side=build_research_side(source,ds,{(d,c):float(P[ix[d],cols[c]]) for d in ds for c in side_codes},limits,SCALE)
     else:
@@ -135,6 +135,13 @@ def run_model(z,source,events,limits,minutes,rules_path,*,research_original_reve
             k=ds.index(x['date']);prior=anchor if k==0 else ds[k-1];start_risk=s['risk'] if k==0 else float(df.loc[prior,'risk']);eq=x['shares']*start_risk/cd.loc[prior,'nav']*float(g[k])*scale
             ctx.append(dict(x,equivalent_shares=float(eq),source='frozen_core_overlay'))
         rc=[dict(date=d,code=c,action=a,price=pr,quantity=q*scale,reason=why,source='frozen_recovery') for d,c,a,pr,q,_,why in orders]
+        side_tx=[]
+        if research_original_reversal:
+            for x in side['orders']:
+                k=ds.index(x['date']);prior=anchor if k==0 else ds[k-1]
+                start_risk=s['risk'] if k==0 else float(df.loc[prior,'risk'])
+                eq=x['shares']*start_risk/cd.loc[prior,'nav']*float(g[k])*scale
+                side_tx.append(dict(x,equivalent_shares=float(eq)))
         # Only certify opening fills with matching original audit time, no extra
         # core risk fill, and all contemporaneous opening marks. Intraday events
         # require a separate chronological contract; never use closing prices.
@@ -144,7 +151,7 @@ def run_model(z,source,events,limits,minutes,rules_path,*,research_original_reve
             core_today=[x for x in ctx if x['date']==d]
             recovery_today=[x for x in rc if x['date']==d]
             if not core_today and not recovery_today:continue
-            if core_today and recovery_today:continue
+            if core_today and recovery_today or any(x['date']==d for x in side_tx):continue
             aud=[x for x in au if x[0]==d and x[7]>1e-12 and x[8]=='filled']
             if len(core_today)!=len(aud) or any(x[1]!=y['code'] or x[2]!=y['action'] or abs(x[4])>1e-12 or abs(x[5]-y['price'])>1e-6 or abs(x[7]-y['shares'])>1e-9 for x,y in zip(aud,core_today)):continue
             if any(x['reason']!='open' for x in recovery_today):continue
@@ -161,7 +168,8 @@ def run_model(z,source,events,limits,minutes,rules_path,*,research_original_reve
         for k,d in enumerate(ds):
             core_today=[x for x in ctx if x['date']==d]
             recovery_today=[x for x in rc if x['date']==d]
-            if not core_today and not recovery_today:continue
+            side_today=[x for x in side_tx if x['date']==d]
+            if not core_today and not recovery_today and not side_today:continue
             timed=[];used=set()
             for x in core_today:
                 candidates=[]
@@ -187,12 +195,23 @@ def run_model(z,source,events,limits,minutes,rules_path,*,research_original_reve
                     if t is None:break
                     timed.append((x,t))
                 if len(timed)!=len(core_today)+len(recovery_today):continue
+                # Research side fills require the source minute and its exact
+                # tradable opening print; daily proxy events remain unresolved.
+                for x in side_today:
+                    t=reversal_event_time(x,minutes.get((d,x['code'])))
+                    if t is None or x['equivalent_shares']<=0:break
+                    timed.append((x,t))
+                if len(timed)!=len(core_today)+len(recovery_today)+len(side_today):continue
                 if any(not 0<=t<=3 or not np.isfinite(t) for _,t in timed):continue
                 if any(timed[j][1]<timed[j-1][1]-1e-10 for j in range(1,len(core_today))):continue
                 # Original sleeves have independent cash accounts. A mixed day
                 # can only be projected into one integer model when the relative
                 # order is unambiguous; never invent a tie-breaking policy.
                 if any(abs(a[1]-b[1])<=1e-10 for a in timed[:len(core_today)] for b in timed[len(core_today):]):continue
+                if side_today:
+                    # Simultaneous side events have no independently verified
+                    # shared-account priority. Do not infer it from list order.
+                    if any(abs(a[1]-b[1])<=1e-10 for n,a in enumerate(timed) for b in timed[n+1:] if a[0] in side_today or b[0] in side_today):continue
                 timed.sort(key=lambda x:x[1])
                 names={x['code'] for x in (rows[k-1]['holdings'] if k else [])}
                 events_proof=[]
@@ -203,8 +222,8 @@ def run_model(z,source,events,limits,minutes,rules_path,*,research_original_reve
                     if any(not np.isfinite(v) or v<=0 for v in marks.values()):break
                     if abs(marks[x['code']]-float(x['price']))>1e-5:break
                     marks[x['code']]=float(x['price'])
-                    sleeve='core' if x['source']=='frozen_core_overlay' else 'recovery'
-                    quantity=float(x['equivalent_shares'] if sleeve=='core' else x['quantity'])
+                    sleeve='core' if x['source']=='frozen_core_overlay' else 'recovery' if x['source']=='frozen_recovery' else 'side'
+                    quantity=float(x['quantity'] if sleeve=='recovery' else x['equivalent_shares'])
                     events_proof.append(dict(code=x['code'],sleeve=sleeve,action=x['action'],quantity=quantity,price=float(x['price']),time=t,marks=marks))
                     # Retain already-seen names in marks. Removing a symbol using
                     # its end-of-day inventory would look ahead past later fills.
@@ -227,7 +246,12 @@ def run_model(z,source,events,limits,minutes,rules_path,*,research_original_reve
             preopen_holdings.append(dict(restore_state=restore_inputs,code=c,net_mark=float(prevmark[c]),rs5=float(rs5[i,j]),rs5_decay=float(rs5[i,j]-rs5[i-1,j]),rr3=float(rr3[i,j]),prior_return=float(C[i,j]/C[i-1,j]-1),prior_location=float((C[i,j]-L[i,j])/(H[i,j]-L[i,j]) if H[i,j]>L[i,j] else 1.),close_below_ema=bool(C[i,j]<EMA[i,j]),entry_age_next=int(i+1-state['birth_index']),entry_date=h['last_buy_date'],entry_price=h['last_buy_price'],state=state))
         complete=complete and len(preopen_holdings)==sum(h['sleeve']=='core' for h in rows[-1]['holdings'])
         core_preopen_state=dict(date=ds[-1],simple_lifecycle=bool(simple),full_lifecycle=bool(complete),restore_state_schema=1,holdings=preopen_holdings,source='current_frozen_replay')
-        out.append(dict(route=route,rows=rows,core_preopen_state=core_preopen_state,open_execution_evidence=open_execution_evidence,intraday_execution_evidence=intraday_execution_evidence,core_transactions=ctx,recovery_transactions=rc,recovery_exit_state=recovery_exit_state,guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12},outer_state=dict(nav=float(df.nav.iloc[-1]),cash=float(df.cash.iloc[-1]),risk=float(df.risk.iloc[-1]),recovery_names=len(pos),core_count=int(core_counts[route][-1])),next_recovery_candidates=[dict(code=c,allocation_fraction=float(e['allocation_fraction'])/4) for e in events if e['date']==ds[-1] and e['accepted'] for c in e['ranked']]))
+        if research_original_reversal:
+            side_dates=sorted({x['date'] for x in side_tx})
+            proved={x['date'] for x in intraday_execution_evidence if any(e['sleeve']=='side' for e in x['events'])}
+            research_timing=dict(source_event_days=side_dates,proved_model_event_days=sorted(proved),unresolved_event_days=sorted(set(side_dates)-proved),whole_account_intraday_verified=False)
+        else:research_timing=None
+        out.append(dict(research_reversal_transactions=side_tx,research_reversal_timing=research_timing,route=route,rows=rows,core_preopen_state=core_preopen_state,open_execution_evidence=open_execution_evidence,intraday_execution_evidence=intraday_execution_evidence,core_transactions=ctx,recovery_transactions=rc,recovery_exit_state=recovery_exit_state,guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12},outer_state=dict(nav=float(df.nav.iloc[-1]),cash=float(df.cash.iloc[-1]),risk=float(df.risk.iloc[-1]),recovery_names=len(pos),core_count=int(core_counts[route][-1])),next_recovery_candidates=[dict(code=c,allocation_fraction=float(e['allocation_fraction'])/4) for e in events if e['date']==ds[-1] and e['accepted'] for c in e['ranked']]))
     missing_minutes=required_all-set(minutes)
     if missing_minutes:raise MissingMinutes(missing_minutes)
     if research_original_reversal:
