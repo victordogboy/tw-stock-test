@@ -429,3 +429,62 @@ jobs:
           echo '::error::C26 replay failed. Source diagnostics and previous verified model retained; no new trade plan published.'
           exit 1
 
+
+  guard-b-research:
+    # Isolated read-only experiment. Do not modify the production account, the
+    # shared source cache, or any of the published strategy files.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.schedule == '50 13 * * 1-5'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read shared verified close without updating the source
+        run: |
+          set -euo pipefail
+          node research/c26-lock/forward/sync-private-store.mjs restore
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const c=JSON.parse(fs.readFileSync('public/r1494a/c26/data/forward-status.json'));
+          const p=JSON.parse(fs.readFileSync('public/r1494a/c31/forward.json'));
+          if(c.private_storage_verified!==true||c.private_storage_as_of!==c.full_market_last_verified||p.signal_date!==c.full_market_last_verified||p.trade_date!==c.next_exchange_trade_date||p.checkpoint_plan?.guard_b_source_state?.reversal_cash_contract?.status!=='daily_source_cash_reconciled'||createHash('sha256').update(fs.readFileSync('.c26-private/forward-eod.json.gz')).digest('hex')!==c.sha256_gzip)throw Error('Shared source changed or is not fully verified');
+          console.log('Guard B research uses verified close',c.full_market_last_verified,'trade',c.next_exchange_trade_date);
+          JS
+      - name: Recompute independent research branch with actual shared prices
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+        run: |
+          set -euo pipefail
+          python -m pip install numpy==2.3.5 pandas==2.2.3
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          node research/c30-live/restore-runtime.mjs "$work/runtime.tgz"
+          tar -xOzf "$work/runtime.tgz" ./market/history.csv.gz > "$work/history.csv.gz"
+          coverage=public/r1494a/c26/data/forward-status.json
+          source=public/r1494a/c31/forward.json
+          recovery="$work/guard-b-recovery-forward.json"
+          replay="$work/guard-b-original-reversal-research.json"
+          account="$work/guard-b-original-reversal-research-account.json"
+          python research/guard-b-live/recovery_signals.py "$work/history.csv.gz" .c26-private/forward-eod.json.gz "$coverage" "$source" "$recovery"
+          python research/guard-b-live/run_forward.py "$work/history.csv.gz" .c26-private/forward-eod.json.gz "$coverage" "$source" "$recovery" "$replay" --research-original-reversal
+          node research/guard-b-live/research-account.mjs "$replay" "$account"
+          node --input-type=module - "$replay" "$account" <<'JS'
+          import fs from 'node:fs';
+          const [p,a]=process.argv.slice(2).map(x=>JSON.parse(fs.readFileSync(x)));
+          if(a.status!=='conditional_research_event_reconciled'||a.execution_ready!==false||a.orders_published!==false||a.production_policy_changed!==false)throw Error('Unverified research result');
+          const summary={signal_date:a.signal_date,trade_date:a.trade_date,source_reversal_fills:p.source_reversal_orders.length,minute_stock_days:p.minute_stock_days,price_limit_pairs:p.price_limit_pairs,models:a.models.map(m=>({route:m.route,nav:m.daily.at(-1).nav,cash:m.daily.at(-1).cash,holdings:m.daily.at(-1).holdings.length})),execution_ready:false,orders_published:false,production_policy_changed:false,whole_account_intraday_verified:false};
+          console.log('GUARD_B_RESEARCH_ACTUAL_DATA',JSON.stringify(summary));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### Guard B original quantity research (not production)\n\n'+JSON.stringify(summary,null,2)+'\n');
+          JS
+          git diff --exit-code -- public
