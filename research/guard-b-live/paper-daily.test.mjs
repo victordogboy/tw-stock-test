@@ -28,6 +28,28 @@ for(const route of ['OHLC','OLHC']){
   const b=f.run();assert.equal(b.holdings.some(h=>h.code==='3532'),false);assert.equal(b.events.at(-1).shares,2482);
   f.session.event_sequence_verified=false;assert.throws(f.run,/dated evidence/);
   f.session.event_sequence_verified=true;f.source.source_sha256='bad';assert.throws(f.run,/date\/source/);
-  f.source.source_sha256=f.coverage.sha256_gzip;f.src.recovery_transactions[0].action='BUY';assert.throws(f.run,/new entry/);
+  f.source.source_sha256=f.coverage.sha256_gzip;f.src.recovery_transactions[0].action='BUY';assert.throws(f.run,/event proof/);
+ });
+}
+
+for(const route of ['OHLC','OLHC']){
+ test(route+' frozen new-entry budget and contemporaneous cash/position limits',()=>{
+  const f=fixture(route),copy=structuredClone(plan),p=copy.paths.find(x=>x.route===route),date=plan.trade_date;
+  p.entries=[{code:'2330',sleeve:'core',kind:'NEW_ENTRY',method:'BUY_OPEN',reference_price:100,max_budget:10014.275,expires:date}];
+  f.session.quotes.push({code:'2330',date,open:100,close:102,reference:100,lower:90,upper:110,reference_source:'FinMind TaiwanStockPriceLimit',open_source:'dated_open_observation'});
+  const e={code:'2330',sleeve:'core',action:'BUY',quantity:200,price:100,time:0,marks:Object.fromEntries(f.session.quotes.map(q=>[q.code,q.open]))};
+  f.src.core_transactions=[{...e,date,equivalent_shares:e.quantity}];f.session.source_events=[e];f.session.event_count=1;
+  const run=()=>settlePaperDay(copy,route,f.session,f.source,f.coverage);
+  const b=run();assert.equal(b.holdings.find(h=>h.code==='2330').shares,100);assert.equal(b.events.at(-1).status,'MODEL_PARTIAL');
+  assert.ok(Math.abs(b.nav-b.cash-b.stock_value)<.01);
+  p.entries=[];assert.throws(run,/unplanned source buy/);
+ });
+ test(route+' restoration updates actual cost rather than original equivalent inventory',()=>{
+  const f=fixture(route),copy=structuredClone(plan),p=copy.paths.find(x=>x.route===route),date=plan.trade_date,h=p.positions.find(x=>x.code==='2355');
+  p.entries=[{code:h.code,sleeve:'core',kind:'RESTORATION',method:'PRIOR_HIGH',reference_price:h.mark,max_budget:50000,expires:date}];
+  const e={code:h.code,sleeve:'core',action:'BUY',quantity:50,price:h.mark,time:1,marks:Object.fromEntries(f.session.quotes.map(q=>[q.code,q.open]))};
+  f.src.core_transactions=[{...e,date,equivalent_shares:e.quantity}];f.session.source_events=[e];f.session.event_count=1;
+  const b=settlePaperDay(copy,route,f.session,f.source,f.coverage),lot=b.holdings.find(h=>h.code===h.code&&h.code==='2355');
+  assert.equal(lot.shares,1573);assert.ok(lot.avg<h.avg);assert.ok(Math.abs(b.nav-b.cash-b.stock_value)<.01);
  });
 }
