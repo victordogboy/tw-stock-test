@@ -17,14 +17,19 @@ export function orderChronology(events,proof,{checkpoint=false}={}){
  if(pending.length)throw Error('chronology event missing');
  return out;
 }
-export function extendIntegerInput(checkpoint, p, coverage, routeName='OLHC'){
+export function extendIntegerInput(checkpoint, p, coverage, routeName='OLHC',{researchOriginalReversal=false}={}){
  const fail=(d,m)=>{throw Error('integer continuation '+d+': '+m)};
- if(p.scope!=='frozen_order_conditional_replay'||p.original_checkpoint_parity!==true||p.execution_ready!==false||p.orders_published!==false||p.limits_verified_against_vendor!==true||p.signal_date!==coverage.full_market_last_verified||p.trade_date!==coverage.next_exchange_trade_date||p.source_sha256!==coverage.sha256_gzip||coverage.private_storage_verified!==true||coverage.private_storage_as_of!==p.signal_date)fail(p.signal_date,'unverified source');
+ const scopeOK=researchOriginalReversal
+  ?p.model==='Guard10-B-OriginalReversal-Research'&&p.scope==='research_conditional_end_of_day_only'&&p.policy==='research_original_reversal_quantity_v1'&&p.research_only===true&&p.production_policy_changed===false&&p.whole_account_intraday_verified===false
+  :p.scope==='frozen_order_conditional_replay'&&p.model==='Guard10-B'&&p.research_only!==true;
+ if(!scopeOK||p.original_checkpoint_parity!==true||p.execution_ready!==false||p.orders_published!==false||p.limits_verified_against_vendor!==true||p.signal_date!==coverage.full_market_last_verified||p.trade_date!==coverage.next_exchange_trade_date||p.source_sha256!==coverage.sha256_gzip||coverage.private_storage_verified!==true||coverage.private_storage_as_of!==p.signal_date)fail(p.signal_date,'unverified source');
  const route=p.paths.find(x=>x.route===routeName),rows=route?.rows;
  if(!rows||rows.length<checkpoint.days.length||rows.at(-1).date!==p.signal_date||p.anchor!==checkpoint.anchor)fail(p.signal_date,'calendar');
  const sessions=rows.map(x=>x.date), expected=coverage.days.filter(x=>x.date>checkpoint.anchor&&x.date<=p.signal_date&&['cached','available'].includes(x.state)).map(x=>x.date);
  if(JSON.stringify(sessions)!==JSON.stringify(expected)||JSON.stringify(sessions.slice(0,checkpoint.sessions.length))!==JSON.stringify(checkpoint.sessions))fail(p.signal_date,'session sequence');
- const tx=[...route.core_transactions.map(x=>({...x,sleeve:'core',qty:x.equivalent_shares})),...route.recovery_transactions.map(x=>({...x,sleeve:'recovery',qty:x.quantity}))];
+ const side=researchOriginalReversal?route.research_reversal_transactions:null;
+ if(researchOriginalReversal&&(!Array.isArray(side)||route.research_reversal_timing?.unresolved_event_days?.length!==0))fail(p.signal_date,'research reversal timing unresolved');
+ const tx=[...route.core_transactions.map(x=>({...x,sleeve:'core',qty:x.equivalent_shares})),...route.recovery_transactions.map(x=>({...x,sleeve:'recovery',qty:x.quantity})),...(side??[]).map(x=>({...x,sleeve:'side',qty:x.equivalent_shares}))];
  if(tx.some(x=>!sessions.includes(x.date)||!['BUY','SELL'].includes(x.action)||!Number.isFinite(x.qty)||x.qty<=0||!Number.isFinite(x.price)||x.price<=0))fail(p.signal_date,'transaction schema');
  const limits=new Map((p.fill_limit_evidence||[]).map(x=>[x.date+':'+x.code,x]));
  const out={...checkpoint,sessions,days:[],mode:'frozen_spec'};
@@ -35,7 +40,9 @@ export function extendIntegerInput(checkpoint, p, coverage, routeName='OLHC'){
   const d=row.date,old=checkpoint.days[i],sourceEvents=tx.filter(x=>x.date===d);
   let events;
   try{events=orderChronology(sourceEvents,route.intraday_execution_evidence?.find(x=>x.date===d),{checkpoint:!!old})}catch(e){fail(d,e.message)}
-  const marks=Object.fromEntries(row.holdings.map(h=>[h.code,h.mark]));
+  const holdings=row.holdings.map(h=>researchOriginalReversal&&h.sleeve==='reversal'?{...h,sleeve:'side'}:h);
+  if(new Set(holdings.map(h=>h.code)).size!==holdings.length)fail(d,'ambiguous cross-sleeve source position');
+  const marks=Object.fromEntries(holdings.map(h=>[h.code,h.mark]));
   if(old){
    const filled=old.events.filter(x=>x.action!=='NOT_FILLED');
    if(filled.length!==events.length||filled.some((x,k)=>{const e=events[k];return x.code!==e.code||x.sleeve!==e.sleeve||x.action!==e.action||!near(x.price,e.price)||Math.floor(x.quantity)!==Math.floor(e.qty)}))fail(d,'historical fill mismatch');
@@ -55,7 +62,7 @@ export function extendIntegerInput(checkpoint, p, coverage, routeName='OLHC'){
     dayEvents.push({id:'replay-'+k,code:e.code,action:e.action,sleeve:e.sleeve,quantity:e.qty,price:e.price,lower:l.lower,upper:l.upper,reason:e.reason??'frozen_model_fill'});
    }
   }
-  if(fractional.size!==row.holdings.length||row.holdings.some(h=>{const q=fractional.get(h.code);return !q||q.sleeve!==h.sleeve||!near(q.qty,h.quantity,1e-5)}))fail(d,'unexplained portfolio transfer or share adjustment');
+  if(fractional.size!==holdings.length||holdings.some(h=>{const q=fractional.get(h.code);return !q||q.sleeve!==h.sleeve||!near(q.qty,h.quantity,1e-5)}))fail(d,'unexplained portfolio transfer or share adjustment');
   if(!near(fractionalCash,row.estimated_cash,.03))fail(d,'unexplained cash transfer or fee');
   out.days.push(old??{date:d,events:dayEvents,marks});
  }
