@@ -607,9 +607,9 @@
                   }
                 }
               },
-              "weight": 0.016907756260717728,
               "source_target_shares": 1523,
-              "allocation_basis": "virtual_reference_only"
+              "allocation_basis": "virtual_reference_only",
+              "weight": 0.016907756260717728
             },
             {
               "code": "1476",
@@ -716,9 +716,9 @@
                   }
                 }
               },
-              "weight": 0.025238099454122958,
               "source_target_shares": 384,
-              "allocation_basis": "virtual_reference_only"
+              "allocation_basis": "virtual_reference_only",
+              "weight": 0.025238099454122958
             },
             {
               "code": "5457",
@@ -825,9 +825,9 @@
                   }
                 }
               },
-              "weight": 0.011565490710659296,
               "source_target_shares": 2289,
-              "allocation_basis": "virtual_reference_only"
+              "allocation_basis": "virtual_reference_only",
+              "weight": 0.011565490710659296
             },
             {
               "code": "3532",
@@ -1707,9 +1707,9 @@
                   }
                 }
               },
-              "weight": 0.016907756260717728,
               "source_target_shares": 1523,
-              "allocation_basis": "virtual_reference_only"
+              "allocation_basis": "virtual_reference_only",
+              "weight": 0.016907756260717728
             },
             {
               "code": "1476",
@@ -1816,9 +1816,9 @@
                   }
                 }
               },
-              "weight": 0.025238099454122958,
               "source_target_shares": 384,
-              "allocation_basis": "virtual_reference_only"
+              "allocation_basis": "virtual_reference_only",
+              "weight": 0.025238099454122958
             },
             {
               "code": "5457",
@@ -1925,9 +1925,9 @@
                   }
                 }
               },
-              "weight": 0.011565490710659296,
               "source_target_shares": 2289,
-              "allocation_basis": "virtual_reference_only"
+              "allocation_basis": "virtual_reference_only",
+              "weight": 0.011565490710659296
             },
             {
               "code": "3532",
