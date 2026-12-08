@@ -1,0 +1,28 @@
+name: Guard B partial dashboard live smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'public/r1494a/guard-b/blocked-snapshot.mjs'
+      - 'public/r1494a/guard-b/dashboard.mjs'
+      - 'public/r1494a/index.html'
+      - 'research/guard-b-live/check-partial-production.mjs'
+      - '.github/workflows/guard-b-partial-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  partial-view:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check local JavaScript syntax
+        run: |
+          node --check public/r1494a/guard-b/blocked-snapshot.mjs
+          node --check public/r1494a/guard-b/dashboard.mjs
+      - name: Verify served read-only partial view
+        run: node research/guard-b-live/check-partial-production.mjs
