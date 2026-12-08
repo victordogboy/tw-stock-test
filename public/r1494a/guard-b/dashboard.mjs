@@ -462,7 +462,7 @@ async function guardIntegerBook(){
 guardIntegerBook();
 
 let guardActionGen=0,guardQuoteTimer;
-function renderBlockedSnapshot(s,p,gen){
+function renderBlockedSnapshot(s,p,gen,risk=null){
  const fmt=v=>Number.isFinite(v)?v.toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
  const signed=v=>(v>=0?'+':'')+fmt(v);
  const cost=h=>fmt(h.first)+'／'+fmt(h.avg);
@@ -470,11 +470,15 @@ function renderBlockedSnapshot(s,p,gen){
  const pnl=(h,mark)=>signed((mark*.9955725/h.avg-1)*100)+'%\n'+signed((mark*.9955725-h.avg)*h.shares)+' 元';
  const headers=['標的／現價','首次買入價／均成本','估算淨損益','買入股數','觸發價／動作','賣出股數','狀態'];
  const detailHeaders=['標的／行情','計畫日動作','配置目標（非委託）','首次買入／均成本','估算淨損益','模型持股','停損／停利'];
- const state=h=>h.delta?'配置差額 '+cashfmt(h.delta)+' 股（未下單）':'持股已核對；今日動作待驗';
- const stop=h=>'基礎觀察價 '+fmt(h.base_stop_reference)+'；'+(h.sleeve==='recovery'?'恢復策略風控／到期退出':'核心完整風控待核對')+'；無固定停利';
- const quickRows=s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),cost(h),pnl(h,h.mark)+'\n昨收估算','未發布',stop(h),'未發布',state(h)]);
+ const matched=risk?.scope==='partial_holding_risk_observation'&&risk.status==='partial_risk_ready'&&risk.signal_date===s.date&&risk.trade_date===s.trade&&risk.source_sha256===p.source_sha256&&risk.execution_ready===false&&risk.orders_published===false&&risk.allocation_orders_published===false?risk.paths?.find(x=>x.route===s.route):null;
+ const decision=h=>matched?.positions?.find(x=>x.code===h.code&&x.sleeve===h.sleeve&&x.shares===h.shares&&x.base_stop===h.base_stop_reference&&x.execution_ready===false&&x.orders_published===false);
+ const confirmedRecovery=h=>{const x=decision(h);return h.sleeve==='recovery'&&x?.conditional_sell_shares===h.shares&&['HOLD_WITH_STOP','SELL_OPEN_IF_TRADABLE','SELL_STOP_OR_CLOSE_IF_TRADABLE'].includes(x.action)?x:null;};
+ const state=h=>h.delta?'配置差額 '+cashfmt(h.delta)+' 股（未下單）':confirmedRecovery(h)?'已重建恢復退出條件｜模型第 '+confirmedRecovery(h).next_holding_session+'/15 日':'持股已核對；今日動作待驗';
+ const stop=h=>{const x=confirmedRecovery(h);return x?(x.action==='SELL_OPEN_IF_TRADABLE'?'開盤可成交則退出（'+(x.open_reason||'風控')+'）': '≤ '+fmt(h.base_stop_reference)+'｜條件停損'+(x.close_exit_due?'；到期收盤退出':''))+'；跌停不能確認成交；無固定停利':'基礎觀察價 '+fmt(h.base_stop_reference)+'；'+(decision(h)?.source_method==='HOLD'?'核心來源續抱／完整風控待核':h.sleeve==='recovery'?'恢復策略風控待核':'核心完整風控待核對')+'；無固定停利';};
+ const sell=h=>confirmedRecovery(h)?cashfmt(h.shares)+' 股（條件成立且可成交）':'未發布';
+ const quickRows=s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),cost(h),pnl(h,h.mark)+'\n昨收估算','未發布',stop(h),sell(h),state(h)]);
  auditTable('guardQuickTable',headers,quickRows);
- auditTable('guardActionTable',detailHeaders,s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),'僅持股與風控觀察，禁止當成正式買賣指令',h.delta?cashfmt(h.target)+' 股（差額 '+cashfmt(h.delta)+'）':'—',cost(h),pnl(h,h.mark),cashfmt(h.shares)+' 股',stop(h)]));
+ auditTable('guardActionTable',detailHeaders,s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),(confirmedRecovery(h)?stop(h)+'；條件賣出 '+cashfmt(h.shares)+' 股（模型）':'僅持股與風控觀察，禁止當成正式買賣指令'),h.delta?cashfmt(h.target)+' 股（差額 '+cashfmt(h.delta)+'）':'—',cost(h),pnl(h,h.mark),cashfmt(h.shares)+' 股',stop(h)]));
  for(const [i,row] of [...el('guardQuickTable').tBodies[0].rows].entries()){
   for(const [j,cell] of [...row.cells].entries())cell.dataset.label=headers[j];
   row.cells[2].classList.add(s.rows[i].net_pnl>=0?'guardGain':'guardLoss');
@@ -530,10 +534,10 @@ async function guardActionBook(){
    if(p.blocker?.code==='original_reversal_policy_undefined')throw Error('原反彈於 '+p.blocker.first_event_date+' 出現新事件，但未來配置規則尚未正式定義；已阻擋整戶新委託。'+(last?' 最後有效資料：'+last.signal_date+'。':''));
    if(today<=p.trade_date&&p.blocker==null){
     try{
-     const [prior,candidate]=await Promise.all([read('./last-verified-integer-continuation.json'),read('./candidate-ratio175/'+p.trade_date+'.json')]);
+     const [prior,candidate,risk]=await Promise.all([read('./last-verified-integer-continuation.json'),read('./candidate-ratio175/'+p.trade_date+'.json'),read('./partial-risk.json').catch(()=>null)]);
      if(gen!==guardActionGen)return;
      const snapshot=buildBlockedSnapshot(c,p,prior,candidate,next);
-     renderBlockedSnapshot(snapshot,p,gen);
+     renderBlockedSnapshot(snapshot,p,gen,risk);
      return;
     }catch(e){if(gen!==guardActionGen)return;console.warn('Guard B partial ledger unavailable',e);}
    }
