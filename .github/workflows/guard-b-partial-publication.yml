@@ -1,0 +1,48 @@
+name: Guard B daily partial plan publication
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'research/guard-b-live/publish-partial-risk.mjs'
+      - '.github/workflows/guard-b-partial-publication.yml'
+  workflow_run:
+    workflows: ["Guard B continuation audit"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '45 12 * * 1-5'
+permissions:
+  contents: write
+concurrency:
+  group: guard-b-partial-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Publish current dated partial risk status
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            node --check public/r1494a/guard-b/partial-risk.mjs
+            node --check public/r1494a/guard-b/dashboard.mjs
+            node research/guard-b-live/publish-partial-risk.mjs
+            git add public/r1494a/guard-b/partial-risk.json public/r1494a/guard-b/candidate-ratio175
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m 'Publish Guard B dated partial risk status'
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 2
+          done
+          exit 1
