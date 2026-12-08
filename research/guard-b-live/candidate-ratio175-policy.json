@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "model": "GuardB-Ratio175-v1",
+  "status": "user_approved_candidate_policy",
+  "approved_date": "2026-12-08",
+  "prospective_from": "2026-12-09",
+  "original_strategy": "Guard10-B",
+  "original_archive": "GuardB_Master_Archive_V2_20261207.zip",
+  "policy": "original_ratio175_reversal_quantities",
+  "rules": {
+    "reversal": "Keep original Ratio175 causal source quantities; no ex-post 22-ticket fit or blanket 12.5% override.",
+    "core": "Keep frozen Guard B core and risk rules.",
+    "recovery": "Keep frozen Guard B recovery rules.",
+    "outer": "Keep Guard06 cap, Guard10 floor, frozen target and transfer formula. Separate target changes from actual fills.",
+    "seed_twd": 3000000,
+    "max_positions": 8,
+    "max_single_name_fraction": 0.3,
+    "buy_fee": 0.0014275,
+    "sell_fee": 0.0044275,
+    "limit_up_buy": false,
+    "limit_down_sell": false
+  },
+  "historical_comparison": {
+    "source": "research/guard-b-live/reversal-policy-comparison-20261208.json",
+    "scope": "fixed historical order conditional comparison, not independent full causal backtest",
+    "metrics": [
+      {
+        "route": "OHLC",
+        "policy": "original36",
+        "net_pct": 10940.9435939236,
+        "max_drawdown_pct": -12.965916182631299,
+        "max_close_weight_pct": 29.959249373156194,
+        "max_close_names": 8,
+        "close_weight_breach_days": 0,
+        "close_slot_breach_days": 0,
+        "recovery_closed": 19,
+        "outer_transfer_shortfall": 0,
+        "recovery_major_loss_count": 0
+      },
+      {
+        "route": "OLHC",
+        "policy": "original36",
+        "net_pct": 10940.160045624143,
+        "max_drawdown_pct": -12.965916182631343,
+        "max_close_weight_pct": 29.959249373156194,
+        "max_close_names": 8,
+        "close_weight_breach_days": 0,
+        "close_slot_breach_days": 0,
+        "recovery_closed": 19,
+        "outer_transfer_shortfall": 0,
+        "recovery_major_loss_count": 0
+      }
+    ]
+  },
+  "promotion_requirements": [
+    "Causal execution for outer allocation changes",
+    "Real reversal signal/event and independent core validation",
+    "Latest website and next-session acceptance"
+  ],
+  "execution_ready": false,
+  "orders_published": false,
+  "production_policy_changed": false
+}
