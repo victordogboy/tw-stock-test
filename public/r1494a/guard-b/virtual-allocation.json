@@ -1,0 +1,1332 @@
+{
+  "schema": 1,
+  "model": "Guard10-B",
+  "scope": "virtual_source_allocation_audit",
+  "status": "virtual_model_audit_ready",
+  "signal_date": "2026-12-08",
+  "trade_date": "2026-12-09",
+  "source_sha256": "b3fe79f3b0d8c1efea23815813829261330b3252dea2b03f26868b1c7c52245b",
+  "paths": [
+    {
+      "route": "OHLC",
+      "days": [
+        {
+          "date": "2026-11-23",
+          "virtual_cash": 3000000,
+          "virtual_stock_value": 0,
+          "virtual_nav": 3000000,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 0,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": []
+        },
+        {
+          "date": "2026-11-24",
+          "virtual_cash": 2999999.9999999995,
+          "virtual_stock_value": 0,
+          "virtual_nav": 2999999.9999999995,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 4.656612873077393e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": []
+        },
+        {
+          "date": "2026-11-25",
+          "virtual_cash": 2999999.999999999,
+          "virtual_stock_value": 0,
+          "virtual_nav": 2999999.999999999,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 4.656612873077393e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": []
+        },
+        {
+          "date": "2026-11-26",
+          "virtual_cash": 2999999.999999999,
+          "virtual_stock_value": 0,
+          "virtual_nav": 2999999.999999999,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 0,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": []
+        },
+        {
+          "date": "2026-11-27",
+          "virtual_cash": 1200000,
+          "virtual_stock_value": 1772704.7537426685,
+          "virtual_nav": 2972704.753742669,
+          "source_events": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "action": "BUY",
+              "price": 181,
+              "equivalent_shares": 2482.6438711777605,
+              "stock_fill_verified": false
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "action": "BUY",
+              "price": 214,
+              "equivalent_shares": 2099.806264874648,
+              "stock_fill_verified": false
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "action": "BUY",
+              "price": 150,
+              "equivalent_shares": 2995.7236045544973,
+              "stock_fill_verified": false
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "action": "BUY",
+              "price": 525,
+              "equivalent_shares": 855.9210298727136,
+              "stock_fill_verified": false
+            }
+          ],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": -4.656612873077393e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.6438711777605,
+              "close_reference": 182.5,
+              "weight": 0.15241423014495648
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.806264874648,
+              "close_reference": 208.5,
+              "weight": 0.14727651835425531
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544973,
+              "close_reference": 143.5,
+              "weight": 0.14461117832584575
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727136,
+              "close_reference": 528,
+              "weight": 0.15202529050482141
+            }
+          ]
+        },
+        {
+          "date": "2026-11-30",
+          "virtual_cash": 1200000.0000000002,
+          "virtual_stock_value": 1946030.47484107,
+          "virtual_nav": 3146030.47484107,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": -2.3283064365386963e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.6438711777605,
+              "close_reference": 200.5,
+              "weight": 0.1582216383953773
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.806264874648,
+              "close_reference": 229,
+              "weight": 0.152845192855478
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544973,
+              "close_reference": 157.5,
+              "weight": 0.14997517395033147
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727136,
+              "close_reference": 579,
+              "weight": 0.1575249446117767
+            }
+          ]
+        },
+        {
+          "date": "2026-12-01",
+          "virtual_cash": 1200000,
+          "virtual_stock_value": 2099673.956639858,
+          "virtual_nav": 3299673.9566398575,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 2.3283064365386963e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.6438711777605,
+              "close_reference": 215,
+              "weight": 0.16176399223599913
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.806264874648,
+              "close_reference": 251.5,
+              "weight": 0.1600465023379925
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544973,
+              "close_reference": 173,
+              "weight": 0.15706405857010358
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727136,
+              "close_reference": 607,
+              "weight": 0.1574531520265118
+            }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "virtual_cash": 1029814.1206400581,
+          "virtual_stock_value": 2262151.890766902,
+          "virtual_nav": 3291966.01140696,
+          "source_events": [
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "action": "BUY",
+              "price": 74.2,
+              "equivalent_shares": 1008.9417986015452,
+              "stock_fill_verified": false
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "action": "BUY",
+              "price": 392,
+              "equivalent_shares": 190.944239912679,
+              "stock_fill_verified": false
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "action": "BUY",
+              "price": 30.25,
+              "equivalent_shares": 668.7491510129728,
+              "stock_fill_verified": false
+            }
+          ],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 1.1641532182693481e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "equivalent_shares": 1008.9417986015453,
+              "close_reference": 69.80000305175781,
+              "weight": 0.02139273017321803
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "equivalent_shares": 190.944239912679,
+              "close_reference": 385,
+              "weight": 0.022331194220004208
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "equivalent_shares": 668.7491510129728,
+              "close_reference": 32.70000076293945,
+              "weight": 0.006642868630041862
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.6438711777605,
+              "close_reference": 224,
+              "weight": 0.16893012419230308
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.806264874648,
+              "close_reference": 246,
+              "weight": 0.15691302381897712
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544973,
+              "close_reference": 176,
+              "weight": 0.16016184631755973
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727136,
+              "close_reference": 580,
+              "weight": 0.15080173841588415
+            }
+          ]
+        },
+        {
+          "date": "2026-12-03",
+          "virtual_cash": 1029814.1206400585,
+          "virtual_stock_value": 2403611.4471515818,
+          "virtual_nav": 3433425.5677916394,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": -4.656612873077393e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "equivalent_shares": 1008.9417986015452,
+              "close_reference": 76.69999694824219,
+              "weight": 0.02253895747723072
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "equivalent_shares": 190.94423991267897,
+              "close_reference": 380.5,
+              "weight": 0.02116087325973552
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "equivalent_shares": 668.7491510129728,
+              "close_reference": 32.29999923706055,
+              "weight": 0.006291267027931318
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.6438711777605,
+              "close_reference": 223,
+              "weight": 0.16124700312892817
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.806264874648,
+              "close_reference": 270.5,
+              "weight": 0.1654317483905513
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544973,
+              "close_reference": 193.5,
+              "weight": 0.1688321200025715
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727136,
+              "close_reference": 620,
+              "weight": 0.15456022798315885
+            }
+          ]
+        },
+        {
+          "date": "2026-12-04",
+          "virtual_cash": 1029814.1206400581,
+          "virtual_stock_value": 2261103.4105053316,
+          "virtual_nav": 3290917.5311453897,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 4.656612873077393e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "equivalent_shares": 1008.9417986015452,
+              "close_reference": 73.5999984741211,
+              "weight": 0.022564562659127315
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "equivalent_shares": 190.94423991267897,
+              "close_reference": 375.5,
+              "weight": 0.021787103872595744
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "equivalent_shares": 668.7491510129728,
+              "close_reference": 30.75,
+              "weight": 0.006248724314429018
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.6438711777605,
+              "close_reference": 205,
+              "weight": 0.1546504853964863
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.806264874648,
+              "close_reference": 261,
+              "weight": 0.16653393163016667
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544973,
+              "close_reference": 181.5,
+              "weight": 0.1652195258862657
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727136,
+              "close_reference": 577,
+              "weight": 0.15006952607064197
+            }
+          ]
+        },
+        {
+          "date": "2026-12-07",
+          "virtual_cash": 1033653.816027876,
+          "virtual_stock_value": 2041729.2796575853,
+          "virtual_nav": 3075383.095685462,
+          "source_events": [
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "action": "BUY",
+              "price": 29.8,
+              "equivalent_shares": 467.94338080554513,
+              "stock_fill_verified": false
+            },
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "action": "SELL",
+              "price": 70.9,
+              "equivalent_shares": 252.2354496503863,
+              "stock_fill_verified": false
+            }
+          ],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 5.820766091346741e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "equivalent_shares": 756.7063489511587,
+              "close_reference": 67,
+              "weight": 0.016485531656480486
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "equivalent_shares": 190.94423991267894,
+              "close_reference": 365,
+              "weight": 0.022662102703856414
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "equivalent_shares": 1136.6925318185176,
+              "close_reference": 30.75,
+              "weight": 0.011365509357990666
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.6438711777605,
+              "close_reference": 184.5,
+              "weight": 0.1489400767256946
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.806264874648,
+              "close_reference": 235,
+              "weight": 0.16045300923251576
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544973,
+              "close_reference": 163.5,
+              "weight": 0.15926497418543245
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727136,
+              "close_reference": 520,
+              "weight": 0.14472308707107884
+            }
+          ]
+        },
+        {
+          "date": "2026-12-08",
+          "virtual_cash": 1273493.4557860806,
+          "virtual_stock_value": 1748836.7361611933,
+          "virtual_nav": 3022330.191947274,
+          "source_events": [
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "action": "SELL",
+              "price": 475.5,
+              "equivalent_shares": 855.9210298727136,
+              "stock_fill_verified": false
+            }
+          ],
+          "allocation": {
+            "evidence": "legacy_common_ratio_inferred_not_export_verified",
+            "changes": [
+              {
+                "code": "2355",
+                "sleeve": "core",
+                "before_equivalent_shares": 756.7063489511587,
+                "after_equivalent_shares": 1523.9183562976248,
+                "delta_equivalent_shares": 767.2120073464661,
+                "close_reference": 67.5999984741211,
+                "virtual_value_delta": 51863.53052594849,
+                "stock_fill": false
+              },
+              {
+                "code": "1476",
+                "sleeve": "core",
+                "before_equivalent_shares": 190.94423991267894,
+                "after_equivalent_shares": 384.5394354567658,
+                "delta_equivalent_shares": 193.59519554408683,
+                "close_reference": 401.5,
+                "virtual_value_delta": 77728.47101095086,
+                "stock_fill": false
+              },
+              {
+                "code": "5457",
+                "sleeve": "core",
+                "before_equivalent_shares": 1136.6925318185176,
+                "after_equivalent_shares": 2289.1662229418757,
+                "delta_equivalent_shares": 1152.473691123358,
+                "close_reference": 30.799999237060547,
+                "virtual_value_delta": 35496.18880733178,
+                "stock_fill": false
+              }
+            ],
+            "virtual_stock_value_delta": 165088.19034423114,
+            "implied_cash_residual": 260.66938597295666,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "equivalent_shares": 1523.9183562976248,
+              "close_reference": 67.5999984741211,
+              "weight": 0.034085249465754516
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "equivalent_shares": 384.5394354567658,
+              "close_reference": 401.5,
+              "weight": 0.05108395626237549
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "equivalent_shares": 2289.1662229418757,
+              "close_reference": 30.799999237060547,
+              "weight": 0.023328462954832756
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.6438711777605,
+              "close_reference": 184.5,
+              "weight": 0.15155451758802654
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.806264874648,
+              "close_reference": 231,
+              "weight": 0.16049048792829773
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544973,
+              "close_reference": 159.5,
+              "weight": 0.158095867949685
+            }
+          ]
+        }
+      ],
+      "allocation_days": 1,
+      "as_of": "2026-12-08"
+    },
+    {
+      "route": "OLHC",
+      "days": [
+        {
+          "date": "2026-11-23",
+          "virtual_cash": 3000000,
+          "virtual_stock_value": 0,
+          "virtual_nav": 3000000,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 0,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": []
+        },
+        {
+          "date": "2026-11-24",
+          "virtual_cash": 3000000,
+          "virtual_stock_value": 0,
+          "virtual_nav": 3000000,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 0,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": []
+        },
+        {
+          "date": "2026-11-25",
+          "virtual_cash": 3000000,
+          "virtual_stock_value": 0,
+          "virtual_nav": 3000000,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 0,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": []
+        },
+        {
+          "date": "2026-11-26",
+          "virtual_cash": 3000000,
+          "virtual_stock_value": 0,
+          "virtual_nav": 3000000,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 0,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": []
+        },
+        {
+          "date": "2026-11-27",
+          "virtual_cash": 1199999.9999999998,
+          "virtual_stock_value": 1772704.753742669,
+          "virtual_nav": 2972704.753742669,
+          "source_events": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "action": "BUY",
+              "price": 181,
+              "equivalent_shares": 2482.643871177761,
+              "stock_fill_verified": false
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "action": "BUY",
+              "price": 214,
+              "equivalent_shares": 2099.8062648746486,
+              "stock_fill_verified": false
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "action": "BUY",
+              "price": 150,
+              "equivalent_shares": 2995.7236045544983,
+              "stock_fill_verified": false
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "action": "BUY",
+              "price": 525,
+              "equivalent_shares": 855.9210298727138,
+              "stock_fill_verified": false
+            }
+          ],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 2.3283064365386963e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.643871177761,
+              "close_reference": 182.5,
+              "weight": 0.1524142301449565
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.8062648746486,
+              "close_reference": 208.5,
+              "weight": 0.14727651835425531
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544983,
+              "close_reference": 143.5,
+              "weight": 0.14461117832584577
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727138,
+              "close_reference": 528,
+              "weight": 0.15202529050482144
+            }
+          ]
+        },
+        {
+          "date": "2026-11-30",
+          "virtual_cash": 1200000,
+          "virtual_stock_value": 1946030.4748410704,
+          "virtual_nav": 3146030.4748410704,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": -2.3283064365386963e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.643871177761,
+              "close_reference": 200.5,
+              "weight": 0.15822163839537734
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.8062648746486,
+              "close_reference": 229,
+              "weight": 0.152845192855478
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544983,
+              "close_reference": 157.5,
+              "weight": 0.1499751739503315
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727138,
+              "close_reference": 579,
+              "weight": 0.15752494461177677
+            }
+          ]
+        },
+        {
+          "date": "2026-12-01",
+          "virtual_cash": 1200000,
+          "virtual_stock_value": 2099673.956639858,
+          "virtual_nav": 3299673.9566398584,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 0,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.643871177761,
+              "close_reference": 215,
+              "weight": 0.16176399223599916
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.8062648746486,
+              "close_reference": 251.5,
+              "weight": 0.16004650233799253
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544983,
+              "close_reference": 173,
+              "weight": 0.1570640585701036
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727138,
+              "close_reference": 607,
+              "weight": 0.1574531520265118
+            }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "virtual_cash": 1029814.7157652306,
+          "virtual_stock_value": 2262151.3109585876,
+          "virtual_nav": 3291966.0267238184,
+          "source_events": [
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "action": "BUY",
+              "price": 74.2,
+              "equivalent_shares": 1008.9382704201009,
+              "stock_fill_verified": false
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "action": "BUY",
+              "price": 392,
+              "equivalent_shares": 190.943572197331,
+              "stock_fill_verified": false
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "action": "BUY",
+              "price": 30.25,
+              "equivalent_shares": 668.7468124555369,
+              "stock_fill_verified": false
+            }
+          ],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": -1.1641532182693481e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "equivalent_shares": 1008.9382704201012,
+              "close_reference": 69.80000305175781,
+              "weight": 0.02139265526517129
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "equivalent_shares": 190.943572197331,
+              "close_reference": 385,
+              "weight": 0.0223311160258641
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "equivalent_shares": 668.7468124555369,
+              "close_reference": 32.70000076293945,
+              "weight": 0.006642845369601992
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.643871177761,
+              "close_reference": 224,
+              "weight": 0.1689301234063051
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.8062648746486,
+              "close_reference": 246,
+              "weight": 0.1569130230888923
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544983,
+              "close_reference": 176,
+              "weight": 0.16016184557235877
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727138,
+              "close_reference": 580,
+              "weight": 0.1508017377142339
+            }
+          ]
+        },
+        {
+          "date": "2026-12-03",
+          "virtual_cash": 1029814.7157652302,
+          "virtual_stock_value": 2403610.8469389826,
+          "virtual_nav": 3433425.562704213,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 3.4924596548080444e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "equivalent_shares": 1008.9382704201012,
+              "close_reference": 76.69999694824219,
+              "weight": 0.02253887869385949
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "equivalent_shares": 190.943572197331,
+              "close_reference": 380.5,
+              "weight": 0.021160799293362613
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "equivalent_shares": 668.7468124555369,
+              "close_reference": 32.29999923706055,
+              "weight": 0.006291245037241364
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.643871177761,
+              "close_reference": 223,
+              "weight": 0.16124700336785355
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.8062648746486,
+              "close_reference": 270.5,
+              "weight": 0.16543174863567733
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544983,
+              "close_reference": 193.5,
+              "weight": 0.16883212025273597
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727138,
+              "close_reference": 620,
+              "weight": 0.15456022821217616
+            }
+          ]
+        },
+        {
+          "date": "2026-12-04",
+          "virtual_cash": 1029814.7157652304,
+          "virtual_stock_value": 2261102.828193429,
+          "virtual_nav": 3290917.5439586593,
+          "source_events": [],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": -1.1641532182693481e-10,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "equivalent_shares": 1008.9382704201009,
+              "close_reference": 73.5999984741211,
+              "weight": 0.02256448366496497
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "equivalent_shares": 190.94357219733098,
+              "close_reference": 375.5,
+              "weight": 0.02178702760016599
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "equivalent_shares": 668.7468124555369,
+              "close_reference": 30.75,
+              "weight": 0.006248702438855783
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.643871177761,
+              "close_reference": 205,
+              "weight": 0.15465048479435084
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.8062648746486,
+              "close_reference": 261,
+              "weight": 0.1665339309817627
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544983,
+              "close_reference": 181.5,
+              "weight": 0.16521952524297936
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727138,
+              "close_reference": 577,
+              "weight": 0.15006952548634256
+            }
+          ]
+        },
+        {
+          "date": "2026-12-07",
+          "virtual_cash": 1033654.3977259691,
+          "virtual_stock_value": 2041728.7364217418,
+          "virtual_nav": 3075383.134147711,
+          "source_events": [
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "action": "BUY",
+              "price": 29.8,
+              "equivalent_shares": 467.9417444483682,
+              "stock_fill_verified": false
+            },
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "action": "SELL",
+              "price": 70.9,
+              "equivalent_shares": 252.23456760502523,
+              "stock_fill_verified": false
+            }
+          ],
+          "allocation": {
+            "evidence": "no_allocation_gap",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": 0,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "equivalent_shares": 756.7037028150758,
+              "close_reference": 67,
+              "weight": 0.01648547380183915
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "equivalent_shares": 190.94357219733098,
+              "close_reference": 365,
+              "weight": 0.02266202317303805
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "equivalent_shares": 1136.688556903905,
+              "close_reference": 30.75,
+              "weight": 0.011365469471653894
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.643871177761,
+              "close_reference": 184.5,
+              "weight": 0.148940074862977
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.8062648746486,
+              "close_reference": 235,
+              "weight": 0.1604530072258118
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544983,
+              "close_reference": 163.5,
+              "weight": 0.15926497219358662
+            },
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "equivalent_shares": 855.9210298727138,
+              "close_reference": 520,
+              "weight": 0.144723085261101
+            }
+          ]
+        },
+        {
+          "date": "2026-12-08",
+          "virtual_cash": 1273494.0368110791,
+          "virtual_stock_value": 1748836.1674393525,
+          "virtual_nav": 3022330.2042504316,
+          "source_events": [
+            {
+              "code": "3189",
+              "sleeve": "recovery",
+              "action": "SELL",
+              "price": 475.5,
+              "equivalent_shares": 855.9210298727138,
+              "stock_fill_verified": false
+            }
+          ],
+          "allocation": {
+            "evidence": "legacy_common_ratio_inferred_not_export_verified",
+            "changes": [
+              {
+                "code": "2355",
+                "sleeve": "core",
+                "before_equivalent_shares": 756.7037028150758,
+                "after_equivalent_shares": 1523.915713284672,
+                "delta_equivalent_shares": 767.2120104695962,
+                "close_reference": 67.5999984741211,
+                "virtual_value_delta": 51863.53073707208,
+                "stock_fill": false
+              },
+              {
+                "code": "1476",
+                "sleeve": "core",
+                "before_equivalent_shares": 190.94357219733098,
+                "after_equivalent_shares": 384.53876852949594,
+                "delta_equivalent_shares": 193.59519633216496,
+                "close_reference": 401.5,
+                "virtual_value_delta": 77728.47132736423,
+                "stock_fill": false
+              },
+              {
+                "code": "5457",
+                "sleeve": "core",
+                "before_equivalent_shares": 1136.688556903905,
+                "after_equivalent_shares": 2289.162252718698,
+                "delta_equivalent_shares": 1152.4736958147928,
+                "close_reference": 30.799999237060547,
+                "virtual_value_delta": 35496.188951827964,
+                "stock_fill": false
+              }
+            ],
+            "virtual_stock_value_delta": 165088.19101626426,
+            "implied_cash_residual": 260.6693870346062,
+            "exported_transfer_twd": null,
+            "exported_fee_twd": null,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "2355",
+              "sleeve": "core",
+              "equivalent_shares": 1523.915713284672,
+              "close_reference": 67.5999984741211,
+              "weight": 0.034085190211134514
+            },
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "equivalent_shares": 384.53876852949594,
+              "close_reference": 401.5,
+              "weight": 0.05108386745679348
+            },
+            {
+              "code": "5457",
+              "sleeve": "core",
+              "equivalent_shares": 2289.162252718698,
+              "close_reference": 30.799999237060547,
+              "weight": 0.02332842240006993
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.643871177761,
+              "close_reference": 184.5,
+              "weight": 0.15155451697108568
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.8062648746486,
+              "close_reference": 231,
+              "weight": 0.16049048727498075
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544983,
+              "close_reference": 159.5,
+              "weight": 0.15809586730611594
+            }
+          ]
+        }
+      ],
+      "allocation_days": 1,
+      "as_of": "2026-12-08"
+    }
+  ],
+  "execution_ready": false,
+  "orders_published": false,
+  "physical_account_verified": false,
+  "production_policy_changed": false,
+  "limitations": [
+    "Fractional model exposure is not actual integer stock holdings.",
+    "Legacy inferred allocation residual is not verified execution cost.",
+    "No physical orders or fill timing are generated."
+  ]
+}
