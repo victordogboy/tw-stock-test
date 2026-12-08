@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {recoveryDecision,buildActionPlan,allocationDiagnostic,restorationDiagnostic,restorationQuantity} from '../../public/r1494a/guard-b/action-plan.mjs';
+import {recoveryDecision,buildActionPlan,allocationDiagnostic,restorationDiagnostic,restorationQuantity,pendingReversalPolicy} from '../../public/r1494a/guard-b/action-plan.mjs';
 const base={"pending":"","market":1,"signalMarket":1,"nextGate":true,"coreCount":3,"recoveryCount":4,"heldSessions":6};
 test('frozen recovery exit branches',()=>{for(const [over,want] of [[{},"HOLD_WITH_STOP"],[{"market":0.96},"SELL_OPEN_IF_TRADABLE"],[{"market":0.965},"HOLD_WITH_STOP"],[{"coreCount":5},"SELL_OPEN_IF_TRADABLE"],[{"nextGate":false,"coreCount":5},"HOLD_WITH_STOP"],[{"pending":"stop"},"SELL_OPEN_IF_TRADABLE"],[{"heldSessions":14},"SELL_STOP_OR_CLOSE_IF_TRADABLE"]])assert.equal(recoveryDecision({...base,...over}).action,want);assert.throws(()=>recoveryDecision({...base,pending:'unknown'}));});
 test('published plan cannot pass with false freshness or execution status',()=>{
@@ -140,4 +140,16 @@ test('captured restore branches are independently checked and can coexist',()=>{
  assert.equal(x.branches[1].trigger_price,73);assert.equal(x.quantity_basis.inner_units_to_prior_risk_equivalent_shares,2000);
  const a=restorationDiagnostic({}, {...h,mark:67},{state:{...state,stage:false},restore_state:{...c,prior_close:67},net_mark:-.08,rs5:.06},'2026-12-07');
  assert.equal(a.status,'ineligible');assert.equal(a.reason,'prior_close_below_reduction_price');
+});
+
+test('new original reversal source event explicitly blocks production allocation without replacing archived history',()=>{
+ const c={full_market_last_verified:'2026-12-09',next_exchange_trade_date:'2026-12-10'};
+ const shared={signal_date:'2026-12-09',trade_date:'2026-12-10',status:'checkpoint_plan_ready',shadow_replay:{source_verified:true},checkpoint_plan:{shadow_orders:[{date:'2026-12-08',sleeve:'reversal',filled:true},{date:'2026-12-09',sleeve:'reversal',filled:true}],guard_b_source_state:{status:'shadow_state_reconciled',anchor:'2026-11-20',signal_date:'2026-12-09',trade_date:'2026-12-10',daily:[],reversal_cash_contract:{status:'daily_source_cash_reconciled'}}}};
+ assert.deepEqual(pendingReversalPolicy(shared,c),{code:'original_reversal_policy_undefined',first_event_date:'2026-12-08',event_dates:['2026-12-08','2026-12-09'],source_cash_reconciled:true});
+ assert.throws(()=>buildActionPlan({}, {}, {}, shared,c,{},{}),/original_reversal_policy_undefined/);
+ assert.equal(pendingReversalPolicy(shared,{...c,full_market_last_verified:'2026-12-10'}),null);
+ shared.checkpoint_plan.shadow_orders=[];
+ assert.equal(pendingReversalPolicy(shared,c),null);
+ shared.checkpoint_plan.guard_b_source_state.daily=[{date:'2026-12-09',holdings:[{sleeve:'reversal'}]}];
+ assert.equal(pendingReversalPolicy(shared,c).first_event_date,'2026-12-09');
 });
