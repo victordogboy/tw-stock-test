@@ -80,16 +80,29 @@ jobs:
             node research/guard-b-live/publish-physical-forward.mjs
             node research/guard-b-live/publish-next-session.mjs
             node research/guard-b-live/publish-action-plan.mjs
-            node --test research/guard-b-live/current-integrity.test.mjs
+            # Preserve failed full acceptance, but publish fresh explicitly blocked
+            # diagnostics instead of leaving yesterday's action plan on the site.
+            integrity_exit=0
+            node --test research/guard-b-live/current-integrity.test.mjs || integrity_exit=$?
+            if [ "$integrity_exit" -ne 0 ]; then
+              node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const dir='public/r1494a/guard-b/', read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+          const c=read('public/r1494a/c26/data/forward-status.json'), p=read(dir+'action-plan.json');
+          if(p.status!=='blocked'||p.execution_ready!==false||p.orders_published!==false||p.signal_date!==c.full_market_last_verified||p.trade_date!==c.next_exchange_trade_date||p.source_sha256!==c.sha256_gzip) throw Error('Cannot publish a failed full plan unless it is explicitly blocked and dated');
+          JS
+            fi
+            node research/guard-b-live/publish-partial-risk.mjs
+            git add public/r1494a/guard-b/partial-risk.json public/r1494a/guard-b/candidate-ratio175
             git add public/r1494a/guard-b/physical-forward.json public/r1494a/guard-b/action-plan.json public/r1494a/guard-b/action-plans public/r1494a/guard-b/next-session.json public/r1494a/guard-b/plans
             node research/guard-b-live/publish-integer-model.mjs
             if [ -f public/r1494a/guard-b/integer-model-ledger.json ]; then git add public/r1494a/guard-b/integer-model-ledger.json; fi
             git add public/r1494a/guard-b/continuation-status.json
             if [ -f public/r1494a/guard-b/price-limit-audit.json ]; then git add public/r1494a/guard-b/price-limit-audit.json; fi
             if [ -f public/r1494a/guard-b/futures-observation-audit.json ]; then git add public/r1494a/guard-b/futures-observation-audit.json; fi
-            if git diff --cached --quiet; then exit 0; fi
+            if git diff --cached --quiet; then exit "$integrity_exit"; fi
             git commit -m 'Update Guard B independent continuation audit status'
-            if git push origin HEAD:main; then exit 0; fi
+            if git push origin HEAD:main; then exit "$integrity_exit"; fi
             sleep 2
           done
           exit 1
