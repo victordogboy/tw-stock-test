@@ -54,3 +54,21 @@ def handoff_floors(index, positions, prior_active, market, indices):
     active={index[d] for d in prior_active if d in index}
     active.update(index[d] for d,h in positions.items() if h)
     return [float(any(j in active for j in range(i-10,i)) and (i-1 in active or market[i-1]/market[i-4]-1>0)) for i in indices]
+
+
+def reversal_event_time(event, bars, *, tolerance=1e-5):
+    """Source A51/A32/Z87 use a minute offset from 09:00 and that bar's open.
+    Never convert the daily fallback (-1) to an intraday timestamp.
+    Missing/zero-volume bars and price disagreements are not execution proof.
+    """
+    minute=event.get('source_minute')
+    if type(minute) is not int or not 0<=minute<=270 or bars is None:
+        return None
+    stamp=f'{(540+minute)//60:02d}:{(540+minute)%60:02d}:00'
+    rows=bars[bars['minute']==stamp]
+    if len(rows)!=1:return None
+    row=rows.iloc[0]
+    p=float(row['open']);volume=float(row['volume']);fill=float(event['price'])
+    if not all(isfinite(v) and v>0 for v in (p,volume,fill)) or abs(p-fill)>tolerance:
+        return None
+    return minute/270*3
