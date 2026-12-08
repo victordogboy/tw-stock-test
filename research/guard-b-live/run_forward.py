@@ -111,6 +111,9 @@ def main():
         state=path['outer_state'];last=path['rows'][-1]
         if any(d['date']>result['signal_date'] for d in path['rows']):raise ValueError('future market data')
         for x in path['next_recovery_candidates']:
+            # Signal-date mark only; no future opening price is used.
+            x['reference_price']=float(z['P'][ix[result['signal_date']],cols[str(x['code'])]])
+            if not np.isfinite(x['reference_price']) or x['reference_price']<=0:raise ValueError('recovery candidate reference missing')
             x['conditional_allocation_max_twd']=max(0.,min(x['allocation_fraction']*4*state['nav'],state['cash']-.20*state['nav'],state['cash']))/4*last['nav_twd']/state['nav']
         path['next_recovery_allowed_by_inventory']=not state['recovery_names'] and (not nextgate or state['core_count']<=4)
     result.update(source_sha256=cov['sha256_gzip'],original_checkpoint_parity=True,minute_stock_days=len(minutes),price_limit_pairs=len(limits),next_core_source=dict(gate=nextgate,outer_target=plan['outer_next_target'],candidates=plan['candidates'],reversal_watch=plan['reversal_watch'],reversal_source_screen=plan.get('guard_reversal_source',dict(schema=1,status='unverified',reason='capture_missing',execution_ready=False,orders_published=False))),limits_verified_against_vendor=True,original_side_replay_supported=False,physical_account_verified=False)
