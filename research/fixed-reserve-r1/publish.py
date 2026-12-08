@@ -82,7 +82,17 @@ def status(coverage, source, opening, account_current, before_open):
             "reversal_screen": (reversal.get("opening_screen") or reversal.get("intraday_screen")) if reversal.get("status") == "screen_available" else None,
             "recovery": source["recovery_signal"]["accepted"],
         }
-    return dict(strategy=VERSION, mode="paper", status="PAPER_FLAT" if not reasons else "BLOCKED", signal_date=signal,
+    preopen = None
+    if (before_open and complete and matches and flat and opening["effective_trade_date"] == trade
+            and source.get("no_new_entry_signal") is True and observed
+            and not observed["core_buy"] and observed["reversal_screen"] is False
+            and observed["recovery"] is False
+            and all(r.get("method") == "HOLD" for r in source["core_source_candidates"])
+            and len(source.get("paths", [])) == 2
+            and all(p.get("core_pending") == {} and p.get("recovery_candidates") == [] for p in source["paths"])):
+        preopen = dict(scope="confirmed_standing_orders_at_open", buy_orders=[], sell_orders=[],
+                       paper_fills_before_open=[], initial_capital=opening["cash"])
+    return dict(preopen=preopen, strategy=VERSION, mode="paper", status="PAPER_FLAT" if not reasons else "BLOCKED", signal_date=signal,
                 sell_shares=0 if flat else None, buy_shares=0 if not reasons else None,
                 trade_date=trade, source_sha256=coverage["sha256_gzip"], source_plan_sha256=digest(source),
                 opening_sha256=digest(opening), price_valid=day.get("price_valid"),
@@ -136,6 +146,8 @@ def publish():
     if previous and previous["trade_date"] == trade and previous["status"] == "PAPER_FLAT" and not before_open:
         return
     report = status(coverage, read(ROOT / "guard-b/next-session.json"), opening, bool(current), before_open)
+    if previous and previous["trade_date"] == trade and not before_open and previous.get("preopen"):
+        report["preopen"] = previous["preopen"]
     journal = OUT / "sessions"
     journal.mkdir(exist_ok=True)
     payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"

@@ -122,6 +122,10 @@ async function refresh() {
     if (coverage.next_exchange_trade_date !== report.trade_date || coverage.full_market_last_verified !== report.signal_date || coverage.sha256_gzip !== report.source_sha256) throw Error('共用資料已更新，等待同日期的 R1 計畫。');
     if (!['BLOCKED','PAPER_FLAT'].includes(report.status) || report.orders_published !== false) throw Error('無法識別此版本的計畫');
     $('readiness').textContent = report.status === 'PAPER_FLAT' ? '三路訊號已核對。維持空手，買入 0 股、賣出 0 股。' : (report.sell_shares === 0 ? '賣出 0 股（模擬帳戶空手）。買入股數待核對，暫停產生模擬委託。' : '暫停產生模擬委託。');
+    if (report.preopen?.scope === 'confirmed_standing_orders_at_open') {
+      $('readiness').textContent = '盤前操作：買入 0 股、賣出 0 股，開盤無掛單。盤中新增委託仍待風控核對。';
+      $('paperTrades').textContent = report.trade_date+' 盤前模擬委託 0 筆，盤前成交 0 筆。';
+    }
     $('blockers').replaceChildren(...report.reasons.map(r=>el('li',r)));
     $('coverage').textContent = '共用 FinMind 行情日期 '+report.signal_date+'，有效 '+(report.price_valid??'待核對')+'／'+report.universe_count+' 檔。';
     const obs = report.source_observations;

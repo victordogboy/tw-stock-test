@@ -1,4 +1,11 @@
 {
+  "preopen": {
+    "scope": "confirmed_standing_orders_at_open",
+    "buy_orders": [],
+    "sell_orders": [],
+    "paper_fills_before_open": [],
+    "initial_capital": 3000000
+  },
   "strategy": "GuardB-FixedReserve-R1",
   "mode": "paper",
   "status": "BLOCKED",
