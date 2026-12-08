@@ -1,6 +1,7 @@
 // The paper journal is independent of the original fractional account.
 import fs from 'node:fs';
 import {settlePaperDay,rollPaperPlan} from '../../public/r1494a/guard-b/paper-daily.mjs';
+import {buildNextSession} from '../../public/r1494a/guard-b/next-session.mjs';
 const dir='public/r1494a/guard-b/',read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const c=read('public/r1494a/c26/data/forward-status.json'),date=c.full_market_last_verified,trade=c.next_exchange_trade_date;
 const archived=dir+'paper-plans/',journal=dir+'paper-journal/';
@@ -12,7 +13,10 @@ let result;
 try{
  const current=read(dir+'paper-plan.json'),priorPath=archived+date+'.json';
  if(fs.existsSync(priorPath)){
-  const prior=read(priorPath),source=read(dir+'original-forward.json'),next=read(dir+'next-session.json'),shared=read('public/r1494a/c31/forward.json'),recovery=read(dir+'recovery-forward.json');
+  const prior=read(priorPath),source=read(dir+'original-forward.json'),shared=read('public/r1494a/c31/forward.json'),recovery=read(dir+'recovery-forward.json');
+  // Rebuild the signal directly from the verified shared source; do not wait
+  // for a legacy physical ledger or its separate publication job.
+  const next=buildNextSession(source,c,recovery);
   const books=['OHLC','OLHC'].map(route=>settlePaperDay(prior,route,source.paths.find(x=>x.route===route)?.paper_sessions?.find(x=>x.date===date),source,c));
   const checkpoint={...status,status:'paper_day_reconciled',as_of:date,plan_source_sha256:prior.source_sha256,books};
   immutable(journal+date+'.json',checkpoint);
