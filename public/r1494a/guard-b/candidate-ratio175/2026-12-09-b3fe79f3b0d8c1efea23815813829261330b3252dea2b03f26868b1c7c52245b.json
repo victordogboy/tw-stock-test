@@ -1,0 +1,281 @@
+{
+  "schema": 1,
+  "model": "GuardB-Ratio175-v1",
+  "scope": "approved_candidate_one_session_allocation_gap_audit",
+  "status": "confirmed_model_events_reconciled_allocation_pending",
+  "signal_date": "2026-12-08",
+  "trade_date": "2026-12-09",
+  "source_sha256": "b3fe79f3b0d8c1efea23815813829261330b3252dea2b03f26868b1c7c52245b",
+  "prior_verified_ledger_date": "2026-12-07",
+  "policy": "original_ratio175_reversal_quantities",
+  "execution_ready": false,
+  "orders_published": false,
+  "production_policy_changed": false,
+  "independent_reversal_signal_verified": false,
+  "whole_account_intraday_verified": false,
+  "physical_broker_account_verified": false,
+  "models": [
+    {
+      "route": "OHLC",
+      "ledger": {
+        "as_of": "2026-12-08",
+        "cash": 1439763.6046387502,
+        "stock_value": 1582849.0979804993,
+        "nav": 3022612.7026192495,
+        "daily_return": -0.017161448907068833,
+        "drawdown": -0.11960417447025451,
+        "holdings": [
+          {
+            "code": "2355",
+            "sleeve": "core",
+            "shares": 756,
+            "mark": 67.5999984741211,
+            "market_value": 51105.59884643555,
+            "base_stop_reference": 63.5,
+            "entry_price_reference": 74.2,
+            "entry_date_reference": "2026-12-02"
+          },
+          {
+            "code": "1476",
+            "sleeve": "core",
+            "shares": 190,
+            "mark": 401.5,
+            "market_value": 76285,
+            "base_stop_reference": 335.5,
+            "entry_price_reference": 392,
+            "entry_date_reference": "2026-12-02"
+          },
+          {
+            "code": "5457",
+            "sleeve": "core",
+            "shares": 1135,
+            "mark": 30.799999237060547,
+            "market_value": 34957.99913406372,
+            "base_stop_reference": 25.75,
+            "entry_price_reference": 29.8,
+            "entry_date_reference": "2026-12-07"
+          },
+          {
+            "code": "3532",
+            "sleeve": "recovery",
+            "shares": 2482,
+            "mark": 184.5,
+            "market_value": 457929,
+            "base_stop_reference": 164,
+            "entry_price_reference": 181,
+            "entry_date_reference": "2026-11-27"
+          },
+          {
+            "code": "2492",
+            "sleeve": "recovery",
+            "shares": 2099,
+            "mark": 231,
+            "market_value": 484869,
+            "base_stop_reference": 194,
+            "entry_price_reference": 214,
+            "entry_date_reference": "2026-11-27"
+          },
+          {
+            "code": "6173",
+            "sleeve": "recovery",
+            "shares": 2995,
+            "mark": 159.5,
+            "market_value": 477702.5,
+            "base_stop_reference": 136,
+            "entry_price_reference": 150,
+            "entry_date_reference": "2026-11-27"
+          }
+        ],
+        "verified_model_events": [
+          {
+            "date": "2026-12-08",
+            "code": "3189",
+            "sleeve": "recovery",
+            "action": "SELL",
+            "shares": 855,
+            "price": 475.5,
+            "fee": 1800.01119375,
+            "cash_after": 1439763.6046387502,
+            "minute_offset": 1.4166666666666667,
+            "model_time_not_tick_verified": true,
+            "reason": "stop",
+            "lower": 468,
+            "upper": 572
+          }
+        ],
+        "execution_ready": false
+      },
+      "allocation": {
+        "status": "unexecuted_target_gap",
+        "common_core_scale": 2.013883401942998,
+        "fractional_target_stock_increase": 165088.19034423114,
+        "implied_model_fee_not_execution": 260.66938597295666,
+        "reference_buy_cost": 165519.33999979123,
+        "target_model_nav": 3022330.191947274,
+        "targets": [
+          {
+            "code": "2355",
+            "actual_model_shares": 756,
+            "target_shares": 1523,
+            "unexecuted_delta_shares": 767,
+            "prior_close_reference": 67.5999984741211,
+            "reference_gross_delta": 51849.19882965088,
+            "action_status": "target_only_not_order"
+          },
+          {
+            "code": "1476",
+            "actual_model_shares": 190,
+            "target_shares": 384,
+            "unexecuted_delta_shares": 194,
+            "prior_close_reference": 401.5,
+            "reference_gross_delta": 77891,
+            "action_status": "target_only_not_order"
+          },
+          {
+            "code": "5457",
+            "actual_model_shares": 1135,
+            "target_shares": 2289,
+            "unexecuted_delta_shares": 1154,
+            "prior_close_reference": 30.799999237060547,
+            "reference_gross_delta": 35543.19911956787,
+            "action_status": "target_only_not_order"
+          }
+        ]
+      }
+    },
+    {
+      "route": "OLHC",
+      "ledger": {
+        "as_of": "2026-12-08",
+        "cash": 1439763.6046387502,
+        "stock_value": 1582849.0979804993,
+        "nav": 3022612.7026192495,
+        "daily_return": -0.017161448907068833,
+        "drawdown": -0.11960417447025451,
+        "holdings": [
+          {
+            "code": "2355",
+            "sleeve": "core",
+            "shares": 756,
+            "mark": 67.5999984741211,
+            "market_value": 51105.59884643555,
+            "base_stop_reference": 63.5,
+            "entry_price_reference": 74.2,
+            "entry_date_reference": "2026-12-02"
+          },
+          {
+            "code": "1476",
+            "sleeve": "core",
+            "shares": 190,
+            "mark": 401.5,
+            "market_value": 76285,
+            "base_stop_reference": 335.5,
+            "entry_price_reference": 392,
+            "entry_date_reference": "2026-12-02"
+          },
+          {
+            "code": "5457",
+            "sleeve": "core",
+            "shares": 1135,
+            "mark": 30.799999237060547,
+            "market_value": 34957.99913406372,
+            "base_stop_reference": 25.75,
+            "entry_price_reference": 29.8,
+            "entry_date_reference": "2026-12-07"
+          },
+          {
+            "code": "3532",
+            "sleeve": "recovery",
+            "shares": 2482,
+            "mark": 184.5,
+            "market_value": 457929,
+            "base_stop_reference": 164,
+            "entry_price_reference": 181,
+            "entry_date_reference": "2026-11-27"
+          },
+          {
+            "code": "2492",
+            "sleeve": "recovery",
+            "shares": 2099,
+            "mark": 231,
+            "market_value": 484869,
+            "base_stop_reference": 194,
+            "entry_price_reference": 214,
+            "entry_date_reference": "2026-11-27"
+          },
+          {
+            "code": "6173",
+            "sleeve": "recovery",
+            "shares": 2995,
+            "mark": 159.5,
+            "market_value": 477702.5,
+            "base_stop_reference": 136,
+            "entry_price_reference": 150,
+            "entry_date_reference": "2026-11-27"
+          }
+        ],
+        "verified_model_events": [
+          {
+            "date": "2026-12-08",
+            "code": "3189",
+            "sleeve": "recovery",
+            "action": "SELL",
+            "shares": 855,
+            "price": 475.5,
+            "fee": 1800.01119375,
+            "cash_after": 1439763.6046387502,
+            "minute_offset": 1.1666666666666667,
+            "model_time_not_tick_verified": true,
+            "reason": "stop",
+            "lower": 468,
+            "upper": 572
+          }
+        ],
+        "execution_ready": false
+      },
+      "allocation": {
+        "status": "unexecuted_target_gap",
+        "common_core_scale": 2.0138869515444786,
+        "fractional_target_stock_increase": 165088.19101626426,
+        "implied_model_fee_not_execution": 260.6693870346062,
+        "reference_buy_cost": 165519.33999979123,
+        "target_model_nav": 3022330.2042504316,
+        "targets": [
+          {
+            "code": "2355",
+            "actual_model_shares": 756,
+            "target_shares": 1523,
+            "unexecuted_delta_shares": 767,
+            "prior_close_reference": 67.5999984741211,
+            "reference_gross_delta": 51849.19882965088,
+            "action_status": "target_only_not_order"
+          },
+          {
+            "code": "1476",
+            "actual_model_shares": 190,
+            "target_shares": 384,
+            "unexecuted_delta_shares": 194,
+            "prior_close_reference": 401.5,
+            "reference_gross_delta": 77891,
+            "action_status": "target_only_not_order"
+          },
+          {
+            "code": "5457",
+            "actual_model_shares": 1135,
+            "target_shares": 2289,
+            "unexecuted_delta_shares": 1154,
+            "prior_close_reference": 30.799999237060547,
+            "reference_gross_delta": 35543.19911956787,
+            "action_status": "target_only_not_order"
+          }
+        ]
+      }
+    }
+  ],
+  "limitations": [
+    "Approved configuration is prospective; historical Guard B is not overwritten.",
+    "No new original reversal fill during source period.",
+    "Allocation delta is a close-derived target, not a fill or approved next-open order.",
+    "Single-session audit only, not a general rebalancing execution engine."
+  ]
+}

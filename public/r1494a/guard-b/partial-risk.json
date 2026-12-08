@@ -2,6 +2,7 @@
   "schema": 1,
   "model": "Guard10-B",
   "scope": "partial_holding_risk_observation",
+  "status": "partial_risk_ready",
   "signal_date": "2026-12-08",
   "trade_date": "2026-12-09",
   "source_sha256": "e0d168eb1fb99ed08ae01f1def130f3d07f4950c9dad1f2859203afbd2fc7a47",
@@ -9,6 +10,693 @@
   "orders_published": false,
   "production_policy_changed": false,
   "allocation_orders_published": false,
-  "status": "blocked",
-  "reason": "dated candidate source changed; retain archive and refuse replacement"
+  "paths": [
+    {
+      "route": "OHLC",
+      "model_cash": 1439763.6046387502,
+      "model_nav": 3022612.7026192495,
+      "positions": [
+        {
+          "code": "2355",
+          "sleeve": "core",
+          "shares": 756,
+          "base_stop": 63.5,
+          "execution_ready": false,
+          "orders_published": false,
+          "action": "CORE_INITIAL_RISK_OBSERVATION",
+          "source_method": "HOLD",
+          "conditional_sell_shares": null,
+          "reason": "existing_core_initial_protection_only",
+          "core_preopen": {
+            "prior_net_return": -0.08322181173762999,
+            "relative_strength5": 0.010685948639269527,
+            "relative_strength5_change": -0.05540912647021412,
+            "prior_return": 0.008955201106285005,
+            "core_value_weight": 0.31415651487732726,
+            "warning_candidate": false,
+            "early_loss_candidate": false,
+            "tail_candidate": false,
+            "group_candidate": false,
+            "group_min_breadth": 0.5,
+            "group_gap": 0.015,
+            "group_trigger_open_drop": 0.01,
+            "group_reduce_fraction": 0.25,
+            "other_guard_inactive": true,
+            "guards": {
+              "warning_partial": null,
+              "early_gap": null,
+              "tail": null,
+              "group": null,
+              "hard_stop": {
+                "fraction": 1,
+                "requires": "觸及原引擎依含費均成本計算的 15% 停損，須高於當日跌停價"
+              },
+              "lifecycle": {
+                "stage": false,
+                "block": false,
+                "gap_done": true,
+                "restored": 0,
+                "amplified": false,
+                "tail_done": false
+              },
+              "price_requires_official_reference": true,
+              "shares_require_intraday_sequence": true
+            },
+            "source": "current_frozen_replay"
+          },
+          "risk_seed": {
+            "net_mark": -0.08322181173762999,
+            "rs5": 0.010685948639269527,
+            "rs5_decay": -0.05540912647021412,
+            "prior_return": 0.008955201106285005,
+            "entry_age_next": 5,
+            "weight": 0.034085249465754516,
+            "basis": 74.3059205,
+            "quantity": 0.0750027146848666,
+            "pending": 0,
+            "stage": false,
+            "block": false,
+            "gap_done": true,
+            "tail_done": false,
+            "restored": 0,
+            "amplified": false,
+            "cycle_risk": [
+              0.0750027146848666,
+              5.57314575465788,
+              7.430861006210507,
+              7.430861006210507,
+              1.7647161292469984
+            ]
+          },
+          "restoration": {
+            "scope": "frozen_core_restore_eligibility",
+            "execution_ready": false,
+            "orders_published": false,
+            "kind": "temporary_group_restore",
+            "prior_sale_price": 70.9,
+            "prior_close": 67.5999984741211,
+            "remaining_reduced_inner_units": 0.025000904894955534,
+            "status": "ineligible",
+            "reason": "prior_close_below_reduction_price",
+            "branches": [
+              {
+                "kind": "temporary_group_restore",
+                "prior_sale_price": 70.9,
+                "prior_close": 67.5999984741211,
+                "remaining_reduced_inner_units": 0.025000904894955534,
+                "status": "ineligible",
+                "reason": "prior_close_below_reduction_price"
+              }
+            ],
+            "quantity_basis": {
+              "source": "frozen_run_recent_readonly_capture_v1",
+              "inner_target_quantity": 0.10000361957982214,
+              "inner_current_quantity": 0.0750027146848666,
+              "inner_cash_at_close": 42.95871446550433,
+              "inner_units_to_prior_risk_equivalent_shares": 20318.175984703495,
+              "requires_cash_at_event": true
+            }
+          }
+        },
+        {
+          "code": "1476",
+          "sleeve": "core",
+          "shares": 190,
+          "base_stop": 335.5,
+          "execution_ready": false,
+          "orders_published": false,
+          "action": "CORE_INITIAL_RISK_OBSERVATION",
+          "source_method": "HOLD",
+          "conditional_sell_shares": null,
+          "reason": "existing_core_initial_protection_only",
+          "core_preopen": {
+            "prior_net_return": 0.018246348108483357,
+            "relative_strength5": 0.10401957187594435,
+            "relative_strength5_change": 0.09636570793403054,
+            "prior_return": 0.10000000000000009,
+            "core_value_weight": 0.47082999001246867,
+            "warning_candidate": false,
+            "early_loss_candidate": false,
+            "tail_candidate": false,
+            "group_candidate": false,
+            "group_min_breadth": 0.5,
+            "group_gap": 0.015,
+            "group_trigger_open_drop": 0.01,
+            "group_reduce_fraction": 0.25,
+            "other_guard_inactive": true,
+            "guards": {
+              "warning_partial": null,
+              "early_gap": null,
+              "tail": null,
+              "group": null,
+              "hard_stop": {
+                "fraction": 1,
+                "requires": "觸及原引擎依含費均成本計算的 15% 停損，須高於當日跌停價"
+              },
+              "lifecycle": {
+                "stage": false,
+                "block": false,
+                "gap_done": false,
+                "restored": 0,
+                "amplified": false,
+                "tail_done": false
+              },
+              "price_requires_official_reference": true,
+              "shares_require_intraday_sequence": true
+            },
+            "source": "current_frozen_replay"
+          },
+          "risk_seed": {
+            "net_mark": 0.018246348108483357,
+            "rs5": 0.10401957187594435,
+            "rs5_decay": 0.09636570793403054,
+            "prior_return": 0.10000000000000009,
+            "entry_age_next": 5,
+            "weight": 0.05108395626237549,
+            "basis": 392.55958,
+            "quantity": 0.018925883688883573,
+            "pending": 0,
+            "stage": false,
+            "block": false,
+            "gap_done": false,
+            "tail_done": false,
+            "restored": 0,
+            "amplified": false,
+            "cycle_risk": [
+              0.018925883688883573,
+              7.429536952036986,
+              7.429536952036986,
+              7.429536952036986,
+              0
+            ]
+          },
+          "restoration": {
+            "scope": "frozen_core_restore_eligibility",
+            "execution_ready": false,
+            "orders_published": false,
+            "status": "none",
+            "reason": "no_restore_inventory",
+            "branches": [],
+            "quantity_basis": {
+              "source": "frozen_run_recent_readonly_capture_v1",
+              "inner_target_quantity": 0.018925883688883573,
+              "inner_current_quantity": 0.018925883688883573,
+              "inner_cash_at_close": 42.95871446550433,
+              "inner_units_to_prior_risk_equivalent_shares": 20318.175984703495,
+              "requires_cash_at_event": true
+            }
+          }
+        },
+        {
+          "code": "5457",
+          "sleeve": "core",
+          "shares": 1135,
+          "base_stop": 25.75,
+          "execution_ready": false,
+          "orders_published": false,
+          "action": "CORE_INITIAL_RISK_OBSERVATION",
+          "source_method": "HOLD",
+          "conditional_sell_shares": null,
+          "reason": "existing_core_initial_protection_only",
+          "core_preopen": {
+            "prior_net_return": 0.018465954291055242,
+            "relative_strength5": 0.10184596361958176,
+            "relative_strength5_change": 0.09337278777605396,
+            "prior_return": 0.001625991449123454,
+            "core_value_weight": 0.21501349511020407,
+            "warning_candidate": false,
+            "early_loss_candidate": false,
+            "tail_candidate": false,
+            "group_candidate": false,
+            "group_min_breadth": 0.5,
+            "group_gap": 0.015,
+            "group_trigger_open_drop": 0.01,
+            "group_reduce_fraction": 0.25,
+            "other_guard_inactive": true,
+            "guards": {
+              "warning_partial": null,
+              "early_gap": null,
+              "tail": null,
+              "group": null,
+              "hard_stop": {
+                "fraction": 1,
+                "requires": "觸及原引擎依含費均成本計算的 15% 停損，須高於當日跌停價"
+              },
+              "lifecycle": {
+                "stage": false,
+                "block": false,
+                "gap_done": false,
+                "restored": 0,
+                "amplified": false,
+                "tail_done": false
+              },
+              "price_requires_official_reference": true,
+              "shares_require_intraday_sequence": true
+            },
+            "source": "current_frozen_replay"
+          },
+          "risk_seed": {
+            "net_mark": 0.018465954291055242,
+            "rs5": 0.10184596361958176,
+            "rs5_decay": 0.09337278777605396,
+            "prior_return": 0.001625991449123454,
+            "entry_age_next": 5,
+            "weight": 0.023328462954832756,
+            "basis": 30.107665466130506,
+            "quantity": 0.11266593146280801,
+            "pending": 0,
+            "stage": false,
+            "block": false,
+            "gap_done": false,
+            "tail_done": false,
+            "restored": 0,
+            "amplified": false,
+            "cycle_risk": [
+              0.11266593146280801,
+              3.392108173912211,
+              3.392108173912211,
+              3.392108173912211,
+              0
+            ]
+          },
+          "restoration": {
+            "scope": "frozen_core_restore_eligibility",
+            "execution_ready": false,
+            "orders_published": false,
+            "status": "none",
+            "reason": "no_restore_inventory",
+            "branches": [],
+            "quantity_basis": {
+              "source": "frozen_run_recent_readonly_capture_v1",
+              "inner_target_quantity": 0.11266593146280801,
+              "inner_current_quantity": 0.11266593146280801,
+              "inner_cash_at_close": 42.95871446550433,
+              "inner_units_to_prior_risk_equivalent_shares": 20318.175984703495,
+              "requires_cash_at_event": true
+            }
+          }
+        },
+        {
+          "code": "3532",
+          "sleeve": "recovery",
+          "shares": 2482,
+          "base_stop": 164,
+          "execution_ready": false,
+          "orders_published": false,
+          "action": "HOLD_WITH_STOP",
+          "open_reason": null,
+          "market_failed": false,
+          "market_failure_threshold": 3.4576570982093906,
+          "slot_guard": false,
+          "next_holding_session": 9,
+          "close_exit_due": false,
+          "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
+          "conditional_sell_shares": 2482,
+          "reason": "existing_recovery_position_exit_only"
+        },
+        {
+          "code": "2492",
+          "sleeve": "recovery",
+          "shares": 2099,
+          "base_stop": 194,
+          "execution_ready": false,
+          "orders_published": false,
+          "action": "HOLD_WITH_STOP",
+          "open_reason": null,
+          "market_failed": false,
+          "market_failure_threshold": 3.4576570982093906,
+          "slot_guard": false,
+          "next_holding_session": 9,
+          "close_exit_due": false,
+          "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
+          "conditional_sell_shares": 2099,
+          "reason": "existing_recovery_position_exit_only"
+        },
+        {
+          "code": "6173",
+          "sleeve": "recovery",
+          "shares": 2995,
+          "base_stop": 136,
+          "execution_ready": false,
+          "orders_published": false,
+          "action": "HOLD_WITH_STOP",
+          "open_reason": null,
+          "market_failed": false,
+          "market_failure_threshold": 3.4576570982093906,
+          "slot_guard": false,
+          "next_holding_session": 9,
+          "close_exit_due": false,
+          "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
+          "conditional_sell_shares": 2995,
+          "reason": "existing_recovery_position_exit_only"
+        }
+      ]
+    },
+    {
+      "route": "OLHC",
+      "model_cash": 1439763.6046387502,
+      "model_nav": 3022612.7026192495,
+      "positions": [
+        {
+          "code": "2355",
+          "sleeve": "core",
+          "shares": 756,
+          "base_stop": 63.5,
+          "execution_ready": false,
+          "orders_published": false,
+          "action": "CORE_INITIAL_RISK_OBSERVATION",
+          "source_method": "HOLD",
+          "conditional_sell_shares": null,
+          "reason": "existing_core_initial_protection_only",
+          "core_preopen": {
+            "prior_net_return": -0.0832218117376301,
+            "relative_strength5": 0.010685948639269527,
+            "relative_strength5_change": -0.05540912647021412,
+            "prior_return": 0.008955201106285005,
+            "core_value_weight": 0.3141565148773273,
+            "warning_candidate": false,
+            "early_loss_candidate": false,
+            "tail_candidate": false,
+            "group_candidate": false,
+            "group_min_breadth": 0.5,
+            "group_gap": 0.015,
+            "group_trigger_open_drop": 0.01,
+            "group_reduce_fraction": 0.25,
+            "other_guard_inactive": true,
+            "guards": {
+              "warning_partial": null,
+              "early_gap": null,
+              "tail": null,
+              "group": null,
+              "hard_stop": {
+                "fraction": 1,
+                "requires": "觸及原引擎依含費均成本計算的 15% 停損，須高於當日跌停價"
+              },
+              "lifecycle": {
+                "stage": false,
+                "block": false,
+                "gap_done": true,
+                "restored": 0,
+                "amplified": false,
+                "tail_done": false
+              },
+              "price_requires_official_reference": true,
+              "shares_require_intraday_sequence": true
+            },
+            "source": "current_frozen_replay"
+          },
+          "risk_seed": {
+            "net_mark": -0.0832218117376301,
+            "rs5": 0.010685948639269527,
+            "rs5_decay": -0.05540912647021412,
+            "prior_return": 0.008955201106285005,
+            "entry_age_next": 5,
+            "weight": 0.034085190211134514,
+            "basis": 74.3059205,
+            "quantity": 0.07446064738672555,
+            "pending": 0,
+            "stage": false,
+            "block": false,
+            "gap_done": true,
+            "tail_done": false,
+            "restored": 0,
+            "amplified": false,
+            "cycle_risk": [
+              0.07446064738672555,
+              5.532866945096561,
+              7.377155926795415,
+              7.377155926795415,
+              1.7519619921709455
+            ]
+          },
+          "restoration": {
+            "scope": "frozen_core_restore_eligibility",
+            "execution_ready": false,
+            "orders_published": false,
+            "kind": "temporary_group_restore",
+            "prior_sale_price": 70.9,
+            "prior_close": 67.5999984741211,
+            "remaining_reduced_inner_units": 0.024820215795575182,
+            "status": "ineligible",
+            "reason": "prior_close_below_reduction_price",
+            "branches": [
+              {
+                "kind": "temporary_group_restore",
+                "prior_sale_price": 70.9,
+                "prior_close": 67.5999984741211,
+                "remaining_reduced_inner_units": 0.024820215795575182,
+                "status": "ineligible",
+                "reason": "prior_close_below_reduction_price"
+              }
+            ],
+            "quantity_basis": {
+              "source": "frozen_run_recent_readonly_capture_v1",
+              "inner_target_quantity": 0.09928086318230073,
+              "inner_current_quantity": 0.07446064738672555,
+              "inner_cash_at_close": 42.648238846324794,
+              "inner_units_to_prior_risk_equivalent_shares": 20466.05511458859,
+              "requires_cash_at_event": true
+            }
+          }
+        },
+        {
+          "code": "1476",
+          "sleeve": "core",
+          "shares": 190,
+          "base_stop": 335.5,
+          "execution_ready": false,
+          "orders_published": false,
+          "action": "CORE_INITIAL_RISK_OBSERVATION",
+          "source_method": "HOLD",
+          "conditional_sell_shares": null,
+          "reason": "existing_core_initial_protection_only",
+          "core_preopen": {
+            "prior_net_return": 0.018246348108483357,
+            "relative_strength5": 0.10401957187594435,
+            "relative_strength5_change": 0.09636570793403054,
+            "prior_return": 0.10000000000000009,
+            "core_value_weight": 0.4708299900124687,
+            "warning_candidate": false,
+            "early_loss_candidate": false,
+            "tail_candidate": false,
+            "group_candidate": false,
+            "group_min_breadth": 0.5,
+            "group_gap": 0.015,
+            "group_trigger_open_drop": 0.01,
+            "group_reduce_fraction": 0.25,
+            "other_guard_inactive": true,
+            "guards": {
+              "warning_partial": null,
+              "early_gap": null,
+              "tail": null,
+              "group": null,
+              "hard_stop": {
+                "fraction": 1,
+                "requires": "觸及原引擎依含費均成本計算的 15% 停損，須高於當日跌停價"
+              },
+              "lifecycle": {
+                "stage": false,
+                "block": false,
+                "gap_done": false,
+                "restored": 0,
+                "amplified": false,
+                "tail_done": false
+              },
+              "price_requires_official_reference": true,
+              "shares_require_intraday_sequence": true
+            },
+            "source": "current_frozen_replay"
+          },
+          "risk_seed": {
+            "net_mark": 0.018246348108483357,
+            "rs5": 0.10401957187594435,
+            "rs5_decay": 0.09636570793403054,
+            "prior_return": 0.10000000000000009,
+            "entry_age_next": 5,
+            "weight": 0.05108386745679348,
+            "basis": 392.55958,
+            "quantity": 0.01878910060470762,
+            "pending": 0,
+            "stage": false,
+            "block": false,
+            "gap_done": false,
+            "tail_done": false,
+            "restored": 0,
+            "amplified": false,
+            "cycle_risk": [
+              0.01878910060470762,
+              7.375841441961769,
+              7.375841441961769,
+              7.375841441961769,
+              0
+            ]
+          },
+          "restoration": {
+            "scope": "frozen_core_restore_eligibility",
+            "execution_ready": false,
+            "orders_published": false,
+            "status": "none",
+            "reason": "no_restore_inventory",
+            "branches": [],
+            "quantity_basis": {
+              "source": "frozen_run_recent_readonly_capture_v1",
+              "inner_target_quantity": 0.01878910060470762,
+              "inner_current_quantity": 0.01878910060470762,
+              "inner_cash_at_close": 42.648238846324794,
+              "inner_units_to_prior_risk_equivalent_shares": 20466.05511458859,
+              "requires_cash_at_event": true
+            }
+          }
+        },
+        {
+          "code": "5457",
+          "sleeve": "core",
+          "shares": 1135,
+          "base_stop": 25.75,
+          "execution_ready": false,
+          "orders_published": false,
+          "action": "CORE_INITIAL_RISK_OBSERVATION",
+          "source_method": "HOLD",
+          "conditional_sell_shares": null,
+          "reason": "existing_core_initial_protection_only",
+          "core_preopen": {
+            "prior_net_return": 0.018465954291055242,
+            "relative_strength5": 0.10184596361958176,
+            "relative_strength5_change": 0.09337278777605396,
+            "prior_return": 0.001625991449123454,
+            "core_value_weight": 0.21501349511020404,
+            "warning_candidate": false,
+            "early_loss_candidate": false,
+            "tail_candidate": false,
+            "group_candidate": false,
+            "group_min_breadth": 0.5,
+            "group_gap": 0.015,
+            "group_trigger_open_drop": 0.01,
+            "group_reduce_fraction": 0.25,
+            "other_guard_inactive": true,
+            "guards": {
+              "warning_partial": null,
+              "early_gap": null,
+              "tail": null,
+              "group": null,
+              "hard_stop": {
+                "fraction": 1,
+                "requires": "觸及原引擎依含費均成本計算的 15% 停損，須高於當日跌停價"
+              },
+              "lifecycle": {
+                "stage": false,
+                "block": false,
+                "gap_done": false,
+                "restored": 0,
+                "amplified": false,
+                "tail_done": false
+              },
+              "price_requires_official_reference": true,
+              "shares_require_intraday_sequence": true
+            },
+            "source": "current_frozen_replay"
+          },
+          "risk_seed": {
+            "net_mark": 0.018465954291055242,
+            "rs5": 0.10184596361958176,
+            "rs5_decay": 0.09337278777605396,
+            "prior_return": 0.001625991449123454,
+            "entry_age_next": 5,
+            "weight": 0.02332842240006993,
+            "basis": 30.10766546613051,
+            "quantity": 0.11185166070851338,
+            "pending": 0,
+            "stage": false,
+            "block": false,
+            "gap_done": false,
+            "tail_done": false,
+            "restored": 0,
+            "amplified": false,
+            "cycle_risk": [
+              0.11185166070851338,
+              3.367592382443055,
+              3.367592382443055,
+              3.367592382443055,
+              0
+            ]
+          },
+          "restoration": {
+            "scope": "frozen_core_restore_eligibility",
+            "execution_ready": false,
+            "orders_published": false,
+            "status": "none",
+            "reason": "no_restore_inventory",
+            "branches": [],
+            "quantity_basis": {
+              "source": "frozen_run_recent_readonly_capture_v1",
+              "inner_target_quantity": 0.11185166070851338,
+              "inner_current_quantity": 0.11185166070851338,
+              "inner_cash_at_close": 42.648238846324794,
+              "inner_units_to_prior_risk_equivalent_shares": 20466.05511458859,
+              "requires_cash_at_event": true
+            }
+          }
+        },
+        {
+          "code": "3532",
+          "sleeve": "recovery",
+          "shares": 2482,
+          "base_stop": 164,
+          "execution_ready": false,
+          "orders_published": false,
+          "action": "HOLD_WITH_STOP",
+          "open_reason": null,
+          "market_failed": false,
+          "market_failure_threshold": 3.4576570982093906,
+          "slot_guard": false,
+          "next_holding_session": 9,
+          "close_exit_due": false,
+          "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
+          "conditional_sell_shares": 2482,
+          "reason": "existing_recovery_position_exit_only"
+        },
+        {
+          "code": "2492",
+          "sleeve": "recovery",
+          "shares": 2099,
+          "base_stop": 194,
+          "execution_ready": false,
+          "orders_published": false,
+          "action": "HOLD_WITH_STOP",
+          "open_reason": null,
+          "market_failed": false,
+          "market_failure_threshold": 3.4576570982093906,
+          "slot_guard": false,
+          "next_holding_session": 9,
+          "close_exit_due": false,
+          "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
+          "conditional_sell_shares": 2099,
+          "reason": "existing_recovery_position_exit_only"
+        },
+        {
+          "code": "6173",
+          "sleeve": "recovery",
+          "shares": 2995,
+          "base_stop": 136,
+          "execution_ready": false,
+          "orders_published": false,
+          "action": "HOLD_WITH_STOP",
+          "open_reason": null,
+          "market_failed": false,
+          "market_failure_threshold": 3.4576570982093906,
+          "slot_guard": false,
+          "next_holding_session": 9,
+          "close_exit_due": false,
+          "limit_down_policy": "RETAIN_PENDING_IF_NOT_TRADABLE",
+          "conditional_sell_shares": 2995,
+          "reason": "existing_recovery_position_exit_only"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Existing recovery exit conditions and qualifying core initial protection states are reconstructed.",
+    "Core initial protection requires dated official reference and opening prices; subsequent intraday events and allocation remain unresolved.",
+    "No new entry or allocation orders are authorized."
+  ]
 }
