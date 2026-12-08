@@ -433,7 +433,11 @@ jobs:
   guard-b-research:
     # Isolated read-only experiment. Do not modify the production account, the
     # shared source cache, or any of the published strategy files.
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.schedule == '50 13 * * 1-5'
+    # Read the post-publication source rather than race with the stage job.
+    # A stage may fail solely because the production reversal policy is
+    # intentionally blocked; the independent hash/date gate below still applies.
+    needs: [requested, stage]
+    if: always() && !cancelled() && needs.requested.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.schedule == '50 13 * * 1-5')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
