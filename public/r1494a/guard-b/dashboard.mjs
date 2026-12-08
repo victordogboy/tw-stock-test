@@ -429,7 +429,23 @@ async function guardIntegerBook(){
  const clear=()=>{for(const id of tables)el(id).replaceChildren();el('guardIntegerDownload').removeAttribute('href')};
  clear();updateGuardTrades([],null);for(const id of statuses)el(id).textContent='核對中…';
  try{
-  const [p,c]=await Promise.all([read('./integer-continuation.json'),read('../c26/data/forward-status.json')]);
+  const [p,c,paper]=await Promise.all([read('./integer-continuation.json'),read('../c26/data/forward-status.json'),read('./paper-history.json').catch(()=>null)]);
+  if(gen!==guardIntegerGeneration)return;
+  if(paper?.scope==='independent_integer_paper_history'&&paper.status==='paper_history_ready'&&paper.execution_ready===false&&paper.orders_published===false&&paper.as_of<=c.full_market_last_verified){
+   const m=paper.models?.find(x=>x.route==='OLHC'),last=m?.daily?.at(-1);
+   if(last&&last.date===paper.as_of&&m.as_of===paper.as_of&&Number.isFinite(last.cash)&&last.cash>=0&&Math.abs(last.cash+last.stock_value-last.nav)<.01&&last.holdings.every(h=>Number.isSafeInteger(h.shares)&&h.shares>0&&Number.isFinite(h.avg)&&h.avg>0)){
+    const current=paper.as_of===c.full_market_last_verified&&paper.source_sha256===c.sha256_gzip&&paper.trade_date===c.next_exchange_trade_date;
+    const msg='獨立整數股模型帳本截至 '+paper.as_of+'｜'+(current?'已接續最新收盤':'尚未接續最新行情，保留最後有效帳本')+'｜現金 '+cashfmt(last.cash)+' 元｜資產 '+cashfmt(last.nav)+' 元｜非券商成交';
+    for(const id of statuses)el(id).textContent=msg;
+    auditTable('guardIntegerHoldings',['股票','策略','模型股數','均成本','收盤','市值','權重'],last.holdings.map(h=>[stockLabel(h.code),h.sleeve==='core'?'核心':h.sleeve==='recovery'?'恢復':'反彈',h.shares,h.avg.toFixed(2),h.mark.toFixed(2),cashfmt(h.market_value),pct(h.weight)]));
+    updateGuardTrades(m.orders.map(o=>({...o,minute:o.phase==='OPEN'?'09:00（模型）':null})),paper.as_of);
+    auditTable('guardIntegerOrders',['日期','股票','策略','狀態','價格','股數','費用','現金'],m.orders.map(o=>[o.date,stockLabel(o.code),o.sleeve==='core'?'核心':o.sleeve==='recovery'?'恢復':'反彈',o.action==='NOT_FILLED'?'未成交':o.action==='BUY'?'模型買入':'模型賣出',o.price??'—',o.shares,cashfmt(o.fee),cashfmt(o.cash_after)]));
+    auditTable('guardIntegerDaily',['日期','持股檔數','現金','持股市值','總資產','日報酬','回撤'],m.daily.map(d=>[d.date,d.holdings.length,cashfmt(d.cash),cashfmt(d.stock_value),cashfmt(d.nav),pct(d.daily_return),pct(d.drawdown)]));
+    el('guardIntegerDownload').href=new URL('./paper-history.json',import.meta.url);
+    el('guardIntegerDownload').textContent='下載獨立整數股帳本 JSON（截至 '+paper.as_of+'）';
+    return;
+   }
+  }
   if(gen!==guardIntegerGeneration)return;
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   if(p.scope!=='conditional_integer_continuation'||p.execution_ready!==false||p.orders_published!==false||p.status!=='conditional_integer_ledger_ready'||p.as_of!==c.full_market_last_verified||p.trade_date!==c.next_exchange_trade_date||p.source_sha256!==c.sha256_gzip||today>p.trade_date)throw Error(p.status==='blocked'?p.reason:'帳本未追上最新行情');
