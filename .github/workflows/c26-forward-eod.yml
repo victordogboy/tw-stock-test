@@ -346,6 +346,7 @@ jobs:
               if node research/guard-b-live/publish-next-session.mjs; then
                 node research/guard-b-live/publish-integer-continuation.mjs
                 git add public/r1494a/guard-b/integer-continuation.json
+                if [ -f public/r1494a/guard-b/last-verified-integer-continuation.json ]; then git add public/r1494a/guard-b/last-verified-integer-continuation.json; fi
                 node research/guard-b-live/publish-physical-forward.mjs
                 git add public/r1494a/guard-b/physical-forward.json
                 node research/guard-b-live/publish-action-plan.mjs
