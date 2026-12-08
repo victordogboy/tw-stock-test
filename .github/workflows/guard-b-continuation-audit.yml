@@ -93,15 +93,10 @@ jobs:
           JS
             fi
             node research/guard-b-live/publish-partial-risk.mjs
-            node --test research/guard-b-live/paper-daily.test.mjs
-            node research/guard-b-live/publish-paper-daily.mjs
-            node research/guard-b-live/publish-paper-history.mjs
-            git add public/r1494a/guard-b/paper-history.json
-            git add public/r1494a/guard-b/paper-continuation.json public/r1494a/guard-b/paper-plans
-            if [ -f public/r1494a/guard-b/paper-ledger.json ]; then git add public/r1494a/guard-b/paper-ledger.json public/r1494a/guard-b/paper-journal; fi
             node research/guard-b-live/publish-virtual-allocation.mjs
             git add public/r1494a/guard-b/virtual-allocation.json
-            git add public/r1494a/guard-b/partial-risk.json public/r1494a/guard-b/paper-plan.json public/r1494a/guard-b/candidate-ratio175
+            git add public/r1494a/guard-b/partial-risk.json public/r1494a/guard-b/candidate-ratio175
+            if [ ! -f "public/r1494a/guard-b/paper-plans/2026-12-09.json" ]; then git add public/r1494a/guard-b/paper-plan.json; fi
             git add public/r1494a/guard-b/physical-forward.json public/r1494a/guard-b/action-plan.json public/r1494a/guard-b/action-plans public/r1494a/guard-b/next-session.json public/r1494a/guard-b/plans
             node research/guard-b-live/publish-integer-model.mjs
             if [ -f public/r1494a/guard-b/integer-model-ledger.json ]; then git add public/r1494a/guard-b/integer-model-ledger.json; fi
@@ -129,3 +124,37 @@ jobs:
         run: |
           python -m pip install numpy==2.3.5 pandas==2.2.3
           python -m unittest discover -s research/guard-b-live -p 'test_reversal_research*.py' -v
+
+  paper:
+    # Operational paper account acceptance is independent of legacy virtual
+    # allocation parity and research-only reversal comparisons.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test, settle and publish independent daily paper account
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            node --test research/guard-b-live/paper-daily.test.mjs
+            node research/guard-b-live/publish-paper-daily.mjs
+            status=0
+            node research/guard-b-live/publish-paper-history.mjs || status=$?
+            node research/guard-b-live/check-paper-account.mjs || status=$?
+            git add public/r1494a/guard-b/paper-continuation.json public/r1494a/guard-b/paper-plan.json public/r1494a/guard-b/paper-plans public/r1494a/guard-b/paper-history.json
+            if [ -f public/r1494a/guard-b/paper-ledger.json ]; then git add public/r1494a/guard-b/paper-ledger.json public/r1494a/guard-b/paper-journal; fi
+            if git diff --cached --quiet; then exit "$status"; fi
+            git commit -m 'Publish Guard B independent paper account'
+            if git push origin HEAD:main; then exit "$status"; fi
+            sleep 2
+          done
+          exit 1
