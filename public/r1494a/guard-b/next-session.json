@@ -5,7 +5,7 @@
   "status": "conditional_plan_ready",
   "signal_date": "2026-12-08",
   "trade_date": "2026-12-09",
-  "source_sha256": "b3fe79f3b0d8c1efea23815813829261330b3252dea2b03f26868b1c7c52245b",
+  "source_sha256": "e0d168eb1fb99ed08ae01f1def130f3d07f4950c9dad1f2859203afbd2fc7a47",
   "original_checkpoint_parity": true,
   "minute_stock_days": 48,
   "price_limit_pairs": 96,
