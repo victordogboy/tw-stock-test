@@ -1,0 +1,15 @@
+{
+  "strategy": "GuardB-FixedReserve-R1",
+  "mode": "paper",
+  "opening": {
+    "strategy": "GuardB-FixedReserve-R1",
+    "mode": "paper",
+    "effective_trade_date": "2026-12-09",
+    "kind": "opening_balance",
+    "cash": 3000000,
+    "nav": 3000000,
+    "positions": [],
+    "pending_exits": []
+  },
+  "daily": []
+}

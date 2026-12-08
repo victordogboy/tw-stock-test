@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'research/guard-b-live/publish-partial-risk.mjs'
+      - 'research/fixed-reserve-r1/**'
       - '.github/workflows/guard-b-partial-publication.yml'
   workflow_run:
     workflows: ["Guard B continuation audit"]
@@ -40,6 +41,8 @@ jobs:
             node --check public/r1494a/guard-b/dashboard.mjs
             node research/guard-b-live/publish-partial-risk.mjs
             git add public/r1494a/guard-b/partial-risk.json public/r1494a/guard-b/paper-plan.json public/r1494a/guard-b/candidate-ratio175
+            python3 research/fixed-reserve-r1/publish.py
+            git add public/r1494a/fixed-reserve-r1/latest.json public/r1494a/fixed-reserve-r1/ledger.json public/r1494a/fixed-reserve-r1/sessions
             if git diff --cached --quiet; then exit 0; fi
             git commit -m 'Publish Guard B dated partial risk status'
             if git push origin HEAD:main; then exit 0; fi
