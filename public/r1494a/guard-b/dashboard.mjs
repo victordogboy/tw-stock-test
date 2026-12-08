@@ -462,6 +462,27 @@ async function guardIntegerBook(){
 guardIntegerBook();
 
 let guardActionGen=0,guardQuoteTimer;
+// A virtual model snapshot is not an inventory or an executable order.
+function renderVirtualAllocation(v,c,p,next){
+ if(v?.scope!=='virtual_source_allocation_audit'||v.status!=='virtual_model_audit_ready'||v.signal_date!==c.full_market_last_verified||v.trade_date!==c.next_exchange_trade_date||v.source_sha256!==c.sha256_gzip||v.execution_ready!==false||v.orders_published!==false||v.physical_account_verified!==false||v.production_policy_changed!==false||next?.signal_date!==v.signal_date||next.trade_date!==v.trade_date||next.source_sha256!==v.source_sha256||next.status!=='conditional_plan_ready'||next.execution_ready!==false||next.orders_published!==false)return false;
+ const last=v.paths?.find(x=>x.route==='OLHC')?.days?.at(-1),plan=next.paths?.find(x=>x.route==='OLHC');
+ if(!last||last.date!==v.signal_date||!plan||!Array.isArray(last.holdings)||last.holdings.length!==plan.holdings.length||!Number.isFinite(last.virtual_nav)||!Number.isFinite(last.virtual_cash))return false;
+ const fmt=n=>Number.isFinite(n)?n.toLocaleString('zh-TW',{maximumFractionDigits:2}):'—';
+ const same=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-5;
+ const rows=last.holdings.map(h=>{const q=plan.holdings.find(x=>x.code===h.code&&x.sleeve===h.sleeve);if(!q||!same(q.model_quantity,h.equivalent_shares)||!same(q.mark,h.close_reference))return null;return [stockLabel(h.code)+'\n'+(h.sleeve==='core'?'核心':'恢復'),'原模型目標 '+fmt(h.equivalent_shares)+' 股（非庫存）','不可由虛擬配置估算','未發布','基礎觀察價 '+fmt(q.base_stop),'未發布','來源買入價 '+fmt(q.entry_price)+'｜昨收 '+fmt(h.close_reference)];});
+ if(rows.some(r=>!r))return false;
+ const headers=['標的','原模型等效股數','實際損益','買入股數','風控參考','賣出股數','來源資料'];
+ auditTable('guardQuickTable',headers,rows);
+ for(const tr of [...el('guardQuickTable').tBodies[0].rows])for(const [j,td] of [...tr.cells].entries())td.dataset.label=headers[j];
+ el('guardActionTitle').textContent=v.trade_date+'｜原模型最新訊號・實際帳本未通過';
+ el('guardActionStatus').textContent='原模型有最新資料；整數股持股、成交及買賣股數尚未對帳。';
+ el('guardActionCash').textContent='虛擬模型截至 '+v.signal_date+'｜模型總資產 '+fmt(last.virtual_nav)+' 元｜模型現金 '+fmt(last.virtual_cash)+' 元（非可用交易現金）';
+ el('guardActionNote').textContent='原模型資金調度與實際股票成交分開記錄。'+(p.integer_blocker?.reason||p.reason||'實際帳本待核對');
+ el('guardActionDownload').href=new URL('./virtual-allocation.json',import.meta.url);
+ el('guardActionDownload').textContent='下載原模型配置稽核（非委託）';
+ el('guardQuoteRefresh').disabled=true;
+ return true;
+}
 function renderBlockedSnapshot(s,p,gen,risk=null){
  const fmt=v=>Number.isFinite(v)?v.toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
  const signed=v=>(v>=0?'+':'')+fmt(v);
@@ -566,7 +587,12 @@ async function guardActionBook(){
      return;
     }catch(e){if(gen!==guardActionGen)return;console.warn('Guard B partial ledger unavailable',e);}
    }
-   throw Error('本次重播未驗證完成：'+(p.reason||'原因待核對'));
+   if(today<=p.trade_date&&p.blocker==null){
+    const v=await read('./virtual-allocation.json').catch(()=>null);
+    if(gen!==guardActionGen)return;
+    if(renderVirtualAllocation(v,c,p,next))return;
+   }
+   throw Error('本次重播未驗證完成：'+(p.integer_blocker?.reason||p.reason||'原因待核對'));
   }
   if(p.scope!=='conditional_action_plan'||p.status!=='conditional_actions_ready'||p.execution_ready!==false||p.orders_published!==false||p.signal_date!==c.full_market_last_verified||p.trade_date!==c.next_exchange_trade_date||p.source_sha256!==c.sha256_gzip||today>p.trade_date)throw Error(p.reason||'資料過期或未完成');
   const m=p.paths.find(x=>x.route==='OLHC');
