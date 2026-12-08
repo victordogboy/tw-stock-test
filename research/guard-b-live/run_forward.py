@@ -115,7 +115,7 @@ def main():
         path['next_recovery_allowed_by_inventory']=not state['recovery_names'] and (not nextgate or state['core_count']<=4)
     result.update(source_sha256=cov['sha256_gzip'],original_checkpoint_parity=True,minute_stock_days=len(minutes),price_limit_pairs=len(limits),next_core_source=dict(gate=nextgate,outer_target=plan['outer_next_target'],candidates=plan['candidates'],reversal_watch=plan['reversal_watch'],reversal_source_screen=plan.get('guard_reversal_source',dict(schema=1,status='unverified',reason='capture_missing',execution_ready=False,orders_published=False))),limits_verified_against_vendor=True,original_side_replay_supported=False,physical_account_verified=False)
     # Publish only the bounds associated with model fills, never full vendor history.
-    fill_pairs={(x['date'],str(x['code'])) for path in result['paths'] for x in [*path['core_transactions'],*path['recovery_transactions']]}
+    fill_pairs={(x['date'],str(x['code'])) for path in result['paths'] for x in [*path['core_transactions'],*path['recovery_transactions'],*path.get('research_reversal_transactions',[])]}
     result['fill_limit_evidence']=[dict(date=d,code=c,lower=limits[d,c][2],upper=limits[d,c][1]) for d,c in sorted(fill_pairs)]
     if a.research_original_reversal:
         result.update(research_only=True,production_policy_changed=False,whole_account_intraday_verified=False)
