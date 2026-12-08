@@ -76,6 +76,7 @@ jobs:
             node --test research/guard-b-live/integer-replay.test.mjs
             node --test research/guard-b-live/physical-ledger.test.mjs
             node --test research/guard-b-live/physical-bridge.test.mjs
+            node --test research/guard-b-live/research-account.test.mjs
             node research/guard-b-live/publish-physical-forward.mjs
             node research/guard-b-live/publish-next-session.mjs
             node research/guard-b-live/publish-action-plan.mjs
