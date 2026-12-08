@@ -515,7 +515,7 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  el('guardActionStatus').textContent=accountOK?'獨立整數股模型｜新配置採次日一般盤開盤價代理；非零股實際成交、非券商委託。完整盤中接續尚未驗收。':'部分資料可用｜外層配置與成交帳本尚未一致，正式買賣股數未發布。';
  el('guardActionCash').textContent='模型帳本截至 '+s.date+'｜總資產 '+cashfmt(s.nav)+' 元｜現金 '+cashfmt(s.cash)+' 元';
  el('guardActionKpis').textContent='已核對持股 '+s.rows.length+' 檔｜未執行配置差額 '+s.rows.filter(h=>h.delta!==0).length+' 檔｜'+(s.source_no_new_entry?'來源無新進場訊號（不等於無需操作）':'新進場訊號待核對');
- el('guardActionNote').textContent='部分帳本由前日整數持股及當日已核對模型事件接續；非券商成交。'+s.events.map(e=>e.date+' '+stockLabel(e.code)+' 模型賣出 '+e.shares+' 股、價格 '+fmt(e.price)+'（非券商成交）').join('；')+'。核心配置增加是目標差額，沒有成交，不可當作買入股數。原完整策略仍受阻：'+p.reason;
+ el('guardActionNote').textContent='部分帳本由前日整數持股及當日已核對模型事件接續；非券商成交。'+s.events.map(e=>e.date+' '+stockLabel(e.code)+' '+(e.status==='NOT_FILLED'?'模型未成交':e.action==='BUY'?'模型買入':'模型賣出')+' '+e.shares+' 股、價格 '+fmt(e.price)+'（非券商成交）').join('；')+'。核心配置增加是目標差額，沒有成交，不可當作買入股數。原完整策略仍受阻：'+p.reason;
  el('guardActionDownload').href=new URL(accountOK?'./paper-plan.json':'./candidate-ratio175/'+s.trade+'.json',import.meta.url);
  el('guardActionDownload').textContent=accountOK?'下載整數股條件模型計畫 JSON（非委託）':'下載部分帳本稽核 JSON（非委託）';
  const btn=el('guardQuoteRefresh');
@@ -583,6 +583,22 @@ async function guardActionBook(){
    const last=p.last_verified_replay;
    el('guardActionNote').textContent='目前不產生新委託；既有封存交易資料保留。'+(last?' 最後有效重播：'+last.signal_date+'，適用交易日 '+last.trade_date+'（不是今日策略）。':'');
    if(p.blocker?.code==='original_reversal_policy_undefined')throw Error('原反彈於 '+p.blocker.first_event_date+' 出現新事件，但未來配置規則尚未正式定義；已阻擋整戶新委託。'+(last?' 最後有效資料：'+last.signal_date+'。':''));
+   if(today<=p.trade_date&&p.blocker==null){
+    try{
+     const [paper,ledger,continuation]=await Promise.all([read('./paper-plan.json'),read('./paper-ledger.json'),read('./paper-continuation.json')]);
+     if(gen!==guardActionGen)return;
+     const fresh=x=>x?.signal_date===p.signal_date&&x.trade_date===p.trade_date&&x.source_sha256===p.source_sha256&&x.execution_ready===false&&x.orders_published===false;
+     if(fresh(paper)&&fresh(ledger)&&fresh(continuation)&&paper.status==='paper_plan_ready'&&paper.continuation_from==='paper_day_reconciled'&&ledger.status==='paper_day_reconciled'&&continuation.status==='paper_next_plan_ready'&&ledger.as_of===p.signal_date&&ledger.plan_source_sha256===paper.prior_plan_source_sha256){
+      const route='OLHC',m=paper.paths.find(x=>x.route===route),b=ledger.books.find(x=>x.route===route);
+      const same=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x-y)<.01;
+      if(m&&b&&b.as_of===p.signal_date&&b.market_source_sha256===p.source_sha256&&b.execution_ready===false&&b.orders_published===false&&same(b.cash,m.opening_cash)&&same(b.nav,m.opening_nav)&&same(b.cash+b.stock_value,b.nav)&&m.positions.length===b.holdings.length&&m.positions.every(h=>b.holdings.some(x=>x.code===h.code&&x.sleeve===h.sleeve&&x.shares===h.shares&&same(x.avg,h.avg)&&same(x.mark,h.mark)))){
+       const snapshot={date:p.signal_date,trade:p.trade_date,route,cash:b.cash,nav:b.nav,rows:m.positions,events:b.events.map(e=>({...e,date:b.as_of})),source_no_new_entry:paper.no_new_entry_signal};
+       const risk={scope:'partial_holding_risk_observation',status:'partial_risk_ready',signal_date:p.signal_date,trade_date:p.trade_date,source_sha256:p.source_sha256,execution_ready:false,orders_published:false,allocation_orders_published:false,paths:[{route,positions:m.positions.map(h=>h.risk)}]};
+       renderBlockedSnapshot(snapshot,p,gen,risk,paper);return;
+      }
+     }
+    }catch(e){if(gen!==guardActionGen)return;console.warn('Guard B paper daily checkpoint unavailable',e);}
+   }
    if(today<=p.trade_date&&p.blocker==null){
     try{
      const [prior,candidate,risk,paper]=await Promise.all([read('./last-verified-integer-continuation.json'),read('./candidate-ratio175/'+p.trade_date+'.json'),read('./partial-risk.json').catch(()=>null),read('./paper-plan.json').catch(()=>null)]);
