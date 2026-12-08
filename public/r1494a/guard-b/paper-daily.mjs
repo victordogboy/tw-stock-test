@@ -36,11 +36,11 @@ function closePaperDay(plan,route,session,source,coverage,settlePaperOpening,ope
   if(oe.length>1)fail('multiple opening exits need ordered execution');
   const level=initial.initial.find(x=>x.code===h.code);
   const recovery=h.sleeve==='recovery'&&(h.risk.action==='SELL_OPEN_IF_TRADABLE'||q.open<=h.risk.base_stop+1e-8);
-  const hit=h.sleeve==='core'?level?.opening_touch===true:recovery;
+  const hit=h.sleeve==='core'?(h.risk.source_exit?.method==='SELL_OPEN'||level?.opening_touch===true):recovery;
   if(oe.length){const e=oe[0],f=fraction(e),shares=scaled(h.shares,f);if(shares<1)fail('sub-share opening exit');protections.push({code:h.code,date,action:'SELL',shares,model_condition_verified:true});}
   else if(hit){
    if(q.open>q.lower+1e-8)fail('opening protection triggered without source event '+h.code);
-   const shares=h.sleeve==='core'?level.illustrative_shares:h.shares;
+   const shares=h.sleeve==='core'&&h.risk.source_exit?.method!=='SELL_OPEN'?level.illustrative_shares:h.shares;
    if(shares<1)fail('sub-share locked exit');
    protections.push({code:h.code,date,action:'LOCKED',shares,model_condition_verified:true});
   }else protections.push({code:h.code,date,action:'CLEAR',shares:0,model_condition_verified:true});
@@ -104,13 +104,15 @@ function nextPaperPlan(prior,books,source,coverage,next,shared,recovery,corePreo
    let risk,target=h.shares,delta=0;
    if(h.sleeve==='core'){
     const c=next.core_source_candidates.find(x=>x.code===h.code&&x.sleeve==='core'),x=src.core_preopen_state?.holdings?.find(x=>x.code===h.code),st=x?.state;
-    if(c?.method!=='HOLD'||!risks?.[h.code]?.guards||!st||st.pending!==0)fail('core lifecycle '+h.code);
+    if(!['HOLD','SELL_OPEN','SELL_LIMIT','SELL_MOC'].includes(c?.method)||!risks?.[h.code]?.guards||!st||st.pending!==0)fail('core lifecycle '+h.code);
+    const sourceExit=c.method==='HOLD'?null:{method:c.method,trigger_price:c.method==='SELL_LIMIT'?c.trigger:null,reason:c.reason??null,conditional_shares:h.shares};
+    if(sourceExit?.method==='SELL_LIMIT'&&!finitePositive(sourceExit.trigger_price))fail('missing core exit limit '+h.code);
     const risk_seed={net_mark:x.net_mark,rs5:x.rs5,rs5_decay:x.rs5_decay,prior_return:x.prior_return,entry_age_next:x.entry_age_next,weight:ref.weight,basis:st.basis,quantity:st.quantity,pending:st.pending,stage:st.stage,block:st.block,gap_done:st.gap_done,tail_done:st.tail_done,restored:st.restored,amplified:st.amplified,cycle_risk:st.cycle_risk??null};
-    risk={...common,action:'CORE_INITIAL_RISK_OBSERVATION',source_method:'HOLD',risk_seed,core_preopen:risks[h.code],restoration:restorationDiagnostic(src,ref,x,date),conditional_sell_shares:null,reason:'source_following_risk_not_paper_cost_stop'};
+    risk={...common,action:'CORE_INITIAL_RISK_OBSERVATION',source_method:'HOLD',source_exit:sourceExit,risk_seed,core_preopen:risks[h.code],restoration:sourceExit?{status:'ineligible',reason:'source_exit_priority'}:restorationDiagnostic(src,ref,x,date),conditional_sell_shares:sourceExit?h.shares:null,reason:'source_following_risk_not_paper_cost_stop'};
     const sourceTarget=Math.floor(ref.model_quantity);
     // An expired unfilled allocation is not automatically carried. Only a
     // changed source target generates a new order.
-    target=!prev||sourceTarget===(prev.source_target_shares??prev.target)?h.shares:sourceTarget;
+    target=sourceExit||!prev||sourceTarget===(prev.source_target_shares??prev.target)?h.shares:sourceTarget;
     delta=target-h.shares;
     return {...h,first:h.first,base_stop_reference:ref.base_stop,entry_price_reference:ref.entry_price,entry_date_reference:ref.entry_date,target,source_target_shares:sourceTarget,delta,net_pnl:(h.mark*.9955725-h.avg)*h.shares,net_rate:h.mark*.9955725/h.avg-1,holding_sessions:ref.holding_sessions,risk};
    }
