@@ -603,6 +603,22 @@ async function guardActionBook(){
   const [p,c,book,next]=await Promise.all([read('./action-plan.json'),read('../c26/data/forward-status.json'),read('./integer-continuation.json').catch(()=>null),read('./next-session.json').catch(()=>null)]);
   if(gen!==guardActionGen)return;
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  // The paper account is primary once its independently reconciled journal
+  // agrees with the frozen plan. Legacy virtual/physical parity is diagnostic.
+  try{
+   const [paper,history,continuation]=await Promise.all([read('./paper-plan.json'),read('./paper-history.json'),read('./paper-continuation.json')]);
+   if(gen!==guardActionGen)return;
+   const fresh=x=>x?.source_sha256===c.sha256_gzip&&x.trade_date===c.next_exchange_trade_date&&x.execution_ready===false&&x.orders_published===false;
+   if(today<=c.next_exchange_trade_date&&fresh(paper)&&fresh(history)&&fresh(continuation)&&paper.signal_date===c.full_market_last_verified&&history.as_of===paper.signal_date&&continuation.as_of===paper.signal_date&&paper.status==='paper_plan_ready'&&history.status==='paper_history_ready'&&['awaiting_trade_session','paper_next_plan_ready'].includes(continuation.status)){
+    const route='OLHC',m=paper.paths.find(x=>x.route===route),b=history.models.find(x=>x.route===route),last=b?.daily?.at(-1);
+    const same=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x-y)<.01;
+    if(m&&last?.date===paper.signal_date&&same(last.cash,m.opening_cash)&&same(last.nav,m.opening_nav)&&same(last.cash+last.stock_value,last.nav)&&m.positions.length===last.holdings.length&&m.positions.every(h=>last.holdings.some(x=>x.code===h.code&&x.sleeve===h.sleeve&&x.shares===h.shares&&same(x.avg,h.avg)&&same(x.mark,h.mark)))){
+     const snapshot={date:paper.signal_date,trade:paper.trade_date,route,cash:last.cash,nav:last.nav,rows:m.positions,events:b.orders.filter(e=>e.date===last.date),source_no_new_entry:paper.no_new_entry_signal};
+     const risk={scope:'partial_holding_risk_observation',status:'partial_risk_ready',signal_date:paper.signal_date,trade_date:paper.trade_date,source_sha256:paper.source_sha256,execution_ready:false,orders_published:false,allocation_orders_published:false,paths:[{route,positions:m.positions.map(h=>h.risk)}]};
+     renderBlockedSnapshot(snapshot,{source_sha256:paper.source_sha256,reason:'原始等效模型與整數股帳本分開運作'},gen,risk,paper);return;
+    }
+   }
+  }catch(e){if(gen!==guardActionGen)return;console.warn('Guard B primary paper account unavailable',e);}
   if(p.status==='blocked'&&p.scope==='conditional_action_plan'&&p.signal_date===c.full_market_last_verified&&p.trade_date===c.next_exchange_trade_date&&p.source_sha256===c.sha256_gzip){
    const last=p.last_verified_replay;
    el('guardActionNote').textContent='目前不產生新委託；既有封存交易資料保留。'+(last?' 最後有效重播：'+last.signal_date+'，適用交易日 '+last.trade_date+'（不是今日策略）。':'');
