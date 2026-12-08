@@ -20,7 +20,7 @@ hero.querySelector('#heroDescription').textContent = '每日盤前計畫、持�
 hero.querySelector('#strategy').value = 'GuardB';
 section.innerHTML = `
 <nav id="guardNav"><button class="active" data-guard="guardPlan">持股與隔日計畫</button><button data-guard="guardPerformance">歷史模擬績效</button><button data-guard="guardOrders">交易與未成交</button><button data-guard="guardRules">規則與資料</button></nav>
-<section id="guardPlan" class="tab active"><div class="panel" id="guardActionPanel"><h2 id="guardActionTitle">今日買賣動作｜尚未核對</h2><p id="guardActionStatus" aria-live="polite">讀取中…</p><p id="guardActionCash"></p><div id="guardActionKpis"></div><div class="row" style="margin:10px 0"><button id="guardQuoteRefresh">更新現價／觸價</button><small id="guardQuoteStatus"></small></div><h3 style="margin:12px 0 6px">今天怎麼操作｜條件觸發才交易</h3><p style="font-size:12px">股數為模型估算，非正式委託。核心進階風控尚未核對時，不可把基礎觀察價當成唯一停損單。</p><div class="scroll"><table id="guardQuickTable"></table></div><details style="margin-top:12px"><summary>展開原始持股、成本、風控與停利明細</summary><div class="scroll"><table id="guardActionTable"></table></div></details><details id="guardActionDetails"><summary>盤中風控條件與模型限制</summary><p id="guardActionNote"></p><a id="guardActionDownload" download>下載條件動作 JSON</a></details></div><details class="panel" id="guardSharedResearch"><summary>共用訊號與研究稽核（展開查看）</summary><h2 id="guardPlanTitle">持股與隔日計畫</h2><p id="guardSignals">讀取盤前訊號中…</p><p>原規則每日重播與下一交易日條件計畫；等效股數非券商成交，正式委託驗證狀態另列。</p><p id="guardFeed" aria-live="polite"></p></details></section>
+<section id="guardPlan" class="tab active"><div class="panel" id="guardActionPanel"><h2 id="guardActionTitle">今日買賣動作｜尚未核對</h2><p id="guardActionStatus" aria-live="polite">讀取中…</p><p id="guardActionCash"></p><div id="guardActionKpis"></div><div class="row" style="margin:10px 0"><button id="guardQuoteRefresh">更新現價／觸價</button><small id="guardQuoteStatus"></small></div><h3 style="margin:12px 0 6px">今天怎麼操作｜條件觸發才交易</h3><p style="font-size:12px">股數與淨損益以模型持股估算，非券商成交。損益依現價扣除買賣費稅；行情不足時標示昨收估算。核心進階風控尚未核對時，不可把基礎觀察價當成唯一停損單。</p><div class="scroll"><table id="guardQuickTable"></table></div><details style="margin-top:12px"><summary>展開原始持股、成本、風控與停利明細</summary><div class="scroll"><table id="guardActionTable"></table></div></details><details id="guardActionDetails"><summary>盤中風控條件與模型限制</summary><p id="guardActionNote"></p><a id="guardActionDownload" download>下載條件動作 JSON</a></details></div><details class="panel" id="guardSharedResearch"><summary>共用訊號與研究稽核（展開查看）</summary><h2 id="guardPlanTitle">持股與隔日計畫</h2><p id="guardSignals">讀取盤前訊號中…</p><p>原規則每日重播與下一交易日條件計畫；等效股數非券商成交，正式委託驗證狀態另列。</p><p id="guardFeed" aria-live="polite"></p></details></section>
 <section id="guardPerformance" class="tab"><div class="panel"><h2>歷史模擬績效</h2><p>封存期間 2016/11/21 至 2026/11/20，含交易成本。淨值以期初 1 計算。</p>
 <label>日內路徑 <select id="guardRoute"><option>OHLC</option><option>OLHC</option></select></label>
 <label>交易日 <select id="guardDate"></select></label> <a id="guardDownload" download>下載此路徑完整帳本 CSV</a>
@@ -36,8 +36,17 @@ const guardStyle=document.createElement('style');
 guardStyle.textContent=`
 #guardQuickTable{min-width:0;width:100%;table-layout:fixed;font-size:13px}
 #guardQuickTable th,#guardQuickTable td{white-space:pre-line;overflow-wrap:anywhere;vertical-align:top;text-align:left;padding:8px 4px;line-height:1.45}
-#guardQuickTable th:nth-child(1){width:20%}#guardQuickTable th:nth-child(2){width:13%}#guardQuickTable th:nth-child(3){width:30%}#guardQuickTable th:nth-child(4){width:15%}#guardQuickTable th:nth-child(5){width:22%}
-#guardQuickTable td:nth-child(3),#guardQuickTable td:nth-child(4){font-weight:650}
+#guardQuickTable th:nth-child(1){width:16%}#guardQuickTable th:nth-child(2){width:15%}#guardQuickTable th:nth-child(3){width:15%}#guardQuickTable th:nth-child(4){width:9%}#guardQuickTable th:nth-child(5){width:21%}#guardQuickTable th:nth-child(6){width:12%}#guardQuickTable th:nth-child(7){width:12%}
+#guardQuickTable td:nth-child(3),#guardQuickTable td:nth-child(5),#guardQuickTable td:nth-child(6){font-weight:650}
+#guardQuickTable .guardGain{color:#b42318}#guardQuickTable .guardLoss{color:#067647}
+@media(max-width:640px){
+ #guardQuickTable,#guardQuickTable tbody{display:block;width:100%}
+ #guardQuickTable thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #guardQuickTable tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #d6dfd9;border-radius:9px;padding:8px;margin:8px 0}
+ #guardQuickTable tbody td{display:block;border:0;padding:5px 6px;width:auto}
+ #guardQuickTable tbody td::before{content:attr(data-label);display:block;font-size:11px;font-weight:400;color:#64736a;margin-bottom:3px}
+ #guardQuickTable tbody td:first-child,#guardQuickTable tbody td:last-child{grid-column:1/-1}
+}
 #guardActionTable{min-width:650px;width:100%;font-size:13px}
 #guardActionTable td,#guardActionTable th{white-space:pre-line;vertical-align:top;padding:8px 6px}
 #guardActionTable td:nth-child(2){text-align:left}
@@ -524,13 +533,20 @@ async function guardActionBook(){
       '第 '+h.next_holding_session+'/15 交易日'+(h.close_exit_due?'｜本日到期，未先停損則收盤退出':'｜第15交易日收盤退出（未提前退出時）'),
       '無固定價格停利；市場失敗或名額風控亦可提前退出。跌停不可成交時保留待賣。'].join('\n')
     : actionLabel;
-   const pnl=mark=>cost&&mark>0?((mark*.9955725/cost-1)*100).toFixed(2)+'%':'—';
+   const validMark=mark=>Number.isFinite(cost)&&cost>0&&Number.isFinite(mark)&&mark>0;
+   const pnl=mark=>validMark(mark)?((mark*.9955725/cost-1)*100).toFixed(2)+'%':'—';
+   const pnlAmount=mark=>validMark(mark)?(mark*.9955725-cost)*h.shares:null;
+   const quickPnl=(mark,source)=>{
+    const amount=pnlAmount(mark);
+    if(!Number.isFinite(amount))return '待核對';
+    return (amount>0?'+':'')+pnl(mark)+'\n'+(amount>0?'+':'')+cashfmt(amount)+' 元\n'+source;
+   };
    const extra=h.core_preopen?.group_candidate?'\n群組條件成立減碼25%':h.sleeve==='recovery'&&h.next_holding_session?'\n第 '+h.next_holding_session+'/15 交易日':'';
-   return {code:h.code,method:h.action==='SELL_OPEN_IF_TRADABLE'?'SELL_OPEN':'SELL_STOP',level:h.base_stop,pnl,holding:true,riskIncomplete,row:[stockLabel(h.code)+'\n'+(h.sleeve==='core'?'核心':'新復甦')+'｜昨收 '+fmt(h.prior_close),actionText,'—',firstLabel+'\n'+costLabel,pnl(h.prior_close),Number.isSafeInteger(h.shares)?cashfmt(h.shares)+' 股':'待核對',stopLabel+fmt(h.base_stop)+'\n'+(h.sleeve==='recovery'?'無固定價格停利｜依條件／到期退出':'無固定價格停利｜依核心訊號與風控退出')+extra]};
+   return {code:h.code,method:h.action==='SELL_OPEN_IF_TRADABLE'?'SELL_OPEN':'SELL_STOP',level:h.base_stop,pnl,pnlAmount,quickPnl,priorClose:h.prior_close,holding:true,riskIncomplete,row:[stockLabel(h.code)+'\n'+(h.sleeve==='core'?'核心':'新復甦')+'｜昨收 '+fmt(h.prior_close),actionText,'—',firstLabel+'\n'+costLabel,pnl(h.prior_close),Number.isSafeInteger(h.shares)?cashfmt(h.shares)+' 股':'待核對',stopLabel+fmt(h.base_stop)+'\n'+(h.sleeve==='recovery'?'無固定價格停利｜依條件／到期退出':'無固定價格停利｜依核心訊號與風控退出')+extra]};
   });
   for(const h of [...p.core_candidates,...p.recovery_candidates])views.push({code:h.code,method:h.method||'BUY_OPEN',level:h.trigger,holding:false,row:[stockLabel(h.code),methods[h.method]||'條件候選',fmt(h.trigger),'—','—','待撮合','停損 '+fmt(h.stop)+'\n停利 依策略']});
   const qty=n=>Number.isSafeInteger(n)&&n>0?cashfmt(n)+' 股':'待核對';
-   const quickRows=positions.map(h=>{
+   const quickRows=positions.map((h,i)=>{
     const core=h.sleeve==='core', guards=h.core_preopen?.guards, restore=h.restoration;
     const openSell=h.action==='SELL_OPEN_IF_TRADABLE', closeSell=h.action==='SELL_STOP_OR_CLOSE_IF_TRADABLE'||h.close_exit_due;
     const riskPending=['CORE_LIFECYCLE_CONDITIONAL','SOURCE_HOLD_CORE_RISK_INCOMPLETE','CORE_ACTION_REQUIRES_RECONCILIATION'].includes(h.action);
@@ -544,14 +560,25 @@ async function guardActionBook(){
     if(!openSell&&closeSell)trigger+='\n到期收盤賣出';
     if(restore?.status==='conditional')trigger+='\n復倉：'+(restore.trigger_rule==='MAX_OFFICIAL_REFERENCE_AND_PRIOR_SALE'?'向上觸及官方參考與前次減碼價較高者':'向上突破昨高')+'；價量待核';
     const status=openSell?'開盤退出待核':riskPending?'初始風控待核':closeSell?'今日到期／停損':'未觸發則續抱';
-    return [stockLabel(h.code)+'\n持有 '+qty(h.shares),buy,trigger,sell,status];
+    return [stockLabel(h.code)+'\n持有 '+qty(h.shares)+'\n昨收 '+fmt(h.prior_close),views[i].row[3],views[i].quickPnl(h.prior_close,'昨收估算'),buy,trigger,sell,status];
    });
    for(const h of [...p.core_candidates,...p.recovery_candidates]){
     const method=h.method||'BUY_OPEN',isSell=method.startsWith('SELL_');
     const prefix=method==='BUY_STOP_BREAKOUT'?'≥ ':method==='BUY_LIMIT_PULLBACK'?'≤ ':'';
-    quickRows.push([stockLabel(h.code),isSell?'0':'待核對',(methods[method]||'條件候選')+'\n'+(Number.isFinite(h.trigger)?prefix+fmt(h.trigger):'價格待核對'),isSell?'待核對':'0','候選，非委託']);
+    quickRows.push([stockLabel(h.code),'尚未買入','—',isSell?'0':'待核對',(methods[method]||'條件候選')+'\n'+(Number.isFinite(h.trigger)?prefix+fmt(h.trigger):'價格待核對'),isSell?'待核對':'0','候選，非委託']);
    }
-   auditTable('guardQuickTable',['標的／現價','買入股數','觸發價／動作','賣出股數','狀態'],quickRows);
+   const quickHeaders=['標的／現價','首次買入價／均成本','估算淨損益','買入股數','觸發價／動作','賣出股數','狀態'];
+   auditTable('guardQuickTable',quickHeaders,quickRows);
+   const paintQuickPnl=(cell,v,mark,source)=>{
+    const amount=v.holding?v.pnlAmount(mark):null;
+    cell.classList.remove('guardGain','guardLoss');
+    cell.textContent=v.holding?v.quickPnl(mark,source):'—';
+    if(Number.isFinite(amount)&&amount!==0)cell.classList.add(amount>0?'guardGain':'guardLoss');
+   };
+   for(const [i,row] of [...el('guardQuickTable').tBodies[0].rows].entries()){
+    for(const [j,cell] of [...row.cells].entries())cell.dataset.label=quickHeaders[j];
+    paintQuickPnl(row.cells[2],views[i],views[i].priorClose,'昨收估算');
+   }
    const actionHeaders=['標的／行情','計畫日動作','買入觸發價','首次買入／均成本','估算淨損益','模型持股','停損／停利'];
   auditTable('guardActionTable',actionHeaders,views.map(v=>v.row));
   const actionTable=el('guardActionTable');
@@ -607,7 +634,7 @@ async function guardActionBook(){
     const tr=el('guardActionTable').tBodies[0]?.rows[i];if(!tr)continue;
     const hit=summarizeSession(barsByCode.get(x.code).bars,p.trade_date,x.code,'SELL_STOP',x.level);
     const quick=el('guardQuickTable').tBodies[0]?.rows[i];
-     if(quick){quick.cells[2].textContent='≤ '+fmt(x.level)+' '+names[x.kind]+'（初始）'+(x.fraction<1?'\n後續停損須重算':'');quick.cells[3].textContent='約 '+cashfmt(x.illustrative_shares)+' 股';quick.cells[4].textContent=(hit.state==='hit'?'已觀察觸價，成交待核':hit.state==='not_seen'?'尚未觀察觸價':'等待有效分K')+(x.opening_locked?'\n開盤跌停，不能確認賣出':x.level_at_or_below_limit?'\n門檻不高於跌停價':'')+'\n非正式委託';}
+     if(quick){quick.cells[4].textContent='≤ '+fmt(x.level)+' '+names[x.kind]+'（初始）'+(x.fraction<1?'\n後續停損須重算':'');quick.cells[5].textContent='約 '+cashfmt(x.illustrative_shares)+' 股';quick.cells[6].textContent=(hit.state==='hit'?'已觀察觸價，成交待核':hit.state==='not_seen'?'尚未觀察觸價':'等待有效分K')+(x.opening_locked?'\n開盤跌停，不能確認賣出':x.level_at_or_below_limit?'\n門檻不高於跌停價':'')+'\n非正式委託';}
      tr.cells[6].textContent=views[i].row[6]+'\n開盤初始 '+names[x.kind]+' '+fmt(x.level)+' 元｜'+Math.round(x.fraction*100)+'%（約 '+x.illustrative_shares+' 股）'+(x.opening_locked?'｜開盤跌停，不能確認賣出':'')+(x.level_at_or_below_limit?'｜門檻不高於跌停價':'');
     tr.cells[1].textContent=views[i].row[1]+'\n初始風控觀察：'+(hit.state==='hit'?(hit.incomplete?'分K不完整，曾觀察到觸價':'於 '+hit.minute.slice(0,5)+' 觀察觸價')+'；後續股數與成交須重播':hit.state==='not_seen'?'已取得開盤門檻，尚未觀察到觸價':'等待有效分K')+'。非目前委託、非成交。';
    }
@@ -638,9 +665,10 @@ async function guardActionBook(){
       const quick=el('guardQuickTable').tBodies[0]?.rows[k+j];
        if(quick){
         const base=quickRows[k+j];
-        quick.cells[0].textContent=base[0]+(same?'\n'+fmt(q.quote.price)+' '+(q.quote.minute||'').slice(0,5):'');
-        quick.cells[2].textContent=base[2];quick.cells[3].textContent=base[3];
-        quick.cells[4].textContent=(q.state==='hit'?(v.riskIncomplete?'基礎價觸及，動作待核':'已觀察觸價，成交待核'):q.state==='not_seen'?(v.riskIncomplete?'基礎價未觸及，初始風控待核':base[4]):q.state==='pending'?'尚未開盤':q.state==='missing'?'分K待補':base[4]);
+        quick.cells[0].textContent=base[0]+(same?'\n'+(q.quote.official?'收盤 ':'現價 ')+fmt(q.quote.price)+' '+(q.quote.minute||'').slice(0,5):'');
+        paintQuickPnl(quick.cells[2],v,same?q.quote.price:v.priorClose,same?(q.quote.official?'收盤估算':'現價估算'):'昨收估算');
+        quick.cells[4].textContent=base[4];quick.cells[5].textContent=base[5];
+        quick.cells[6].textContent=(q.state==='hit'?(v.riskIncomplete?'基礎價觸及，動作待核':'已觀察觸價，成交待核'):q.state==='not_seen'?(v.riskIncomplete?'基礎價未觸及，初始風控待核':base[6]):q.state==='pending'?'尚未開盤':q.state==='missing'?'分K待補':base[6]);
        }
        if(same)count++;
       el('guardQuoteStatus').textContent='計畫日行情 '+count+'/'+views.length+' 檔｜含 Yahoo 與官方收盤資料';
