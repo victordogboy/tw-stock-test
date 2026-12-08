@@ -116,12 +116,12 @@ async function refresh() {
     names = dictionary;
     const openingRow = [opening.effective_trade_date,'盤前期初',number(opening.cash),number(opening.nav),opening.positions.length+' 檔'];
     $('account').textContent = opening.effective_trade_date+' 期初現金 '+number(opening.cash)+' 元，持股 '+opening.positions.length+' 檔。';
-    table($('balances'),['起算日','紀錄','現金（元）','淨值（元）','持股'], [openingRow,...ledger.daily.map(d=>[d.date,'收盤・訊號缺項暫停',number(d.cash),number(d.nav),d.positions.length+' 檔'])]);
+    table($('balances'),['起算日','紀錄','現金（元）','淨值（元）','持股'], [openingRow,...ledger.daily.map(d=>[d.date,d.kind==='verified_flat'?'收盤・策略空手':'收盤・訊號缺項暫停',number(d.cash),number(d.nav),d.positions.length+' 檔'])]);
     $('paperTrades').textContent = '尚無已登錄的 R1 模擬成交。';
     $('session').textContent = coverage.next_exchange_trade_date+' 盤前策略';
     if (coverage.next_exchange_trade_date !== report.trade_date || coverage.full_market_last_verified !== report.signal_date || coverage.sha256_gzip !== report.source_sha256) throw Error('共用資料已更新，等待同日期的 R1 計畫。');
-    if (report.status !== 'BLOCKED' || report.orders_published !== false) throw Error('無法識別此版本的計畫');
-    $('readiness').textContent = '暫停產生模擬委託';
+    if (!['BLOCKED','PAPER_FLAT'].includes(report.status) || report.orders_published !== false) throw Error('無法識別此版本的計畫');
+    $('readiness').textContent = report.status === 'PAPER_FLAT' ? '三路訊號已核對。維持空手，買入 0 股、賣出 0 股。' : (report.sell_shares === 0 ? '賣出 0 股（模擬帳戶空手）。買入股數待核對，暫停產生模擬委託。' : '暫停產生模擬委託。');
     $('blockers').replaceChildren(...report.reasons.map(r=>el('li',r)));
     $('coverage').textContent = '共用 FinMind 行情日期 '+report.signal_date+'，有效 '+(report.price_valid??'待核對')+'／'+report.universe_count+' 檔。';
     const obs = report.source_observations;

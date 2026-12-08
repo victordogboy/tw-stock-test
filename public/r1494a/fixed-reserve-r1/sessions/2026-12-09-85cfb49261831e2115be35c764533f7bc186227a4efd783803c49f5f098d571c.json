@@ -1,0 +1,31 @@
+{
+  "strategy": "GuardB-FixedReserve-R1",
+  "mode": "paper",
+  "status": "BLOCKED",
+  "signal_date": "2026-12-08",
+  "sell_shares": 0,
+  "buy_shares": null,
+  "trade_date": "2026-12-09",
+  "source_sha256": "e0d168eb1fb99ed08ae01f1def130f3d07f4950c9dad1f2859203afbd2fc7a47",
+  "source_plan_sha256": "c26bca530b7f43b2b14c95a0ef6608e675a20acc2c6b8ad11e6888cc0f9d9980",
+  "opening_sha256": "a3a3090f65e55e6fce664e388a06cf81a8e6de9a8598b8e859f844125e62ede1",
+  "price_valid": 233,
+  "universe_count": 233,
+  "coverage_verified": true,
+  "source_matched": true,
+  "source_observations": {
+    "core_buy": [],
+    "core_hold": [
+      "1476",
+      "2355",
+      "5457"
+    ],
+    "reversal_screen": false,
+    "recovery": false
+  },
+  "reasons": [
+    "原 Guard B 來源尚未提供 R1 完整盤前候選排名、逐檔資金需求與當日風控授權。"
+  ],
+  "execution_ready": false,
+  "orders_published": false
+}

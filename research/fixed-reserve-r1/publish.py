@@ -1,7 +1,7 @@
 """Publish a dated R1 paper readiness record alongside the original daily feed."""
 import json
 import os
-from datetime import date
+from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 from daily import VERSION, digest
 
@@ -13,7 +13,32 @@ def read(path):
     return json.loads(path.read_text())
 
 
-def status(coverage, source, opening):
+def verified_idle_source(source):
+    """Conclusive no-entry branch of the frozen model, for a flat R1 book only."""
+    paths = source.get("paths") or []
+    core = source.get("core_source_candidates")
+    reversal = source.get("original_reversal_screen") or {}
+    state = reversal.get("source_state") or {}
+    recovery = source.get("recovery_signal") or {}
+    return (source.get("no_new_entry_signal") is True
+            and source.get("core_gate") is False
+            and isinstance(core, list)
+            and all(c.get("category") == "SELL_OR_HOLD" and c.get("method") == "HOLD" for c in core)
+            and len(paths) == 2 and {p.get("route") for p in paths} == {"OLHC", "OHLC"}
+            and all(p.get("recovery_candidates") == [] and p.get("core_pending") == {}
+                    and isinstance(p.get("holdings"), list)
+                    and all(h.get("sleeve") in ("core", "recovery") for h in p["holdings"]) for p in paths)
+            and source.get("original_reversal_watch") is False
+            and reversal.get("status") == "screen_available"
+            and reversal.get("opening_screen") is False and reversal.get("intraday_screen") is False
+            and state.get("ranked_day_present") is False and state.get("episode_id") == -1
+            and state.get("side_pending") is False and state.get("side_used") is False
+            and state.get("pending_core_buys") == 0 and state.get("core_entrants") == 0
+            and recovery.get("date") == source["signal_date"] and recovery.get("accepted") is False
+            and recovery.get("ranked") == [] and recovery.get("allocation_fraction") == 0)
+
+
+def status(coverage, source, opening, account_current, before_open):
     signal = coverage["full_market_last_verified"]
     trade = coverage["next_exchange_trade_date"]
     if date.fromisoformat(signal) >= date.fromisoformat(trade):
@@ -39,7 +64,14 @@ def status(coverage, source, opening):
         reasons.append("原 Guard B 盤前來源尚未與共用行情日期及版本一致。")
     if opening["effective_trade_date"] > trade:
         reasons.append("此交易日早於 R1 帳戶起算日。")
-    reasons.append("原 Guard B 來源尚未提供 R1 完整盤前候選排名、逐檔資金需求與當日風控授權。")
+    if not account_current:
+        reasons.append("R1 前一交易日模擬帳本尚未結算。")
+    flat = account_current and not opening["positions"] and not opening["pending_exits"]
+    idle = not reasons and flat and verified_idle_source(source)
+    if idle and not before_open:
+        reasons.append("已過開盤時間，無已封存的當日盤前判定。")
+    if not idle:
+        reasons.append("原 Guard B 來源尚未提供 R1 完整盤前候選排名、逐檔資金需求與當日風控授權。")
     observed = None
     if matches and complete:
         core = source["core_source_candidates"]
@@ -50,7 +82,8 @@ def status(coverage, source, opening):
             "reversal_screen": (reversal.get("opening_screen") or reversal.get("intraday_screen")) if reversal.get("status") == "screen_available" else None,
             "recovery": source["recovery_signal"]["accepted"],
         }
-    return dict(strategy=VERSION, mode="paper", status="BLOCKED", signal_date=signal,
+    return dict(strategy=VERSION, mode="paper", status="PAPER_FLAT" if not reasons else "BLOCKED", signal_date=signal,
+                sell_shares=0 if flat else None, buy_shares=0 if not reasons else None,
                 trade_date=trade, source_sha256=coverage["sha256_gzip"], source_plan_sha256=digest(source),
                 opening_sha256=digest(opening), price_valid=day.get("price_valid"),
                 universe_count=coverage["universe_count"], coverage_verified=complete,
@@ -59,8 +92,7 @@ def status(coverage, source, opening):
 
 
 def record_closed_sessions(coverage, opening, out):
-    # This release can publish diagnostics only. A dated record proves no R1
-    # orders were issued; an absent record can never establish an idle session.
+    # Only a frozen premarket record with zero issued orders can close a flat day.
     rows = []
     journal = out / "sessions"
     for day in sorted(coverage["days"], key=lambda r: r["date"]):
@@ -71,10 +103,11 @@ def record_closed_sessions(coverage, opening, out):
         if (not records or day.get("state") not in ("cached", "available")
                 or any(r.get("trade_date") != d or r.get("strategy") != VERSION
                        or r.get("opening_sha256") != digest(opening)
-                       or r.get("mode") != "paper" or r.get("status") != "BLOCKED"
+                       or r.get("mode") != "paper" or r.get("status") not in ("BLOCKED", "PAPER_FLAT")
                        or r.get("orders_published") is not False for r in records)):
             break
-        rows.append(dict(date=d, kind="blocked_no_orders", cash=opening["cash"],
+        kind = "verified_flat" if all(r["status"] == "PAPER_FLAT" for r in records) else "blocked_no_orders"
+        rows.append(dict(date=d, kind=kind, cash=opening["cash"],
                          nav=opening["nav"], positions=[], journal=[]))
     past = read(out / "ledger.json")["daily"] if (out / "ledger.json").exists() else []
     # Shared coverage is a rolling window. Merge overlapping dated results and
@@ -92,7 +125,17 @@ def record_closed_sessions(coverage, opening, out):
 def publish():
     opening = read(OUT / "opening.json")
     coverage = read(ROOT / "c26/data/forward-status.json")
-    report = status(coverage, read(ROOT / "guard-b/next-session.json"), opening)
+    record_closed_sessions(coverage, opening, OUT)
+    signal, trade = coverage["full_market_last_verified"], coverage["next_exchange_trade_date"]
+    closed = read(OUT / "ledger.json")["daily"]
+    current = (opening["effective_trade_date"] == trade or
+               (closed and closed[-1]["date"] == signal and closed[-1]["positions"] == []))
+    tw = timezone(timedelta(hours=8))
+    before_open = datetime.now(tw) < datetime.fromisoformat(trade + "T09:00:00+08:00")
+    previous = read(OUT / "latest.json") if (OUT / "latest.json").exists() else None
+    if previous and previous["trade_date"] == trade and previous["status"] == "PAPER_FLAT" and not before_open:
+        return
+    report = status(coverage, read(ROOT / "guard-b/next-session.json"), opening, bool(current), before_open)
     journal = OUT / "sessions"
     journal.mkdir(exist_ok=True)
     payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
@@ -109,7 +152,6 @@ def publish():
     temporary = latest.with_suffix(".tmp")
     temporary.write_text(payload)
     os.replace(temporary, latest)
-    record_closed_sessions(coverage, opening, OUT)
 
 
 if __name__ == "__main__":
