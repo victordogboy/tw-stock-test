@@ -1,0 +1,31 @@
+// The paper journal is independent of the original fractional account.
+import fs from 'node:fs';
+import {settlePaperDay,rollPaperPlan} from '../../public/r1494a/guard-b/paper-daily.mjs';
+const dir='public/r1494a/guard-b/',read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+const c=read('public/r1494a/c26/data/forward-status.json'),date=c.full_market_last_verified,trade=c.next_exchange_trade_date;
+const archived=dir+'paper-plans/',journal=dir+'paper-journal/';
+fs.mkdirSync(archived,{recursive:true});fs.mkdirSync(journal,{recursive:true});
+const write=(p,o)=>{fs.writeFileSync(p+'.tmp',JSON.stringify(o,null,2)+'\n');fs.renameSync(p+'.tmp',p);};
+const immutable=(p,o)=>{const bytes=JSON.stringify(o,null,2)+'\n';if(fs.existsSync(p)){if(fs.readFileSync(p,'utf8')!==bytes)throw Error('immutable checkpoint changed '+p);return;}fs.writeFileSync(p,bytes,{flag:'wx'});};
+const status={schema:1,scope:'independent_integer_paper_continuation',signal_date:date,trade_date:trade,source_sha256:c.sha256_gzip,execution_ready:false,orders_published:false};
+let result;
+try{
+ const current=read(dir+'paper-plan.json'),priorPath=archived+date+'.json';
+ if(fs.existsSync(priorPath)){
+  const prior=read(priorPath),source=read(dir+'original-forward.json'),next=read(dir+'next-session.json'),shared=read('public/r1494a/c31/forward.json'),recovery=read(dir+'recovery-forward.json');
+  const books=['OHLC','OLHC'].map(route=>settlePaperDay(prior,route,source.paths.find(x=>x.route===route)?.paper_sessions?.find(x=>x.date===date),source,c));
+  const checkpoint={...status,status:'paper_day_reconciled',as_of:date,plan_source_sha256:prior.source_sha256,books};
+  immutable(journal+date+'.json',checkpoint);
+  write(dir+'paper-ledger.json',checkpoint);
+  const plan=rollPaperPlan(prior,books,source,c,next,shared,recovery);
+  immutable(archived+trade+'.json',plan);write(dir+'paper-plan.json',plan);
+  result={...status,status:'paper_next_plan_ready',as_of:date};
+ }else if(current.status==='paper_plan_ready'&&current.signal_date===date&&current.trade_date===trade&&current.source_sha256===c.sha256_gzip){
+  // Preserve the pre-session plan before any future prices are observed.
+  // Same-session revisions are not silently substituted for the frozen plan.
+  immutable(archived+trade+'.json',current);
+  result={...status,status:'awaiting_trade_session',as_of:date};
+ }else throw Error('no dated prior paper plan or current verified bootstrap');
+}catch(e){result={...status,status:'blocked',reason:String(e.message)};}
+write(dir+'paper-continuation.json',result);
+console.log(JSON.stringify(result));
