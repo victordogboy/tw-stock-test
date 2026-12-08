@@ -432,7 +432,18 @@ async function guardIntegerBook(){
   auditTable('guardIntegerOrders',['日期','股票','策略','狀態','價格','股數','費用','現金'],m.orders.map(o=>[o.date,o.code+' '+(names[o.code]||''),o.sleeve==='core'?'核心':o.sleeve==='recovery'?'新復甦':'原反彈',o.action==='BUY'?'模型買入':o.action==='SELL'?'模型賣出':'未成交',o.price??'—',o.shares,cashfmt(o.fee),cashfmt(o.cash_after)]));
   auditTable('guardIntegerDaily',['日期','持股檔數','現金','持股市值','總資產','日報酬','回撤'],m.daily.map(d=>[d.date,d.holdings.length,cashfmt(d.cash),cashfmt(d.stock_value),cashfmt(d.nav),pct(d.daily_return),pct(d.drawdown)]));
   el('guardIntegerDownload').href=new URL('./integer-continuation.json',import.meta.url);
- }catch(e){if(gen!==guardIntegerGeneration)return;clear();for(const id of statuses)el(id).textContent='整數股接續未通過｜'+String(e.message);}
+  el('guardIntegerDownload').textContent='下載整數股接續帳本 JSON';
+ }catch(e){
+  if(gen!==guardIntegerGeneration)return;clear();for(const id of statuses)el(id).textContent='整數股接續未通過｜'+String(e.message);
+  try{
+   const saved=await read('./last-verified-integer-continuation.json');
+   if(gen!==guardIntegerGeneration)return;
+   if(saved.model==='Guard10-B'&&saved.status==='conditional_integer_ledger_ready'&&saved.execution_ready===false&&saved.orders_published===false&&saved.models?.every(m=>m.daily?.at(-1)?.date===saved.as_of)){
+    el('guardIntegerDownload').href=new URL('./last-verified-integer-continuation.json',import.meta.url);
+    el('guardIntegerDownload').textContent='下載最後有效帳本（'+saved.as_of+'，非今日策略）';
+   }
+  }catch{}
+ }
 }
 guardIntegerBook();
 
@@ -451,7 +462,7 @@ async function guardActionBook(){
   if(p.status==='blocked'&&p.scope==='conditional_action_plan'&&p.signal_date===c.full_market_last_verified&&p.trade_date===c.next_exchange_trade_date&&p.source_sha256===c.sha256_gzip){
    const last=p.last_verified_replay;
    el('guardActionNote').textContent='目前不產生新委託；既有封存交易資料保留。'+(last?' 最後有效重播：'+last.signal_date+'，適用交易日 '+last.trade_date+'（不是今日策略）。':'');
-   if(p.blocker?.code==='original_reversal_policy_undefined')throw Error('原反彈於 '+p.blocker.first_event_date+' 出現新事件，但未來配置規則尚未正式定義；已阻擋整戶新委託。');
+   if(p.blocker?.code==='original_reversal_policy_undefined')throw Error('原反彈於 '+p.blocker.first_event_date+' 出現新事件，但未來配置規則尚未正式定義；已阻擋整戶新委託。'+(last?' 最後有效資料：'+last.signal_date+'。':''));
    throw Error('本次重播未驗證完成：'+(p.reason||'原因待核對'));
   }
   if(p.scope!=='conditional_action_plan'||p.status!=='conditional_actions_ready'||p.execution_ready!==false||p.orders_published!==false||p.signal_date!==c.full_market_last_verified||p.trade_date!==c.next_exchange_trade_date||p.source_sha256!==c.sha256_gzip||today>p.trade_date)throw Error(p.reason||'資料過期或未完成');
