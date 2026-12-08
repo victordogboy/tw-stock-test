@@ -473,8 +473,10 @@ function renderBlockedSnapshot(s,p,gen,risk=null){
  const matched=risk?.scope==='partial_holding_risk_observation'&&risk.status==='partial_risk_ready'&&risk.signal_date===s.date&&risk.trade_date===s.trade&&risk.source_sha256===p.source_sha256&&risk.execution_ready===false&&risk.orders_published===false&&risk.allocation_orders_published===false?risk.paths?.find(x=>x.route===s.route):null;
  const decision=h=>matched?.positions?.find(x=>x.code===h.code&&x.sleeve===h.sleeve&&x.shares===h.shares&&x.base_stop===h.base_stop_reference&&x.execution_ready===false&&x.orders_published===false);
  const confirmedRecovery=h=>{const x=decision(h);return h.sleeve==='recovery'&&x?.conditional_sell_shares===h.shares&&['HOLD_WITH_STOP','SELL_OPEN_IF_TRADABLE','SELL_STOP_OR_CLOSE_IF_TRADABLE'].includes(x.action)?x:null;};
- const state=h=>h.delta?'配置差額 '+cashfmt(h.delta)+' 股（未下單）':confirmedRecovery(h)?'已重建恢復退出條件｜模型第 '+confirmedRecovery(h).next_holding_session+'/15 日':'持股已核對；今日動作待驗';
- const stop=h=>{const x=confirmedRecovery(h);return x?(x.action==='SELL_OPEN_IF_TRADABLE'?'開盤可成交則退出（'+(x.open_reason||'風控')+'）': '≤ '+fmt(h.base_stop_reference)+'｜條件停損'+(x.close_exit_due?'；到期收盤退出':''))+'；跌停不能確認成交；無固定停利':'基礎觀察價 '+fmt(h.base_stop_reference)+'；'+(decision(h)?.source_method==='HOLD'?'核心來源續抱／完整風控待核':h.sleeve==='recovery'?'恢復策略風控待核':'核心完整風控待核對')+'；無固定停利';};
+ const confirmedCore=h=>{const x=decision(h);return h.sleeve==='core'&&x?.action==='CORE_INITIAL_RISK_OBSERVATION'&&x.source_method==='HOLD'&&x.risk_seed?x:null;};
+ const coreInfo=h=>{const x=confirmedCore(h);if(!x)return '';return '來源續抱；基礎停損 '+fmt(h.base_stop_reference)+' 元（初始）'+(x.restoration?.reason==='prior_close_below_reduction_price'?'；復倉未成立：昨收低於前次減碼價 '+fmt(x.restoration.prior_sale_price):x.restoration?.status==='none'?'；無待復倉部位':'；復倉待核對')+'；開盤後核對進階門檻';};
+ const state=h=>h.delta?'配置差額 '+cashfmt(h.delta)+' 股（未下單）'+(confirmedCore(h)?'｜初始風控已重建':''):confirmedRecovery(h)?'已重建恢復退出條件｜模型第 '+confirmedRecovery(h).next_holding_session+'/15 日':'持股已核對；今日動作待驗';
+ const stop=h=>{const x=confirmedRecovery(h);return x?(x.action==='SELL_OPEN_IF_TRADABLE'?'開盤可成交則退出（'+(x.open_reason||'風控')+'）': '≤ '+fmt(h.base_stop_reference)+'｜條件停損'+(x.close_exit_due?'；到期收盤退出':''))+'；跌停不能確認成交；無固定停利':confirmedCore(h)?coreInfo(h):'基礎觀察價 '+fmt(h.base_stop_reference)+'；'+(decision(h)?.source_method==='HOLD'?'核心來源續抱／完整風控待核':h.sleeve==='recovery'?'恢復策略風控待核':'核心完整風控待核對')+'；無固定停利';};
  const sell=h=>confirmedRecovery(h)?cashfmt(h.shares)+' 股（條件成立且可成交）':'未發布';
  const quickRows=s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),cost(h),pnl(h,h.mark)+'\n昨收估算','未發布',stop(h),sell(h),state(h)]);
  auditTable('guardQuickTable',headers,quickRows);
@@ -491,18 +493,18 @@ function renderBlockedSnapshot(s,p,gen,risk=null){
  el('guardActionDownload').href=new URL('./candidate-ratio175/'+s.trade+'.json',import.meta.url);
  el('guardActionDownload').textContent='下載部分帳本稽核 JSON（非委託）';
  const btn=el('guardQuoteRefresh');
- el('guardQuoteStatus').textContent='昨收估算；開盤後可更新現價（僅估值）';
+ el('guardQuoteStatus').textContent='昨收估算；開盤後更新現價及初始風控觀察';
  btn.disabled=false;
- btn.onclick=async()=>{
-  if(gen!==guardActionGen||btn.disabled)return;
+ const refresh=async()=>{
+  if(gen!==guardActionGen||btn.disabled||document.hidden)return;
   const clock=new Date(Date.now()+28800000).toISOString().slice(0,16);
-  if(clock<s.trade+'T09:00'){el('guardQuoteStatus').textContent='計畫日尚未開盤；顯示昨收估算';return;}
-  btn.disabled=true;let count=0;
+  if(clock<s.trade+'T09:00'){el('guardQuoteStatus').textContent='計畫日尚未開盤；顯示昨收估算';if(clock.slice(0,10)===s.trade)guardQuoteTimer=setTimeout(refresh,60000);return;}
+  clearTimeout(guardQuoteTimer);btn.disabled=true;let count=0;const bars=new Map();
   try{
    for(const [i,h] of s.rows.entries()){
     if(gen!==guardActionGen)return;
     let q;
-    try{const data=await yahooBars(h.code,{force:true,date:s.trade});q=summarizeSession(data.bars,s.trade,h.code,'SELL_STOP',h.base_stop_reference).quote;}catch{}
+    try{const data=await yahooBars(h.code,{force:true,date:s.trade});bars.set(h.code,data);q=summarizeSession(data.bars,s.trade,h.code,'SELL_STOP',h.base_stop_reference).quote;}catch{}
     if(!q||q.date!==s.trade||q.minute<'13:30:00'){const close=await officialClose(h.code,s.trade).catch(()=>null);if(close)q={...close,official:true};}
     if(gen!==guardActionGen)return;
     if(q?.date!==s.trade||!Number.isFinite(q.price)||q.price<=0)continue;
@@ -513,9 +515,32 @@ function renderBlockedSnapshot(s,p,gen,risk=null){
     row.cells[2].textContent=pnl(h,q.price)+'\n現價估算';detail.cells[4].textContent=pnl(h,q.price);
     row.cells[2].classList.remove('guardGain','guardLoss');row.cells[2].classList.add(q.price*.9955725>=h.avg?'guardGain':'guardLoss');count++;
    }
-   if(gen===guardActionGen)el('guardQuoteStatus').textContent='計畫日現價 '+count+'/'+s.rows.length+' 檔；未取得者保留昨收估算，非成交確認';
-  }finally{if(gen===guardActionGen)btn.disabled=false;}
+   if(gen!==guardActionGen)return;
+   el('guardQuoteStatus').textContent='計畫日現價 '+count+'/'+s.rows.length+' 檔；未取得者保留昨收估算，非成交確認';
+   const cores=s.rows.filter(h=>h.sleeve==='core');
+   const positions=cores.map(confirmedCore);
+   if(!s.source_no_new_entry||!cores.length||positions.some(x=>!x))return;
+   const token=globalThis.C26DeviceFinMind?.activeToken?.()||globalThis.TWFinMindTokens?.activeToken?.()||'';
+   const opens=cores.map(h=>{const d=bars.get(h.code);if(!d||d.stale)return null;const o=summarizeSession(d.bars,s.trade,h.code,'SELL_OPEN',null);return o.state==='hit'&&!o.incomplete&&o.minute==='09:00:00'&&Number.isFinite(o.observedPrice)?o.observedPrice:null;});
+   if(!token||opens.some(x=>x===null)){el('guardQuoteStatus').textContent+='｜核心初始風控等待正式參考價及開盤資料';return;}
+   const market=await Promise.all(cores.map(async(h,i)=>{try{const res=await fetch('/api/c26/private-feed/finmind',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({dataset:'TaiwanStockPriceLimit',data_id:h.code,date:s.trade}),cache:'no-store',signal:AbortSignal.timeout(22000)});if(!res.ok)return null;const q=await res.json();if(q.code!==h.code||q.date!==s.trade)return null;return {...q,open:opens[i],open_source:'dated_open_observation'};}catch{return null;}}));
+   if(gen!==guardActionGen)return;
+   if(market.some(x=>!x))return;
+   const initial=openingProtection({positions,market,tradeDate:s.trade});
+   if(initial.status!=='conditional_levels_ready')return;
+   const names={warning_partial:'警戒減碼',hard_stop:'基礎停損',cycle_stop:'週期風控',tail:'尾端保護',restored_guard:'復倉風控',early_gap:'早期跳空保護',group:'群組減碼'};
+   for(const x of initial.initial){
+    const i=s.rows.findIndex(h=>h.code===x.code),row=el('guardQuickTable').tBodies[0]?.rows[i],detail=el('guardActionTable').tBodies[0]?.rows[i];
+    if(!row||!detail)continue;
+    row.cells[4].textContent='≤ '+fmt(x.level)+' '+names[x.kind]+'（初始觀察）';
+    row.cells[5].textContent='約 '+cashfmt(x.illustrative_shares)+' 股（條件試算，非委託）';
+    row.cells[6].textContent=state(s.rows[i])+(x.opening_locked?'｜開盤跌停，成交不能確認':'｜後續風控須依成交重算');
+    detail.cells[6].textContent=stop(s.rows[i])+'；開盤初始 '+names[x.kind]+' '+fmt(x.level)+' 元；非正式委託';
+   }
+   el('guardQuoteStatus').textContent+='｜核心初始觀察門檻已計算';
+  }finally{if(gen===guardActionGen){btn.disabled=false;const now=new Date(Date.now()+28800000).toISOString().slice(0,16);if(now.slice(0,10)===s.trade&&now.slice(11)>='09:00'&&now.slice(11)<'13:35')guardQuoteTimer=setTimeout(refresh,60000);}}
  };
+ btn.onclick=refresh;refresh();
 }
 async function guardActionBook(){
  clearTimeout(guardQuoteTimer);el('guardQuoteRefresh').disabled=true;el('guardQuoteStatus').textContent='';
