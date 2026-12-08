@@ -122,7 +122,13 @@ def run_model(z,source,events,limits,minutes,rules_path,*,research_original_reve
                 c=K[j];required.add((d,c));pr=P[i,j];h.append(dict(code=c,sleeve='recovery',quantity=v['q']*scale,mark=pr,weight=v['q']*pr/nav,entry_date=str(D[v['i']]),entry_price=float(v['buy']),stop=float(context['up'](v['cost']/v['q']*.9/SELL))))
             for x in day_orders(ct,d):required.add((d,str(x['code'])))
             if len({a['code'] for a in h})!=len(h) or len(h)>8 or any(x['weight']>.3+1e-9 for x in h):raise ValueError('position limits')
-            rows.append(dict(date=d,nav=nav,nav_twd=nav*scale,outer_cash=float(df.loc[d,'cash'])*scale,estimated_cash=nav*(1-sum(x['weight'] for x in h))*scale,holdings=h,drawdown=nav/max(s['peak'],df.loc[:d,'nav'].max())-1,gate=int(df.loc[d,'gate']),target=float(df.loc[d,'target']),guard06_cap=float(caps[ds.index(d)]),guard10_floor=float(floors[ds.index(d)])))
+            # Outer allocation is an explicit virtual model event, never a stock fill.
+            # The pre-transfer risk has already earned the current session return.
+            transfer=float(df.loc[d,'transfer']);fee=float(df.loc[d,'fee']);risk_after=float(df.loc[d,'risk']);risk_before=risk_after-transfer
+            inner_nav=float(cd.loc[d,'nav']);gate=int(df.loc[d,'gate'])
+            if not np.isfinite([transfer,fee,risk_after,risk_before,inner_nav]).all() or fee<0 or risk_before<-1e-8 or inner_nav<=0:raise ValueError('outer allocation evidence')
+            allocation=dict(kind='virtual_outer_risk_transfer',source='frozen_run_recent_outer_close',timing='after_close_valuation',transfer_twd=transfer*scale,fee_twd=fee*scale,risk_before_twd=risk_before*scale,risk_after_twd=risk_after*scale,inner_nav=inner_nav,gate=gate,pre_transfer_equivalent_factor=risk_before/inner_nav*gate*scale,post_transfer_equivalent_factor=risk_after/inner_nav*gate*scale,stock_fill=False,orders_published=False)
+            rows.append(dict(date=d,nav=nav,nav_twd=nav*scale,outer_cash=float(df.loc[d,'cash'])*scale,outer_allocation=allocation,estimated_cash=nav*(1-sum(x['weight'] for x in h))*scale,holdings=h,drawdown=nav/max(s['peak'],df.loc[:d,'nav'].max())-1,gate=int(df.loc[d,'gate']),target=float(df.loc[d,'target']),guard06_cap=float(caps[ds.index(d)]),guard10_floor=float(floors[ds.index(d)])))
         for d,c,action,pr,qty,cash,reason in orders:required.add((d,c))
         # No silent daily fallback when a core order or holding lacks minute evidence.
         required_all.update(required)
