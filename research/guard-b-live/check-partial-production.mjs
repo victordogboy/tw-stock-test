@@ -5,6 +5,7 @@ const get=async path=>{const r=await fetch(base+path,{cache:'no-store',signal:Ab
 const html=await get('?strategy=GuardB').then(r=>r.text());
 const asset=html.match(/\.\/guard-b\/dashboard\.mjs\?v=([A-Za-z0-9-]+)/);
 assert.ok(asset,'Guard B asset absent');
+assert.notEqual(asset[1],'20261208-partial-ledger-1','Old partial ledger asset is still served');
 const dashboard=await get('guard-b/dashboard.mjs?v='+asset[1]).then(r=>r.text());
 assert.ok(dashboard.includes('renderBlockedSnapshot')&&dashboard.includes('盤前持股已核對・交易計畫受阻'),'partial view is not deployed');
 const module=await get('guard-b/blocked-snapshot.mjs?v=20261208-1').then(r=>r.text());
@@ -15,9 +16,12 @@ assert.equal(p.execution_ready,false);
 assert.equal(p.orders_published,false);
 if(p.status==='blocked'){
  const a=await read('guard-b/candidate-ratio175/'+p.trade_date+'.json');
+ const risk=await read('guard-b/partial-risk.json');
+ assert.equal(risk.status,'partial_risk_ready');assert.equal(risk.signal_date,p.signal_date);assert.equal(risk.trade_date,p.trade_date);assert.equal(risk.source_sha256,p.source_sha256);assert.equal(risk.execution_ready,false);assert.equal(risk.orders_published,false);assert.ok(dashboard.includes('conditional_sell_shares')&&dashboard.includes('partial-risk.json'),'recovery risk table absent');
  for(const route of ['OHLC','OLHC']){
   const s=buildBlockedSnapshot(c,p,b,a,n,route);
   assert.equal(s.execution_ready,false);assert.equal(s.orders_published,false);
+  const r=risk.paths.find(x=>x.route===route);assert.equal(r.positions.length,s.rows.length);for(const h of s.rows){const d=r.positions.find(x=>x.code===h.code&&x.sleeve===h.sleeve);assert.equal(d.shares,h.shares);assert.equal(d.base_stop,h.base_stop_reference);assert.equal(d.conditional_sell_shares,h.sleeve==='recovery'?h.shares:null);}
   console.log(JSON.stringify({route,date:s.date,trade:s.trade,positions:s.rows.length,cash:s.cash,nav:s.nav,partial_view_only:true,asset:asset[1]}));
   const invalid=structuredClone(a);invalid.trade_date=b.trade_date;
   assert.throws(()=>buildBlockedSnapshot(c,p,b,invalid,n,route));
