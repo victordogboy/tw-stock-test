@@ -11,6 +11,11 @@ assert.ok(dashboard.includes('renderBlockedSnapshot')&&dashboard.includes('盤�
 const module=await get('guard-b/blocked-snapshot.mjs?v=20261208-1').then(r=>r.text());
 const {buildBlockedSnapshot}=await import('data:text/javascript;base64,'+Buffer.from(module).toString('base64'));
 const read=p=>get(p).then(r=>r.json());
+const history=await read('guard-b/paper-history.json');
+assert.equal(history.status,'paper_history_ready');assert.equal(history.execution_ready,false);assert.equal(history.orders_published,false);
+assert.ok(dashboard.includes("read('./paper-history.json')")&&dashboard.includes('獨立整數股模型帳本截至'),'paper history tabs not deployed');
+for(const m of history.models){const last=m.daily.at(-1);assert.equal(last.date,history.as_of);assert.ok(Math.abs(last.nav-last.cash-last.stock_value)<.01);if(history.as_of==='2026-12-08'){assert.equal(m.daily.length,12);assert.equal(m.orders.length,11);assert.equal(last.holdings.length,6);assert.ok(Math.abs(last.cash-1439763.6046387502)<.01);}}
+console.log(JSON.stringify({paper_history_as_of:history.as_of,days:history.models[1].daily.length,orders:history.models[1].orders.length,asset:asset[1]}));
 const [c,p,b,n]=await Promise.all(['c26/data/forward-status.json','guard-b/action-plan.json','guard-b/last-verified-integer-continuation.json','guard-b/next-session.json'].map(read));
 assert.equal(p.execution_ready,false);
 assert.equal(p.orders_published,false);
