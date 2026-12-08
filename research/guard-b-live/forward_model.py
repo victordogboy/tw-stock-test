@@ -234,6 +234,30 @@ def run_model(z,source,events,limits,minutes,rules_path,*,research_original_reve
                     # Retain already-seen names in marks. Removing a symbol using
                     # its end-of-day inventory would look ahead past later fills.
                 if len(events_proof)==len(timed):intraday_execution_evidence.append(dict(date=d,events=events_proof))
+        # Dated regular-session market evidence for the independent paper account.
+        # Include existing names even on a day with no source fill. Do not use
+        # the final holdings to infer that an opening order was executed.
+        paper_sessions=[]
+        for k,d in enumerate(ds):
+            before=rows[k-1]['holdings'] if k else []
+            today=rows[k]['holdings']
+            events_today=[x for x in ctx+rc+side_tx if x['date']==d]
+            names=sorted({x['code'] for x in before+today+events_today})
+            quotes=[]
+            for c in names:
+                if (d,c) not in minutes or (d,c) not in limits:
+                    raise MissingMinutes([(d,c)]) if (d,c) not in minutes else ValueError('paper session limit missing '+d+' '+c)
+                r,u,l=limits[d,c];j=cols[c];i=ix[d];bars=minutes[d,c]
+                opening=float(bars.iloc[0]['open']);close=float(P[i,j])
+                if not np.isfinite([opening,close,r,u,l]).all() or not l<=opening<=u or not l<=close<=u:
+                    raise ValueError('paper session quote outside official limits '+d+' '+c)
+                quotes.append(dict(code=c,date=d,open=opening,close=close,reference=float(r),upper=float(u),lower=float(l),reference_source='FinMind TaiwanStockPriceLimit',open_source='dated_open_observation'))
+            proof=next((x['events'] for x in intraday_execution_evidence if x['date']==d),None)
+            if proof is None and events_today:
+                opening_proof=next((x for x in open_execution_evidence if x['date']==d),None)
+                if opening_proof and len(opening_proof['orders'])==len(events_today):
+                    proof=[dict(code=x['code'],sleeve='core' if x['source']=='frozen_core_overlay' else 'recovery',action=x['action'],quantity=float(x.get('equivalent_shares',x.get('quantity',0))),price=float(x['price']),time=0.,marks=opening_proof['marks']) for x in events_today]
+            paper_sessions.append(dict(date=d,quotes=quotes,prior_equivalent_holdings=[dict(code=x['code'],sleeve=x['sleeve'],quantity=x['quantity']) for x in before],source_events=proof if proof is not None else [],event_count=len(events_today),event_sequence_verified=not events_today or proof is not None))
         recovery_exit_state=[dict(code=str(K[j]),pending=str(v['pending']),signal_date=str(v['signal'])) for j,v in pos.items()]
         # Freeze the actual core lifecycle, including partial sells and add-ons.
         # The next day's open/limit reference is not known here; no future fills.
@@ -257,7 +281,7 @@ def run_model(z,source,events,limits,minutes,rules_path,*,research_original_reve
             proved={x['date'] for x in intraday_execution_evidence if any(e['sleeve']=='side' for e in x['events'])}
             research_timing=dict(source_event_days=side_dates,proved_model_event_days=sorted(proved),unresolved_event_days=sorted(set(side_dates)-proved),whole_account_intraday_verified=False)
         else:research_timing=None
-        out.append(dict(research_reversal_transactions=side_tx,research_reversal_timing=research_timing,route=route,rows=rows,core_preopen_state=core_preopen_state,open_execution_evidence=open_execution_evidence,intraday_execution_evidence=intraday_execution_evidence,core_transactions=ctx,recovery_transactions=rc,recovery_exit_state=recovery_exit_state,guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12},outer_state=dict(nav=float(df.nav.iloc[-1]),cash=float(df.cash.iloc[-1]),risk=float(df.risk.iloc[-1]),recovery_names=len(pos),core_count=int(core_counts[route][-1])),next_recovery_candidates=[dict(code=c,allocation_fraction=float(e['allocation_fraction'])/4) for e in events if e['date']==ds[-1] and e['accepted'] for c in e['ranked']]))
+        out.append(dict(research_reversal_transactions=side_tx,research_reversal_timing=research_timing,route=route,rows=rows,paper_sessions=paper_sessions,core_preopen_state=core_preopen_state,open_execution_evidence=open_execution_evidence,intraday_execution_evidence=intraday_execution_evidence,core_transactions=ctx,recovery_transactions=rc,recovery_exit_state=recovery_exit_state,guard06_cap_next=float(caps[-1]),guard10_floor_next=float(floors[-1]),core_pending={c:v for c,v in pending.items() if v>1e-12},outer_state=dict(nav=float(df.nav.iloc[-1]),cash=float(df.cash.iloc[-1]),risk=float(df.risk.iloc[-1]),recovery_names=len(pos),core_count=int(core_counts[route][-1])),next_recovery_candidates=[dict(code=c,allocation_fraction=float(e['allocation_fraction'])/4) for e in events if e['date']==ds[-1] and e['accepted'] for c in e['ranked']]))
     missing_minutes=required_all-set(minutes)
     if missing_minutes:raise MissingMinutes(missing_minutes)
     if research_original_reversal:
