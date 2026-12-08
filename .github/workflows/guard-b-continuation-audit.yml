@@ -93,6 +93,7 @@ jobs:
           JS
             fi
             node research/guard-b-live/publish-partial-risk.mjs
+            node --test research/guard-b-live/paper-daily.test.mjs
             node research/guard-b-live/publish-paper-daily.mjs
             git add public/r1494a/guard-b/paper-continuation.json public/r1494a/guard-b/paper-plans
             if [ -f public/r1494a/guard-b/paper-ledger.json ]; then git add public/r1494a/guard-b/paper-ledger.json public/r1494a/guard-b/paper-journal; fi
