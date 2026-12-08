@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import {paperIntegrity} from '../../public/r1494a/guard-b/paper-integrity.mjs';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8')),dir='public/r1494a/guard-b/';
 const c=read('public/r1494a/c26/data/forward-status.json'),p=read(dir+'paper-plan.json'),h=read(dir+'paper-history.json'),s=read(dir+'paper-continuation.json'),o=read(dir+'original-forward.json');
+const daily=paperIntegrity(c,p,h,s);assert.ok(daily.ok,JSON.stringify(daily.errors));
 const date=c.full_market_last_verified,trade=c.next_exchange_trade_date,sha=c.sha256_gzip;
 for(const x of [p,h,s])assert.ok(x.source_sha256===sha&&x.trade_date===trade&&x.execution_ready===false&&x.orders_published===false,'paper account stale');
 assert.equal(p.status,'paper_plan_ready');assert.equal(h.status,'paper_history_ready');assert.ok(['awaiting_trade_session','paper_next_plan_ready'].includes(s.status),s.reason);

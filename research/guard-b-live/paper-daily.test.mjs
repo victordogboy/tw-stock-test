@@ -59,3 +59,13 @@ for(const route of ['OHLC','OLHC']) test(route+' rejects resurrected virtual all
  p.allocation=[{id:'bad',code:'2355',sleeve:'core',action:'BUY',requested_shares:767,prior_shares:756,target_shares:1523,expires:plan.trade_date,status:'PENDING_MODEL_FILL'}];
  assert.throws(()=>settlePaperDay(copy,route,f.session,f.source,f.coverage),/virtual allocation/);
 });
+
+import {paperIntegrity} from '../../public/r1494a/guard-b/paper-integrity.mjs';
+test('current ledger acceptance rejects stale, virtual allocation and one-route corruption',()=>{
+ const c=read('public/r1494a/c26/data/forward-status.json'),p=read(dir+'paper-plan.json'),h=read(dir+'paper-history.json'),s=read(dir+'paper-continuation.json');
+ if(p.signal_date!==c.full_market_last_verified)return; // pre-publication on a newly ingested day; post-publication check is mandatory
+ const valid=paperIntegrity(c,p,h,s);assert.ok(valid.ok,JSON.stringify(valid.errors));
+ const stale=structuredClone(p);stale.trade_date='2000-01-01';assert.equal(paperIntegrity(c,stale,h,s).ok,false);
+ const bad=structuredClone(p);bad.paths[0].allocation=[{code:'2355',requested_shares:767}];assert.ok(paperIntegrity(c,bad,h,s).errors.includes('OHLC_virtual_allocation'));
+ const corrupt=structuredClone(h);corrupt.models[1].daily.at(-1).holdings[0].shares+=1;assert.ok(paperIntegrity(c,p,corrupt,s).errors.includes('OLHC_inventory'));
+});

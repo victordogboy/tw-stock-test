@@ -4,6 +4,7 @@ import {yahooBars,summarizeSession,officialClose} from '../c30/plan-live.mjs?v=2
 import {evaluatePreopen} from './preopen.mjs';
 import {buildNextSession} from './next-session.mjs';
 import {currentIntegrity} from './current-integrity.mjs';
+import {paperIntegrity} from './paper-integrity.mjs?v=20261209';
 import {openingProtection} from './core-opening-risk.mjs';
 import {buildBlockedSnapshot} from './blocked-snapshot.mjs?v=20261208-1';
 
@@ -264,10 +265,12 @@ async function guardAutoCheck(){
   if(report.model!=='Guard10-B'||report.execution_ready!==false||report.orders_published!==false||!Array.isArray(report.issues)||!Array.isArray(report.candidate_checks))throw Error('報告格式不符');
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const current=currentIntegrity(coverage,original,integer,plan,action,physical);
-  const fresh=today<=current.tradeDate;
-  el('guardAutoStatus').textContent='最新模型產出：'+(current.modelReconciled&&fresh?'日期、股數、現金與雙路徑一致':current.modelReconciled?'已過盤前有效日':'核對失敗')+'｜模型成交時序：'+(current.physicalReconciled?'已核對':'未核實')+'｜券商成交：未核實';
-  el('guardAutoDates').textContent='共用行情 '+coverage.full_market_last_verified+'｜下一交易日 '+coverage.next_exchange_trade_date+'｜最新模型 '+(current.modelReconciled?current.tradeDate:'待核對')+'｜初始接續稽核 '+report.guard_checkpoint_as_of+'（歷史，不代表最新帳本）';
-  el('guardAutoIssues').textContent=current.modelReconciled?'模型帳本已通過核對。'+(current.physicalReconciled?'模型事件順序已對帳。':current.signalDate+' 模型成交缺完整分 K 事件順序證明；')+'實際券商持股、委託與成交紀錄仍未接入；請勿把模型股數當已成交。'+(!current.physicalReconciled?' 技術原因：'+current.physicalReason:''):'最新模型問題：'+current.errors.join('、');
+  const [paper,history,continuation]=await Promise.all(['paper-plan.json','paper-history.json','paper-continuation.json'].map(p=>read(new URL('./'+p,import.meta.url)).catch(()=>null)));
+  if(gen!==guardAutoGeneration)return;
+  const daily=paperIntegrity(coverage,paper,history,continuation),fresh=today<=daily.tradeDate;
+  el('guardAutoStatus').textContent='每日整數股帳本：'+(daily.ok?(fresh?'已核對｜盤前模型可讀取':'已過盤前有效日'):'核對失敗｜禁止當成新委託')+'｜券商成交：未核實';
+  el('guardAutoDates').textContent='共用行情 '+coverage.full_market_last_verified+'｜下一交易日 '+coverage.next_exchange_trade_date+'｜整數股帳本 '+(daily.ok?daily.signalDate:'待核對');
+  el('guardAutoIssues').textContent=(daily.ok?'OHLC／OLHC 持股、現金及委託來源已核對；虛擬資金不轉成實股委託。':'整數股模型問題：'+daily.errors.join('、'))+' 原始等效模型完整稽核：'+(current.modelReconciled?'通過':'未通過（'+current.errors.join('、')+'）')+'；完整盤中成交及券商帳戶仍未驗證。';
   el('guardMinuteStatus').textContent='補件分K '+report.minute_audit.ohlc_match+'/'+report.minute_audit.sessions+' 組 OHLC一致｜'+report.minute_audit.bars+' 根｜基礎停損觸發 '+report.minute_audit.base_stop_hits+' 組｜官方價格缺 '+report.missing_official_limit_pairs+' 組、封存233檔股期觀測 '+(report.futures_observation_audit?.complete_observation_days??0)+'/10 日；動態股池仍需另驗。';
   auditTable('guardCandidateAudit',['代碼','原始觸發價','觸價','分K證據','共用來源','觸發價與來源核對'],report.candidate_checks.map(x=>[x.code,x.trigger,x.price_touched?'是':'否',x.minute_evidence?'已取得':'未取得',x.source_status==='BUY_OPEN'?'模擬開盤買入':x.source_status==='NOT_FILLED'?'未觸價':report.priority_reconciliation?.pass&&report.priority_reconciliation.rows.some(y=>y.code===x.code&&y.reason==='below_minimum_notional')?'原公式重建：低於最低委託金額':'未見委託紀錄',x.trigger_ok&&x.source_ok?'一致':'待核對']));
  }catch(e){
@@ -611,7 +614,7 @@ async function guardActionBook(){
    const [paper,history,continuation]=await Promise.all([read('./paper-plan.json'),read('./paper-history.json'),read('./paper-continuation.json')]);
    if(gen!==guardActionGen)return;
    const fresh=x=>x?.source_sha256===c.sha256_gzip&&x.trade_date===c.next_exchange_trade_date&&x.execution_ready===false&&x.orders_published===false;
-   if(today<=c.next_exchange_trade_date&&fresh(paper)&&fresh(history)&&fresh(continuation)&&paper.signal_date===c.full_market_last_verified&&history.as_of===paper.signal_date&&continuation.as_of===paper.signal_date&&paper.status==='paper_plan_ready'&&history.status==='paper_history_ready'&&['awaiting_trade_session','paper_next_plan_ready'].includes(continuation.status)){
+   if(today<=c.next_exchange_trade_date&&paperIntegrity(c,paper,history,continuation).ok){
     const route='OLHC',m=paper.paths.find(x=>x.route===route),b=history.models.find(x=>x.route===route),last=b?.daily?.at(-1);
     const same=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x-y)<.01;
     if(m&&last?.date===paper.signal_date&&same(last.cash,m.opening_cash)&&same(last.nav,m.opening_nav)&&same(last.cash+last.stock_value,last.nav)&&m.positions.length===last.holdings.length&&m.positions.every(h=>last.holdings.some(x=>x.code===h.code&&x.sleeve===h.sleeve&&x.shares===h.shares&&same(x.avg,h.avg)&&same(x.mark,h.mark)))){

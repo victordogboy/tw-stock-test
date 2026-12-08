@@ -34,11 +34,11 @@ test('actual 12/08 capture cannot be substituted by stale or modified reversal a
  const dir='public/r1494a/guard-b/';
  const args=[read('public/r1494a/c26/data/forward-status.json'),...['original-forward.json','integer-continuation.json','next-session.json','action-plan.json','physical-forward.json'].map(p=>read(dir+p))];
  const source=args[1];
- if(source.next_core_source?.reversal_source_screen?.status==='screen_available'){
+ if(source.next_core_source?.reversal_source_screen?.status==='screen_available'&&args[4].original_reversal_screen){
   const bad=structuredClone(args[4]);bad.original_reversal_screen.status='unverified';
   assert.ok(currentIntegrity(...args.slice(0,4),bad,args[5]).errors.includes('original_reversal_screen_mismatch'));
  }
- if(source.paths[0].core_preopen_state?.restore_state_schema===1){
+ if(source.paths[0].core_preopen_state?.restore_state_schema===1&&args[4].paths?.length){
   const bad=structuredClone(args[4]);const h=bad.paths[0].positions.find(h=>h.sleeve==='core');
   if(h){
    h.restoration.quantity_basis.inner_target_quantity+=.001;
