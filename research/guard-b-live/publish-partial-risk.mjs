@@ -32,5 +32,7 @@ try{
  }
 }catch(e){output={...meta,status:'blocked',reason:String(e.message)};}
 write(dir+'partial-risk.json',output);
-write(dir+'paper-plan.json',paper??{...paperMeta,status:'blocked',reason:output.reason??'partial plan not applicable'});
+// The independent daily journal owns the paper plan once a dated plan exists.
+if(!fs.existsSync(dir+'paper-plans/'+meta.signal_date+'.json')&&!fs.existsSync(dir+'paper-plans/'+meta.trade_date+'.json'))
+ write(dir+'paper-plan.json',paper??{...paperMeta,status:'blocked',reason:output.reason??'partial plan not applicable'});
 console.log(JSON.stringify({date:output.signal_date,trade:output.trade_date,status:output.status,reason:output.reason??null,execution_ready:false,orders_published:false}));
