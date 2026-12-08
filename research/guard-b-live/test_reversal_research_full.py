@@ -47,5 +47,26 @@ class ReversalResearchFullTest(unittest.TestCase):
             self.assertEqual(route['rows'][2]['holdings'],[])
             self.assertEqual(route['guard10_floor_next'],1.)
             self.assertTrue(all(d['estimated_cash']>=0 for d in route['rows']))
+            timing=route['research_reversal_timing']
+            self.assertEqual(timing['proved_model_event_days'],[ds[0]])
+            self.assertEqual(timing['unresolved_event_days'],[ds[2]])
+            self.assertFalse(timing['whole_account_intraday_verified'])
+            evidence=next(x for x in route['intraday_execution_evidence'] if x['date']==ds[0])
+            self.assertEqual(evidence['events'][0]['sleeve'],'side')
+            self.assertEqual(evidence['events'][0]['time'],0.)
+            self.assertAlmostEqual(evidence['events'][0]['price'],70.)
+            self.assertFalse(any(x['date']==ds[2] for x in route['intraday_execution_evidence']))
+
+    def test_reversal_minute_requires_exact_open_and_trade_volume(self):
+        import pandas as pd
+        from reversal_research import reversal_event_time
+        bars=pd.DataFrame([dict(minute='09:05:00',open=70.,high=75.,low=68.,close=74.,volume=1.)])
+        event=dict(source_minute=5,price=70.)
+        self.assertAlmostEqual(reversal_event_time(event,bars),5/270*3)
+        self.assertIsNone(reversal_event_time(dict(event,price=74.),bars))
+        self.assertIsNone(reversal_event_time(dict(event,source_minute=-1),bars))
+        self.assertIsNone(reversal_event_time(dict(event,source_minute=6),bars))
+        self.assertIsNone(reversal_event_time(event,bars.assign(volume=0)))
+
 
 if __name__=='__main__':unittest.main()
