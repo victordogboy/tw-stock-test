@@ -252,8 +252,11 @@ def run_model(z,source,events,limits,minutes,rules_path,*,research_original_reve
                 if (d,c) not in limits:
                     raise ValueError('paper session limit missing '+d+' '+c)
                 r,u,l=limits[d,c];j=cols[c];i=ix[d];bars=minutes[d,c]
-                opening=float(bars.iloc[0]['open']);close=float(P[i,j])
-                if not np.isfinite([opening,close,r,u,l]).all() or not l<=opening<=u or not l<=close<=u:
+                opening=float(bars.iloc[0]['open']);close=float(bars.iloc[-1]['close'])
+                # The daily matrix stores float32 marks (e.g. 32.70000076
+                # at a 32.70 limit). Use the already OHLC-verified vendor
+                # minute close, and tolerate only representation noise.
+                if abs(close-float(P[i,j]))>1e-4 or not np.isfinite([opening,close,r,u,l]).all() or not l-1e-5<=opening<=u+1e-5 or not l-1e-5<=close<=u+1e-5:
                     raise ValueError('paper session quote outside official limits '+d+' '+c)
                 quotes.append(dict(code=c,date=d,open=opening,close=close,reference=float(r),upper=float(u),lower=float(l),reference_source='FinMind TaiwanStockPriceLimit',open_source='dated_open_observation'))
             proof=next((x['events'] for x in intraday_execution_evidence if x['date']==d),None)
