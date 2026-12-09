@@ -3,13 +3,14 @@
   "model": "Guard10-B",
   "status": "stale_checkpoint_blocked",
   "anchor": "2026-11-20",
-  "market_as_of": "2026-12-08",
-  "market_next_session": "2026-12-09",
+  "market_as_of": "2026-12-09",
+  "market_next_session": "2026-12-10",
   "guard_checkpoint_as_of": "2026-12-04",
   "guard_checkpoint_trade_date": "2026-12-07",
   "missing_replay_sessions": [
     "2026-12-07",
-    "2026-12-08"
+    "2026-12-08",
+    "2026-12-09"
   ],
   "missing_calendar_dates": [],
   "minute_audit": {
