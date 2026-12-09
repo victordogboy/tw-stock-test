@@ -11,5 +11,14 @@
     "positions": [],
     "pending_exits": []
   },
-  "daily": []
+  "daily": [
+    {
+      "date": "2026-12-09",
+      "kind": "blocked_no_orders",
+      "cash": 3000000,
+      "nav": 3000000,
+      "positions": [],
+      "journal": []
+    }
+  ]
 }

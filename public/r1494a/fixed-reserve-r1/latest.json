@@ -9,12 +9,12 @@
   "strategy": "GuardB-FixedReserve-R1",
   "mode": "paper",
   "status": "BLOCKED",
-  "signal_date": "2026-12-08",
+  "signal_date": "2026-12-09",
   "sell_shares": 0,
   "buy_shares": null,
-  "trade_date": "2026-12-09",
-  "source_sha256": "e0d168eb1fb99ed08ae01f1def130f3d07f4950c9dad1f2859203afbd2fc7a47",
-  "source_plan_sha256": "c26bca530b7f43b2b14c95a0ef6608e675a20acc2c6b8ad11e6888cc0f9d9980",
+  "trade_date": "2026-12-10",
+  "source_sha256": "929aae1d2e5a05037e8fe8048f765885641fdd10c37d07786bf2215f369ce627",
+  "source_plan_sha256": "9a4e8fec549cdc5011dbce0a4202de03297529be3548b1b2c6af7d78dc5b4fef",
   "opening_sha256": "a3a3090f65e55e6fce664e388a06cf81a8e6de9a8598b8e859f844125e62ede1",
   "price_valid": 233,
   "universe_count": 233,
@@ -23,9 +23,7 @@
   "source_observations": {
     "core_buy": [],
     "core_hold": [
-      "1476",
-      "2355",
-      "5457"
+      "1476"
     ],
     "reversal_screen": false,
     "recovery": false

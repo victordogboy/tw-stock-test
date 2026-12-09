@@ -1,8 +1,8 @@
 {
   "lock_id": "A89_C30_RISK23_buffer250_partial_2019",
   "anchor": "2026-11-20",
-  "signal_date": "2026-12-08",
-  "trade_date": "2026-12-09",
+  "signal_date": "2026-12-09",
+  "trade_date": "2026-12-10",
   "replayed_dates": [
     "2026-11-23",
     "2026-11-24",
@@ -15,20 +15,21 @@
     "2026-12-03",
     "2026-12-04",
     "2026-12-07",
-    "2026-12-08"
+    "2026-12-08",
+    "2026-12-09"
   ],
   "readiness": "verified_replay",
   "no_execution_prices": true,
   "anchor_days": 1425,
-  "target": 0.042525,
+  "target": 0.19845,
   "risk": {
     "risk": true,
     "block": false,
     "active": false
   },
-  "position_count": 3,
-  "nav": 24.10772294079851,
-  "cash": 16.825554116363755,
+  "position_count": 1,
+  "nav": 23.94041540554581,
+  "cash": 22.939643806771496,
   "reversal": {
     "warning": false,
     "used": false,
@@ -54,22 +55,6 @@
       "take_mode": "strategy_exit",
       "atr_stop_enabled": true,
       "atr_stop_active": false
-    },
-    {
-      "code": "2355",
-      "sleeve": "core",
-      "standing_stop": 57.9,
-      "take_mode": "strategy_exit",
-      "atr_stop_enabled": true,
-      "atr_stop_active": false
-    },
-    {
-      "code": "5457",
-      "sleeve": "core",
-      "standing_stop": 24.5,
-      "take_mode": "strategy_exit",
-      "atr_stop_enabled": true,
-      "atr_stop_active": false
     }
   ],
   "reversal_watch": false,
@@ -79,7 +64,7 @@
       "sleeve": "core",
       "category": "SELL_OR_HOLD",
       "method": "HOLD",
-      "prior": 401.5,
+      "prior": 389.5,
       "level": null,
       "stop": 361.0,
       "take": null,
@@ -87,42 +72,6 @@
       "reason": "",
       "protection": {
         "standing_stop": 306.0,
-        "take_mode": "strategy_exit",
-        "atr_stop_enabled": true,
-        "atr_stop_active": false
-      }
-    },
-    {
-      "code": "2355",
-      "sleeve": "core",
-      "category": "SELL_OR_HOLD",
-      "method": "HOLD",
-      "prior": 67.5999984741211,
-      "level": null,
-      "stop": 69.0,
-      "take": null,
-      "fallback": "CONTINUE_HOLDING",
-      "reason": "",
-      "protection": {
-        "standing_stop": 57.9,
-        "take_mode": "strategy_exit",
-        "atr_stop_enabled": true,
-        "atr_stop_active": false
-      }
-    },
-    {
-      "code": "5457",
-      "sleeve": "core",
-      "category": "SELL_OR_HOLD",
-      "method": "HOLD",
-      "prior": 30.799999237060547,
-      "level": null,
-      "stop": 29.4,
-      "take": null,
-      "fallback": "CONTINUE_HOLDING",
-      "reason": "",
-      "protection": {
-        "standing_stop": 24.5,
         "take_mode": "strategy_exit",
         "atr_stop_enabled": true,
         "atr_stop_active": false
@@ -413,6 +362,28 @@
         }
       ],
       "benchmark": 2.601379685019085
+    },
+    {
+      "date": "2026-12-09",
+      "nav": 23.94041540554581,
+      "cash": 22.939643806771496,
+      "core": 1.0007715987743147,
+      "side": 0.0,
+      "coreCount": 1,
+      "sideCount": 0,
+      "target": 0.042525,
+      "holdings": [
+        {
+          "code": "1476",
+          "sleeve": "core",
+          "q": 0.0025693750931304613,
+          "entry": 392.55958,
+          "p": 389.5,
+          "start": "2026-12-02",
+          "last": "2026-12-02"
+        }
+      ],
+      "benchmark": 2.578452566319588
     }
   ],
   "orders": [
@@ -505,39 +476,64 @@
       "realized": null,
       "reason": "topup",
       "filled": true
+    },
+    {
+      "date": "2026-12-09",
+      "signal": "2026-12-08",
+      "code": "5457",
+      "side": "SELL",
+      "sleeve": "core",
+      "type": "MARKET_OPEN",
+      "level": null,
+      "price": 30.35,
+      "quantity": 0.0460176033395365,
+      "notional": 1.396634261354934,
+      "realized": 0.8048931397291792,
+      "reason": "portfolio_reduce",
+      "filled": true
+    },
+    {
+      "date": "2026-12-09",
+      "signal": "2026-12-08",
+      "code": "2355",
+      "side": "SELL",
+      "sleeve": "core",
+      "type": "MARKET_OPEN",
+      "level": null,
+      "price": 66.0,
+      "quantity": 0.0408457715530563,
+      "notional": 2.695820922501717,
+      "realized": -11.178006333963651,
+      "reason": "portfolio_reduce",
+      "filled": true
+    },
+    {
+      "date": "2026-12-09",
+      "signal": "2026-12-08",
+      "code": "1476",
+      "side": "SELL",
+      "sleeve": "core",
+      "type": "MARKET_OPEN",
+      "level": null,
+      "price": 397.0,
+      "quantity": 0.0051607683241167,
+      "notional": 2.0488250246743616,
+      "realized": 1.1311454938891077,
+      "reason": "portfolio_reduce",
+      "filled": true
     }
   ],
   "holdings": [
     {
       "variant": "[[[\"liquidity\",0.0,5,5,0.015,\"full\",0.034375,24,0.125,false,1.15,0.75],\"market_down\",20,0.35,0.35,0.0,0.0],\"original\",0.55,0.9,0.5,0.1,0.0,0.0]",
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "code": "1476",
-      "core_value": 3.1036525820247673,
+      "core_value": 1.0007715987743147,
       "side_value": 0.0,
-      "nav": 24.10772294079851,
-      "cash": 16.825554116363755,
-      "price": 401.5
-    },
-    {
-      "variant": "[[[\"liquidity\",0.0,5,5,0.015,\"full\",0.034375,24,0.125,false,1.15,0.75],\"market_down\",20,0.35,0.35,0.0,0.0],\"original\",0.55,0.9,0.5,0.1,0.0,0.0]",
-      "date": "2026-12-08",
-      "code": "2355",
-      "core_value": 2.761174094660906,
-      "side_value": 0.0,
-      "nav": 24.10772294079851,
-      "cash": 16.825554116363755,
-      "price": 67.5999984741211
-    },
-    {
-      "variant": "[[[\"liquidity\",0.0,5,5,0.015,\"full\",0.034375,24,0.125,false,1.15,0.75],\"market_down\",20,0.35,0.35,0.0,0.0],\"original\",0.55,0.9,0.5,0.1,0.0,0.0]",
-      "date": "2026-12-08",
-      "code": "5457",
-      "core_value": 1.4173421477490804,
-      "side_value": 0.0,
-      "nav": 24.10772294079851,
-      "cash": 16.825554116363755,
-      "price": 30.799999237060547
+      "nav": 23.94041540554581,
+      "cash": 22.939643806771496,
+      "price": 389.5
     }
   ],
-  "recorded_at": "2026-12-08T12:45:38.961007+00:00"
+  "recorded_at": "2026-12-09T14:00:20.603676+00:00"
 }
