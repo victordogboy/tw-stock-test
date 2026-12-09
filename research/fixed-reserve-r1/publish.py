@@ -83,12 +83,13 @@ def status(coverage, source, opening, account_current, before_open):
             "recovery": source["recovery_signal"]["accepted"],
         }
     preopen = None
-    if (before_open and complete and matches and flat and opening["effective_trade_date"] == trade
-            and source.get("no_new_entry_signal") is True and observed
+    if (before_open and complete and matches and flat and opening["effective_trade_date"] <= trade
+            and source.get("no_new_entry_signal") is True
+            and source.get("original_reversal_watch") is False and observed
             and not observed["core_buy"] and observed["reversal_screen"] is False
             and observed["recovery"] is False
             and all(r.get("method") == "HOLD" for r in source["core_source_candidates"])
-            and len(source.get("paths", [])) == 2
+            and {p.get("route") for p in source.get("paths", [])} == {"OHLC", "OLHC"}
             and all(p.get("core_pending") == {} and p.get("recovery_candidates") == [] for p in source["paths"])):
         preopen = dict(scope="confirmed_standing_orders_at_open", buy_orders=[], sell_orders=[],
                        paper_fills_before_open=[], initial_capital=opening["cash"])

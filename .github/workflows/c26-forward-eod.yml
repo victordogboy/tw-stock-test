@@ -359,6 +359,11 @@ jobs:
                 echo '::warning::Guard B conditional plan validation failed; other models are not rolled back.'
               fi
             fi
+            if python3 research/fixed-reserve-r1/publish.py; then
+              git add public/r1494a/fixed-reserve-r1/latest.json public/r1494a/fixed-reserve-r1/ledger.json public/r1494a/fixed-reserve-r1/sessions
+            else
+              echo '::warning::R1 publication failed; shared data publication continues.'
+            fi
             if git diff --cached --quiet; then exit 0; fi
             git commit -m "Update C26 source and audited model (replay: $MODEL_OUTCOME)"
             if git push origin HEAD:main; then exit 0; fi

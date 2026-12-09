@@ -8,7 +8,7 @@ on:
       - 'research/fixed-reserve-r1/**'
       - '.github/workflows/guard-b-partial-publication.yml'
   workflow_run:
-    workflows: ["Guard B continuation audit"]
+    workflows: ["Guard B continuation audit", "C26 automatic original-engine replay and next-session plan"]
     types: [completed]
     branches: [main]
   schedule:
