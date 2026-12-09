@@ -1,0 +1,11 @@
+[
+  {
+    "date": "2026-12-09",
+    "scope": "paper_orders_issued",
+    "buy_orders": [],
+    "sell_orders": [],
+    "fills": [],
+    "reason": "開盤無掛單，盤中模擬委託暫停；收盤行情重播待補。",
+    "issued_order_revisions": 3
+  }
+]
