@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "scope": "continuous_frozen_target_next_open_execution_stress_test",
+  "archive": "GuardB_Master_Archive_V2_20261207.zip",
+  "period": [
+    "2016-11-21",
+    "2026-11-20"
+  ],
+  "sessions_per_route": 2437,
+  "target_reconstruction": {
+    "route_count": 2,
+    "exposure_match_days_per_route": 2437,
+    "max_abs_source_stock_value_error_normalized": 9.947598300641403e-12,
+    "stock_days_per_route": 1593,
+    "recovery_days_per_route": 70,
+    "max_positions": 8,
+    "qualification": "Recovery identity inferred from original C31 overlap order stream; aggregate match is not independent individual-fill verification. Original Guard B side fitted episodes retained."
+  },
+  "results": [
+    {
+      "mode": "daily_target_open",
+      "OHLC": {
+        "return_pct": 8613.253048545894,
+        "mdd_pct": -17.459862811252613,
+        "orders": 7407,
+        "slot_blocks": 1
+      },
+      "OLHC": {
+        "return_pct": 8571.91981397493,
+        "mdd_pct": -17.458197551018962,
+        "orders": 7404,
+        "slot_blocks": 1
+      }
+    },
+    {
+      "mode": "changed_source_quantity_open",
+      "OHLC": {
+        "return_pct": 7185.894967666723,
+        "mdd_pct": -16.16226984380963,
+        "orders": 3070,
+        "slot_blocks": 247
+      },
+      "OLHC": {
+        "return_pct": 7144.494144305291,
+        "mdd_pct": -16.162685950543597,
+        "orders": 3072,
+        "slot_blocks": 249
+      }
+    },
+    {
+      "mode": "changed_with_exit_retry",
+      "OHLC": {
+        "return_pct": 8979.688969257822,
+        "mdd_pct": -17.529102230925275,
+        "orders": 3110,
+        "slot_blocks": 1
+      },
+      "OLHC": {
+        "return_pct": 8936.724134984152,
+        "mdd_pct": -17.528927267746187,
+        "orders": 3113,
+        "slot_blocks": 1
+      }
+    },
+    {
+      "mode": "changed_with_reduction_retry",
+      "OHLC": {
+        "return_pct": 8844.339031171243,
+        "mdd_pct": -17.469726130478758,
+        "orders": 4665,
+        "slot_blocks": 1
+      },
+      "OLHC": {
+        "return_pct": 8801.86157957898,
+        "mdd_pct": -17.46782552090854,
+        "orders": 4673,
+        "slot_blocks": 1
+      }
+    }
+  ],
+  "max_abs_cash_plus_stock_minus_nav_twd": 5.960464477539063e-8,
+  "limitations": [
+    "All source close targets applied next open, including normal intraday core and reversal fills: not isolated allocation delay.",
+    "No independent signal generation, actual odd-lot matching or volume evidence.",
+    "Reference price gap trades blocked; no verified dividend or split entitlement credited.",
+    "No new exposure beyond eight names; close weights can drift above 30% (three days per route/mode).",
+    "No candidate meets 9000% and 15% drawdown simultaneously."
+  ],
+  "execution_ready": false,
+  "orders_published": false,
+  "production_policy_changed": false,
+  "next_required": "Preserve original core, reversal and recovery event timing; execute only outer allocation changes through separate causal order lifecycle; reconcile corporate actions."
+}

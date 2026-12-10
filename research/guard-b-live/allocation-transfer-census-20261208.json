@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "scope": "read_only_historical_outer_transfer_census_and_synthetic_execution_tests",
+  "archive": "GuardB_Master_Archive_V2_20261207.zip",
+  "historical_period": {
+    "start": "2016-11-21",
+    "end": "2026-11-20",
+    "sessions": 2437
+  },
+  "criteria": {
+    "transfer": "abs(transfer)>1e-10",
+    "active_exposed_transfer": "transfer and gate==1 and exposure>1e-10",
+    "note": "Exposure-filtered transfer days are review candidates, not independently proven missing stock orders."
+  },
+  "historical_routes": [
+    {
+      "route": "OHLC",
+      "archive_member": "04_BACKTEST/original/03_Guard_10B/OHLC_daily.csv",
+      "transfer_days": 328,
+      "active_exposed_transfer_days": 182,
+      "increase": 95,
+      "decrease": 87,
+      "max_abs_transfer_times_exposure_over_close_nav": 0.19909173180146833,
+      "active_exposed_transfer_days_by_year": {
+        "2017": 3,
+        "2018": 4,
+        "2019": 4,
+        "2020": 19,
+        "2021": 32,
+        "2022": 29,
+        "2023": 6,
+        "2024": 16,
+        "2025": 15,
+        "2026": 54
+      }
+    },
+    {
+      "route": "OLHC",
+      "archive_member": "04_BACKTEST/original/03_Guard_10B/OLHC_daily.csv",
+      "transfer_days": 328,
+      "active_exposed_transfer_days": 182,
+      "increase": 95,
+      "decrease": 87,
+      "max_abs_transfer_times_exposure_over_close_nav": 0.19909173180146833,
+      "active_exposed_transfer_days_by_year": {
+        "2017": 3,
+        "2018": 4,
+        "2019": 4,
+        "2020": 19,
+        "2021": 32,
+        "2022": 29,
+        "2023": 6,
+        "2024": 16,
+        "2025": 15,
+        "2026": 54
+      }
+    }
+  ],
+  "forward_inventory_check": {
+    "source": "public/r1494a/guard-b/original-forward.json",
+    "source_sha256": "b3fe79f3b0d8c1efea23815813829261330b3252dea2b03f26868b1c7c52245b",
+    "sessions": 12,
+    "adjacent_sessions_checked": 11,
+    "unexplained_core_quantity_changes": [
+      "2026-12-08"
+    ],
+    "routes": [
+      "OHLC",
+      "OLHC"
+    ]
+  },
+  "synthetic_execution_tests": {
+    "routes": [
+      "OHLC",
+      "OLHC"
+    ],
+    "dates": [
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11"
+    ],
+    "first": {
+      "cash": 1274244.264638959,
+      "nav": 3022376.760568677,
+      "fee": 235.94205057250974
+    },
+    "second": {
+      "cash": 1272300.322582683,
+      "nav": 3022256.617969951,
+      "events": [
+        {
+          "code": "2355",
+          "action": "SELL",
+          "shares": 0,
+          "reason": "limit_down_blocked"
+        },
+        {
+          "code": "1476",
+          "action": "SELL",
+          "shares": 50,
+          "reason": "partial_liquidity"
+        },
+        {
+          "code": "5457",
+          "action": "BUY",
+          "shares": 711,
+          "reason": "simulated_complete"
+        }
+      ]
+    },
+    "third": {
+      "cash": 1432359.3075520585,
+      "nav": 3021544.80526324
+    },
+    "checks": [
+      "nonnegative cash",
+      "30% new-buy weight cap",
+      "sell first",
+      "limit-down blocked",
+      "partial fills",
+      "stale quantity rejected",
+      "duplicate session rejected"
+    ],
+    "note": "All future dates and quotes are hypothetical scenario inputs. This is not the actual strategy or a historical performance result."
+  },
+  "execution_ready": false,
+  "orders_published": false,
+  "production_policy_changed": false,
+  "limitations": [
+    "No per-stock historical causal execution replay in this census.",
+    "Research engine supports reallocation of existing core positions only, not new core/recovery/reversal signals.",
+    "The next-session match, sell-first and noncarry rules are research assumptions; no production timing policy approved."
+  ]
+}

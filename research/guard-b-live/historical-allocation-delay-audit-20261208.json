@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "scope": "historical_frozen_transfer_delay_proxy_and_isolated_core_open_execution",
+  "archive": "GuardB_Master_Archive_V2_20261207.zip",
+  "sessions": 2437,
+  "corrected_census": {
+    "all_transfer_days": 328,
+    "combined_exposure_days": 182,
+    "recovery_only_days": 1,
+    "inner_stock_exposed_days": 181,
+    "increase": 94,
+    "decrease": 87
+  },
+  "historical_proxy": {
+    "OHLC": {
+      "baseline_pct": 10546.883520792,
+      "baseline_mdd_pct": -12.965916182631275,
+      "stock_exposed_delay_pct": 9908.874331868978,
+      "stock_exposed_delay_mdd_pct": -14.091764815388853,
+      "all_delay_pct": 9872.468917274324,
+      "all_delay_mdd_pct": -14.145141873035072
+    },
+    "OLHC": {
+      "baseline_pct": 10535.168033385109,
+      "baseline_mdd_pct": -12.96591618263122,
+      "stock_exposed_delay_pct": 9897.53472993768,
+      "stock_exposed_delay_mdd_pct": -14.091764815388785,
+      "all_delay_pct": 9861.170559587503,
+      "all_delay_mdd_pct": -14.145141873034984
+    }
+  },
+  "data_coverage": {
+    "unique_core_stock_days": 957,
+    "archive_open_initially_missing": 717,
+    "matrix_open_available": 957,
+    "matrix_signal_mark_matches": 957,
+    "matrix_next_mark_matches": 957,
+    "matrix_open_matches_known": 957,
+    "limits_available": 957,
+    "ohlc_and_limit_ready": 954,
+    "reference_gap_cases": [
+      [
+        "2021-06-08",
+        "2347"
+      ],
+      [
+        "2021-07-19",
+        "1802"
+      ],
+      [
+        "2026-08-13",
+        "3008"
+      ]
+    ]
+  },
+  "isolated_replay": {
+    "events_per_route": 171,
+    "excluded_original_side_days": 7,
+    "excluded_reference_gap_days": 3,
+    "OHLC": {
+      "order_rows": 931,
+      "limit_up_buy_blocks": 6,
+      "limit_down_sell_blocks": 2,
+      "fees_sum_over_daily_nav_pct": 5.447957570408682
+    },
+    "OLHC": {
+      "order_rows": 932,
+      "limit_up_buy_blocks": 6,
+      "limit_down_sell_blocks": 2,
+      "fees_sum_over_daily_nav_pct": 5.453756648975129
+    }
+  },
+  "source_members": [
+    "04_BACKTEST/original/03_Guard_10B/{route}_daily.csv",
+    "C31_AlphaCapital_V1_Frozen_20261206.zip::C30_LIMIT_LOCK_20261128/inputs/A89_C30_STAGE10_EARLY_VALIDATION_20261122.zip::c30_early_validation/features.npz",
+    "C31_AlphaCapital_V1_Frozen_20261206.zip::inputs/BacktestDB_v1_20261122_price_limits.zip",
+    "01_ENGINE/ratio175_recovered/capture/original_stock_holdings.csv"
+  ],
+  "limitations": [
+    "Delay sensitivity perturbs frozen daily return, not self-financing portfolio replay.",
+    "Isolated events start from frozen source inventory; no chained cash/account or subsequent signal feedback.",
+    "Regular-session open is only a proxy for odd-lot fills.",
+    "No actual odd-lot match evidence, no production policy promotion."
+  ],
+  "execution_ready": false,
+  "orders_published": false,
+  "production_policy_changed": false
+}
