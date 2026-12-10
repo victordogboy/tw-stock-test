@@ -178,6 +178,11 @@ def run_original(bundle, trade_date):
                     # never an asserted execution price.
                     ref = float(level) if numeric(level) is not None and level > 0 else float(g['P'][sig,j])
                     ap = max(.005, min(.25, float(g['atr'][sig,j])))
+                    # Use the actual engine trigger, not the fixed-break_atr plan logger.
+                    if method == 'BUY_STOP_BREAKOUT':
+                        ref = float(g['tick_up'](
+                            float(g['P'][sig,j])*(1+float(g['BUY_LEVEL'][sig,j])*ap)))
+                        info['execution_trigger'] = numeric(ref)
                     info.update(reference_fill=ref,
                                 reference_kind='planned_level' if numeric(level) is not None and level > 0 else 'prior_close_scenario',
                                 atr_ratio=ap, atr_multiple=float(cfg.get('stop_atr', 2.8)),
@@ -185,11 +190,6 @@ def run_original(bundle, trade_date):
                                     'core', float(g['P'][sig,j]), ref, float(g['atr'][sig,j]),
                                     float(g['EMA20'][sig,j]), float(g['RS5'][sig,j]),
                                     float(f['z87_peak'][j]), 0., bool(g['Z85_RISK'][t]), True, t, j)))
-                    if method == 'BUY_STOP_BREAKOUT':
-                        # Plan logger uses fixed break_atr; execution uses BUY_LEVEL.
-                        # Export both to expose any disagreement without altering frozen rows.
-                        info['execution_trigger'] = numeric(g['tick_up'](
-                            float(g['P'][sig,j])*(1+float(g['BUY_LEVEL'][sig,j])*ap)))
                     if cfg.get('protect'):
                         active = not g['STOP_MODE'] or bool(g['stop_gate'](
                             sig, j, 0, float(g['P'][sig,j])/(ref*(1+g['BUY_COST']))-1))
