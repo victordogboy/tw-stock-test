@@ -185,10 +185,17 @@ async function guardBAuditDataRoute(request, upstreamFetch=fetch) {
  const daily=new Set(['TaiwanFuturesDaily','TaiwanStockPrice','TaiwanStockPriceAdj','TaiwanStockInstitutionalInvestorsBuySellWide']);
  const settlement=ds==='TaiwanFuturesFinalSettlementPrice';
  const coreLong=ds==='TaiwanStockInstitutionalInvestorsBuySell';
- if(!globals.has(ds)&&!daily.has(ds)&&!settlement&&!coreLong&&ds!=='TaiwanStockPriceLimit')return reply(400,{status:400,error:'dataset_not_allowed'});
+ if(!globals.has(ds)&&!daily.has(ds)&&!settlement&&!coreLong&&ds!=='TaiwanStockPriceLimit'&&ds!=='TaiwanStockDividendResult')return reply(400,{status:400,error:'dataset_not_allowed'});
  const code=u.searchParams.get('data_id');
  const pool=new Set('1101,1102,1210,1216,1301,1303,1312,1314,1319,1326,1402,1440,1476,1477,1503,1504,1513,1536,1560,1565,1590,1605,1609,1717,1718,1722,1795,1802,1904,1905,1907,1909,2002,2006,2027,2049,2059,2105,2201,2231,2301,2303,2308,2312,2313,2317,2323,2324,2327,2328,2330,2331,2332,2337,2338,2340,2344,2345,2347,2352,2353,2354,2355,2356,2357,2360,2368,2371,2376,2377,2379,2382,2383,2385,2388,2392,2393,2401,2404,2408,2409,2412,2439,2441,2449,2454,2455,2457,2458,2474,2481,2485,2486,2489,2492,2498,2515,2520,2542,2548,2603,2605,2606,2609,2610,2615,2618,2633,2634,2801,2834,2880,2881,2882,2883,2884,2885,2886,2887,2890,2891,2892,2913,2915,3005,3006,3008,3017,3019,3034,3035,3036,3037,3042,3044,3045,3078,3081,3105,3152,3189,3211,3227,3231,3260,3264,3293,3324,3374,3376,3380,3406,3443,3481,3529,3532,3533,3552,3653,3661,3673,3680,3691,3702,3706,3711,3714,4123,4128,4162,4736,4743,4904,4919,4938,4958,5009,5269,5274,5347,5388,5425,5457,5483,5534,5871,5880,5904,6005,6116,6121,6139,6147,6153,6173,6176,6182,6188,6213,6239,6245,6257,6269,6271,6274,6278,6279,6282,6285,6414,6443,6488,6510,6547,6669,6770,8039,8044,8046,8069,8086,8112,8150,8163,8299,8358,8436,9904,9914,9938,9939,9945,9958'.split(','));
  const byStock=!!code;
+ const p26LimitCodes=new Set(["1569","1709","1714","2030","2221","2302","2305","2413","2426","2466","2472","2478","2483","3022","3026","3055","3090","3135","3163","3167","3234","3441","3455","3491","3498","3576","3605","4542","4764","4908","4971","4973","5291","5314","5328","5351","5386","5475","5498","6163","6187","6207","6217","6226","6265","6426","6446","6451","6515","6538","6588","6617","6672","6683","6715","6727","6830","6831","6834","6861","6933","6949","6957","7610","7717","7728","7734","7751","8027","8042","8043","8110","8227","8261","8454","9921"]);
+ const p26Dates=new Set(["2026-11-23","2026-11-24","2026-11-25","2026-11-26","2026-11-27","2026-11-30","2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-07","2026-12-08","2026-12-09","2026-12-10"]);
+ const p26EventDates=new Set(["2026-05-25","2026-06-22","2026-07-02","2026-07-09","2026-07-13","2026-11-23","2026-11-24","2026-11-25","2026-11-26","2026-11-27","2026-11-30","2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-07","2026-12-08","2026-12-09","2026-12-10"]);
+ const p26Limit=byStock&&ds==='TaiwanStockPriceLimit'&&p26LimitCodes.has(code)&&start==='2026-01-01'&&end==='2026-11-20';
+ const p26Market=!byStock&&start===end&&p26Dates.has(start)&&['TaiwanStockPrice','TaiwanStockPriceLimit'].includes(ds);
+ const p26Dividend=!byStock&&ds==='TaiwanStockDividendResult'&&start===end&&p26EventDates.has(start);
+ if(ds==='TaiwanStockDividendResult'&&!p26Dividend)return reply(400,{status:400,error:'invalid_p26_event_scope'});
  if(coreWide&&(byStock||start!==end||start<'2015-12-21'||end>'2026-11-20'))return reply(400,{status:400,error:'invalid_core_chip_scope'});
  const cashGroups=[["2022-09-07","2022-09-07",["2603"]],["2018-10-31","2019-01-03",["8489","2375"]],["2020-03-17","2020-05-22",["6523","5227","6558"]],["2022-06-30","2022-09-01",["1453","3675","3228","4968"]],["2025-04-01","2025-06-09",["2314","6515","3466","3379"]]];
  const cashReplay=byStock&&['TaiwanStockPriceLimit','TaiwanStockPriceAdj'].includes(ds)&&cashGroups.some(([a,b,codes])=>a===start&&b===end&&codes.includes(code));
@@ -199,13 +206,13 @@ async function guardBAuditDataRoute(request, upstreamFetch=fetch) {
  const r1LimitPairs=new Set(["1201-2017","1304-2016","1304-2017","1304-2018","1532-2016","1532-2017","1702-2017","1702-2021","1704-2016","1704-2017","1704-2018","1704-2019","1707-2017","1707-2018","1707-2020","1707-2022","1707-2023","1711-2017","1789-2017","2014-2022","2014-2023","2014-2024","2014-2025","2014-2026","2062-2017","2311-2017","2311-2018","2323-2019","2325-2016","2325-2017","2325-2018","2327-2025","2340-2017","2340-2019","2352-2025","2404-2018","2406-2016","2406-2017","2448-2016","2448-2017","2448-2018","2448-2019","2448-2020","2489-2021","2545-2016","2545-2017","2823-2016","2823-2017","2823-2018","2823-2019","2823-2020","2823-2021","2888-2016","2888-2017","2888-2018","2888-2019","2888-2020","2888-2021","2888-2022","2888-2023","2888-2024","2888-2025","3022-2017","3060-2017","3454-2017","3514-2017","3514-2018","3561-2017","3561-2018","3576-2017","3576-2019","3698-2017","3698-2018","3698-2019","3698-2020","4105-2017","4105-2018","4960-2016","4960-2017","4960-2018","4960-2019","5349-2017","5349-2018","5349-2019","5349-2020","5371-2017","5371-2018","5371-2019","5371-2020","5371-2021","5371-2022","5371-2023","5371-2024","5371-2025","5371-2026","5478-2017","5478-2018","6121-2017","6214-2016","6214-2017","6214-2019","6214-2020","6244-2017","6244-2018","6244-2019","6271-2020","6462-2020","6462-2021","6462-2022","6462-2023","8942-2017","8942-2018","8942-2021","9945-2018"]);
  const r1Limit=byStock&&ds==='TaiwanStockPriceLimit'&&r1LimitPairs.has(code+'-'+r1Year)&&start===r1Year+'-01-01'&&end===(r1Year==='2026'?'2026-11-20':r1Year+'-12-31');
  const originalWarmup=byStock&&ds==='TaiwanStockPrice'&&pool.has(code)&&start==='2025-11-01'&&end==='2026-12-04';
- if((byStock&&!cashReplay&&!originalWarmup&&!r1Feature&&!r1Limit)||(!byStock&&ds==='TaiwanStockPriceLimit'))return reply(400,{status:400,error:'invalid_stock_scope'});
+ if((byStock&&!cashReplay&&!originalWarmup&&!r1Feature&&!r1Limit&&!p26Limit)||(!byStock&&ds==='TaiwanStockPriceLimit'&&!p26Market))return reply(400,{status:400,error:'invalid_stock_scope'});
  const q=new URLSearchParams({dataset:ds});if(byStock)q.set('data_id',code);
  const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
  if(globals.has(ds)){
   if(start||end)return reply(400,{status:400,error:'unexpected_dates'});
  }else{
-  if(!validDate(start)||!validDate(end)||start<'2015-01-01'||end>'2026-12-04'||start>end||
+  if(!validDate(start)||!validDate(end)||start<'2015-01-01'||(end>'2026-12-04'&&!p26Market&&!p26Dividend)||start>end||
      (daily.has(ds)&&!byStock&&start!==end)||(settlement&&start.slice(0,7)!==end.slice(0,7)))return reply(400,{status:400,error:'invalid_date_range'});
   q.set('start_date',start);q.set('end_date',end);
  }
@@ -237,12 +244,14 @@ async function guardBAuditDataRoute(request, upstreamFetch=fetch) {
   if(new Set(data.map(r=>String(r.stock_id))).size!==data.length)return reply(422,{status:422,error:'duplicate_stock_rows',upstream_rows,received_rows:data.length});
   return reply(200,{status:200,source:'FinMind',dataset:ds,data_id:null,start_date:start,end_date:end,rows:data.length,upstream_rows,scope:'four_digit_candidates_only_not_verified_listing_or_full_coverage',data});
  }
- const required=coreLong?['date','stock_id','name','buy','sell']:ds==='TaiwanStockTradingDate'?['date']:ds==='TaiwanFutOptDailyInfo'?['code','type','name']:ds==='TaiwanFuturesDaily'?['date','futures_id','contract_date','volume','open_interest']:settlement?['date','futures_id','underlying_code','contract_month']:ds==='TaiwanStockPriceLimit'?['date','stock_id','reference_price','limit_up','limit_down']:['date','stock_id','close','max','min','Trading_Volume','Trading_money'];
+ const required=p26Dividend?['date','stock_id','before_price','after_price','stock_and_cache_dividend','stock_or_cache_dividend','reference_price']:coreLong?['date','stock_id','name','buy','sell']:ds==='TaiwanStockTradingDate'?['date']:ds==='TaiwanFutOptDailyInfo'?['code','type','name']:ds==='TaiwanFuturesDaily'?['date','futures_id','contract_date','volume','open_interest']:settlement?['date','futures_id','underlying_code','contract_month']:ds==='TaiwanStockPriceLimit'?['date','stock_id','reference_price','limit_up','limit_down']:['date','stock_id','close','max','min','Trading_Volume','Trading_money'];
  if(raw.data.some(row=>!row||required.some(k=>!Object.hasOwn(row,k))))return reply(422,{status:422,error:'missing_required_columns',required});
  if(!globals.has(ds)&&raw.data.some(r=>!validDate(r.date)||r.date<start||r.date>end))return reply(422,{status:422,error:'date_scope_mismatch'});
  if(coreLong&&raw.data.some(r=>typeof r.name!=='string'||!r.name.trim()||['buy','sell'].some(k=>r[k]===null||r[k]===''||!Number.isFinite(Number(r[k]))||Number(r[k])<0)))return reply(422,{status:422,error:'invalid_institutional_values'});
  if(ds==='TaiwanFuturesDaily'&&new Set(raw.data.map(r=>r.futures_id)).size<2)return reply(422,{status:422,error:'not_all_market_evidence'});
  if(byStock&&raw.data.some(r=>String(r.stock_id)!==code))return reply(422,{status:422,error:'stock_scope_mismatch'});
- if(!byStock&&['TaiwanStockPrice','TaiwanStockPriceAdj'].includes(ds)&&new Set(raw.data.filter(r=>/^\d{4}$/.test(String(r.stock_id))).map(r=>r.stock_id)).size<500)return reply(422,{status:422,error:'market_coverage_needs_review'});
+ if(!byStock&&(['TaiwanStockPrice','TaiwanStockPriceAdj'].includes(ds)||(p26Market&&ds==='TaiwanStockPriceLimit'))&&new Set(raw.data.filter(r=>/^\d{4}$/.test(String(r.stock_id))).map(r=>r.stock_id)).size<500)return reply(422,{status:422,error:'market_coverage_needs_review'});
+ if((p26Market||p26Limit)&&new Set(raw.data.map(r=>r.date+'|'+String(r.stock_id))).size!==raw.data.length)return reply(422,{status:422,error:'duplicate_p26_rows'});
+ if(p26Market&&ds==='TaiwanStockPrice'&&raw.data.some(r=>!Object.hasOwn(r,'open')||!Object.hasOwn(r,'spread')))return reply(422,{status:422,error:'p26_missing_open_or_spread'});
  return reply(200,{status:200,source:'FinMind',dataset:ds,data_id:code,start_date:start,end_date:end,rows:raw.data.length,data:raw.data});
 }
