@@ -196,7 +196,8 @@ async function guardBAuditDataRoute(request, upstreamFetch=fetch) {
  const p26Market=!byStock&&start===end&&p26Dates.has(start)&&['TaiwanStockPrice','TaiwanStockPriceLimit'].includes(ds);
  const p26Dividend=!byStock&&ds==='TaiwanStockDividendResult'&&start===end&&p26EventDates.has(start);
  if(ds==='TaiwanStockDividendResult'&&!p26Dividend)return reply(400,{status:400,error:'invalid_p26_event_scope'});
- if(coreWide&&(byStock||start!==end||start<'2015-12-21'||end>'2026-11-20'))return reply(400,{status:400,error:'invalid_core_chip_scope'});
+ const r1RecentChip=coreWide&&!byStock&&start===end&&p26Dates.has(start);
+ if(coreWide&&(byStock||start!==end||start<'2015-12-21'||(end>'2026-11-20'&&!r1RecentChip)))return reply(400,{status:400,error:'invalid_core_chip_scope'});
  const cashGroups=[["2022-09-07","2022-09-07",["2603"]],["2018-10-31","2019-01-03",["8489","2375"]],["2020-03-17","2020-05-22",["6523","5227","6558"]],["2022-06-30","2022-09-01",["1453","3675","3228","4968"]],["2025-04-01","2025-06-09",["2314","6515","3466","3379"]]];
  const cashReplay=byStock&&['TaiwanStockPriceLimit','TaiwanStockPriceAdj'].includes(ds)&&cashGroups.some(([a,b,codes])=>a===start&&b===end&&codes.includes(code));
  const r1FeaturePairs=new Set(["1201-2017","1304-2016","1304-2017","1304-2018","1532-2016","1532-2017","1702-2017","1702-2021","1704-2016","1704-2017","1704-2018","1704-2019","1707-2017","1707-2018","1707-2020","1707-2022","1707-2023","1711-2017","1789-2017","2014-2022","2014-2023","2014-2024","2014-2025","2014-2026","2062-2017","2311-2017","2311-2018","2325-2016","2325-2017","2325-2018","2406-2016","2406-2017","2448-2016","2448-2017","2448-2018","2448-2019","2448-2020","2545-2016","2545-2017","2823-2016","2823-2017","2823-2018","2823-2019","2823-2020","2823-2021","2888-2016","2888-2017","2888-2018","2888-2019","2888-2020","2888-2021","2888-2022","2888-2023","2888-2024","2888-2025","3022-2017","3060-2017","3454-2017","3514-2017","3514-2018","3561-2017","3561-2018","3576-2017","3576-2019","3698-2017","3698-2018","3698-2019","3698-2020","4105-2017","4105-2018","4960-2016","4960-2017","4960-2018","4960-2019","5349-2017","5349-2018","5349-2019","5349-2020","5371-2017","5371-2018","5371-2019","5371-2020","5371-2021","5371-2022","5371-2023","5371-2024","5371-2025","5371-2026","5478-2017","5478-2018","6214-2016","6214-2017","6214-2019","6214-2020","6244-2017","6244-2018","6244-2019","6462-2020","6462-2021","6462-2022","6462-2023","8942-2017","8942-2018","8942-2021"]);
@@ -212,7 +213,7 @@ async function guardBAuditDataRoute(request, upstreamFetch=fetch) {
  if(globals.has(ds)){
   if(start||end)return reply(400,{status:400,error:'unexpected_dates'});
  }else{
-  if(!validDate(start)||!validDate(end)||start<'2015-01-01'||(end>'2026-12-04'&&!p26Market&&!p26Dividend)||start>end||
+  if(!validDate(start)||!validDate(end)||start<'2015-01-01'||(end>'2026-12-04'&&!p26Market&&!p26Dividend&&!r1RecentChip)||start>end||
      (daily.has(ds)&&!byStock&&start!==end)||(settlement&&start.slice(0,7)!==end.slice(0,7)))return reply(400,{status:400,error:'invalid_date_range'});
   q.set('start_date',start);q.set('end_date',end);
  }
