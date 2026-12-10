@@ -1,6 +1,6 @@
 {
-  "checked_at": "2026-12-08T18:18:31.040Z",
-  "commit": "cc62fcfed4622696cae39aa3902affdfba2656f4",
+  "checked_at": "2026-12-10T13:20:50.035Z",
+  "commit": "94d91efed6b75ec0deca06eb0a178b65c5fcab5d",
   "production_url": "https://tw-stock-api.victordogboy.workers.dev/r1494a/",
   "deployed": true,
   "rules_http": 200,
@@ -8,18 +8,18 @@
   "paper_status_label_deployed": true,
   "dynamic_risk_breakdown_deployed": true,
   "snapshot_http": 200,
-  "before_date": "2026-12-07",
-  "market_date": "2026-12-07",
-  "checked_through": "2026-12-07",
-  "sync_status": "blocked",
-  "update_progress": "上櫃日線取得失敗：上櫃日線重新導向異常；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 56 檔（1565,3078,3081,3105,3152,3211,3227,3260）；Yahoo 須有同日實際成交金額才能補 OHLC",
-  "update_error": "上櫃日線取得失敗：上櫃日線重新導向異常；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 56 檔（1565,3078,3081,3105,3152,3211,3227,3260）；Yahoo 須有同日實際成交金額才能補 OHLC",
-  "latest_snapshot_date": "2026-12-07",
-  "new_snapshots": 29,
-  "new_orders": 39,
-  "plan_signal_date": "2026-12-07",
-  "plan_trade_date": "2026-12-08",
-  "plan_readiness": "blocked",
+  "before_date": "2026-12-09",
+  "market_date": "2026-12-09",
+  "checked_through": "2026-12-09",
+  "sync_status": "current",
+  "update_progress": "FC23 已更新至最新完整交易日",
+  "update_error": null,
+  "latest_snapshot_date": "2026-12-09",
+  "new_snapshots": 31,
+  "new_orders": 48,
+  "plan_signal_date": "2026-12-09",
+  "plan_trade_date": "2026-12-10",
+  "plan_readiness": "ready",
   "plan_actions": 6,
   "plan_decision": {
     "rebalance": false,
@@ -28,17 +28,17 @@
     "portRisk": false,
     "ddGate": false,
     "marketCold": false,
-    "breadth": 0.17623762786388397,
-    "breadthDelta": 0.0949067622423172,
-    "market20": -0.07954628814610887,
-    "target": 0.1575
+    "breadth": 0.19076305627822876,
+    "breadthDelta": 0.1000223159790039,
+    "market20": -0.15486340313626445,
+    "target": 0.19845
   },
   "plan_snapshot": {
-    "target": 0.1575,
-    "basket": true,
+    "target": 0.19845,
+    "basket": false,
     "bear": true,
-    "overlay": false,
-    "gate": 0.9
+    "overlay": true,
+    "gate": 0.81
   },
   "plan_action_details": [
     {
@@ -51,12 +51,6 @@
       "code": "1477",
       "side": "HOLD",
       "reason": "持續持有",
-      "level": null
-    },
-    {
-      "code": "2323",
-      "side": "SELL",
-      "reason": "risk_exit",
       "level": null
     },
     {
@@ -76,15 +70,21 @@
       "side": "HOLD",
       "reason": "持續持有",
       "level": null
+    },
+    {
+      "code": null,
+      "side": "REBALANCE",
+      "reason": "依FC23原引擎調整曝險與16%單股配置；補倉門檻1.6%淨值",
+      "level": null
     }
   ],
-  "latest_holdings": 6,
+  "latest_holdings": 5,
   "refresh_http": 202,
   "refresh_state": "queued",
   "after_http": 200,
-  "after_date": "2026-12-07",
-  "after_market_date": "2026-12-07",
-  "after_checked_through": "2026-12-07",
+  "after_date": "2026-12-09",
+  "after_market_date": "2026-12-09",
+  "after_checked_through": "2026-12-09",
   "after_sync_status": "blocked",
   "after_progress": "上櫃日線取得失敗：上櫃日線重新導向異常；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 56 檔（1565,3078,3081,3105,3152,3211,3227,3260）；Yahoo 須有同日實際成交金額才能補 OHLC",
   "after_error": "上櫃日線取得失敗：上櫃日線重新導向異常；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 56 檔（1565,3078,3081,3105,3152,3211,3227,3260）；Yahoo 須有同日實際成交金額才能補 OHLC"
