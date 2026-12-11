@@ -263,6 +263,11 @@ def main():
         plan['shadow_orders']=sorted(orders,key=lambda o:o['date'])
         from guard_reversal_source import reversal_source
         plan['guard_reversal_source']=reversal_source(kernel.get('guard_reversal_source'))
+        compiled=kernel.get('guard_compiled_contract')
+        if isinstance(compiled,dict):
+            plan['guard_reversal_source']['compiled_runtime_contract']=compiled
+            plan['guard_topup_source']['compiled_prefix_observations']=compiled.get('topup_prefix')
+
         from pending_signal_evidence import pending_rank_evidence, pending_topup_evidence
         # This export does not change the original screen or plan eligibility.
         # Do not fail a previously functioning C31 publication on diagnostic error.
