@@ -9,13 +9,14 @@ const read=p=>get(p).then(r=>r.json());
 const run=async()=>{
  const html=await get('?strategy=GuardB').then(r=>r.text()),asset=html.match(/\.\/guard-b\/dashboard\.mjs\?v=([A-Za-z0-9-]+)/);
  assert.ok(asset,'Guard B asset absent');
- assert.equal(asset[1],'20261209-paper-ledger-11','old cached Guard B dashboard');
+ assert.equal(asset[1],'20261212-original-watchlist-1','old cached Guard B dashboard');
  const dashboard=await get('guard-b/dashboard.mjs?v='+asset[1]).then(r=>r.text());
  assert.ok(dashboard.includes('paperIntegrity(c,paper,history,continuation).ok')&&dashboard.includes('每日整數股帳本：')&&dashboard.includes('Guard B primary paper account unavailable')&&dashboard.includes('data-guard="guardLedger"')&&dashboard.includes('read(\'./paper-history.json\')'),'primary paper pages not deployed');
  const [c,plan,history,continuation]=await Promise.all(['c26/data/forward-status.json','guard-b/paper-plan.json','guard-b/paper-history.json','guard-b/paper-continuation.json'].map(read));
  const daily=paperIntegrity(c,plan,history,continuation);
  if(continuation.status==='blocked'){
   assert.ok(!daily.ok,'blocked plan must never pass full acceptance');
+  assert.ok(dashboard.includes('original_runtime_watchlist')&&dashboard.includes('候選觀察；非委託')&&dashboard.includes('待原引擎計算'),'original watchlist display not deployed');
   assert.ok(dashboard.includes('observeBlockedPaper')&&dashboard.includes('partial_observation:true')&&dashboard.includes('新進場與加碼尚未驗證'),'partial dashboard asset not deployed');
   const date=c.full_market_last_verified;
   const [ledger,prior,next,shared,source,recovery]=await Promise.all(['guard-b/paper-ledger.json','guard-b/paper-plans/'+date+'.json','guard-b/next-session.json','c31/forward.json','guard-b/original-forward.json','guard-b/recovery-forward.json'].map(read));
