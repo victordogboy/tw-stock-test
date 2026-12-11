@@ -3,7 +3,7 @@
   "model": "Guard10-B",
   "scope": "independent_integer_paper_history",
   "status": "paper_history_ready",
-  "as_of": "2026-12-09",
+  "as_of": "2026-12-10",
   "market_as_of": "2026-12-10",
   "trade_date": "2026-12-11",
   "source_sha256": "4bf84e23cdca3e599ba8f1581e40989055ef19894e87cad9ac19b4c6e07c1fa9",
@@ -13,7 +13,7 @@
     {
       "route": "OHLC",
       "seed": 3000000,
-      "as_of": "2026-12-09",
+      "as_of": "2026-12-10",
       "daily": [
         {
           "date": "2026-11-23",
@@ -988,6 +988,56 @@
               "weight": 0.15848293540085523
             }
           ]
+        },
+        {
+          "date": "2026-12-10",
+          "cash": 1573533.9524943752,
+          "stock_value": 1470848.5,
+          "nav": 3044382.4524943754,
+          "daily_return": 0.0131826997913993,
+          "drawdown": -0.11326330357525716,
+          "holdings": [
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "shares": 64,
+              "avg": 392.55958000000004,
+              "first": 392,
+              "mark": 389,
+              "market_value": 24896,
+              "weight": 0.008177684764804035
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "avg": 181.2583775,
+              "first": 181,
+              "mark": 189.5,
+              "market_value": 470339,
+              "weight": 0.15449405826611365
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "avg": 214.305485,
+              "first": 214,
+              "mark": 236.5,
+              "market_value": 496413.5,
+              "weight": 0.16305884945344828
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "avg": 150.214125,
+              "first": 150,
+              "mark": 160,
+              "market_value": 479200,
+              "weight": 0.15740466497807254
+            }
+          ]
         }
       ],
       "orders": [
@@ -1208,13 +1258,33 @@
           "reason": "opening_protection",
           "broker_fill_verified": false,
           "phase": "OPEN"
+        },
+        {
+          "id": "2026-12-10:source:0",
+          "code": "1476",
+          "sleeve": "core",
+          "action": "NOT_FILLED",
+          "requested_shares": 0,
+          "source_equivalent_quantity": 792.9061185729022,
+          "source_price": 387.5,
+          "shares": 0,
+          "price": null,
+          "gross": 0,
+          "fee": 0,
+          "cash_after": 1573533.9524943752,
+          "status": "NOT_FILLED",
+          "reason": "source_addition_not_authorized_preopen",
+          "phase": "INTRADAY_SOURCE",
+          "source_time": 0,
+          "broker_fill_verified": false,
+          "date": "2026-12-10"
         }
       ]
     },
     {
       "route": "OLHC",
       "seed": 3000000,
-      "as_of": "2026-12-09",
+      "as_of": "2026-12-10",
       "daily": [
         {
           "date": "2026-11-23",
@@ -2189,6 +2259,56 @@
               "weight": 0.15848293540085523
             }
           ]
+        },
+        {
+          "date": "2026-12-10",
+          "cash": 1573533.9524943752,
+          "stock_value": 1470848.5,
+          "nav": 3044382.4524943754,
+          "daily_return": 0.0131826997913993,
+          "drawdown": -0.11326330357525716,
+          "holdings": [
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "shares": 64,
+              "avg": 392.55958000000004,
+              "first": 392,
+              "mark": 389,
+              "market_value": 24896,
+              "weight": 0.008177684764804035
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "shares": 2482,
+              "avg": 181.2583775,
+              "first": 181,
+              "mark": 189.5,
+              "market_value": 470339,
+              "weight": 0.15449405826611365
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "shares": 2099,
+              "avg": 214.305485,
+              "first": 214,
+              "mark": 236.5,
+              "market_value": 496413.5,
+              "weight": 0.16305884945344828
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "shares": 2995,
+              "avg": 150.214125,
+              "first": 150,
+              "mark": 160,
+              "market_value": 479200,
+              "weight": 0.15740466497807254
+            }
+          ]
         }
       ],
       "orders": [
@@ -2409,6 +2529,26 @@
           "reason": "opening_protection",
           "broker_fill_verified": false,
           "phase": "OPEN"
+        },
+        {
+          "id": "2026-12-10:source:0",
+          "code": "1476",
+          "sleeve": "core",
+          "action": "NOT_FILLED",
+          "requested_shares": 0,
+          "source_equivalent_quantity": 792.9061316179769,
+          "source_price": 387.5,
+          "shares": 0,
+          "price": null,
+          "gross": 0,
+          "fee": 0,
+          "cash_after": 1573533.9524943752,
+          "status": "NOT_FILLED",
+          "reason": "source_addition_not_authorized_preopen",
+          "phase": "INTRADAY_SOURCE",
+          "source_time": 0,
+          "broker_fill_verified": false,
+          "date": "2026-12-10"
         }
       ]
     }
