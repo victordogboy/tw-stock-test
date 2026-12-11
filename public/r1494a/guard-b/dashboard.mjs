@@ -534,7 +534,7 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  const watch=s.original_watchlist;
  const watchValid=partialOnly&&watch?.scope==='original_runtime_watchlist'&&watch.status==='source_watchlist_captured'&&watch.signal_date===s.date&&watch.trade_date===s.trade&&watch.prior_price_verified===true&&watch.execution_ready===false&&watch.orders_published===false&&watch.exact_entry_verified===false&&watch.quantity_verified===false&&Array.isArray(watch.candidates)&&watch.candidates.every(x=>typeof x.code==='string'&&/^\d{4,6}$/.test(x.code)&&Number.isFinite(x.prior_mark)&&x.prior_mark>0)&&new Set(watch.candidates.map(x=>x.code)).size===watch.candidates.length;
  const watchRows=watchValid?watch.candidates:[];
- const watchRank=x=>[x.original_rank?'原排名 '+x.original_rank:'',x.daily_rank?'日線排名 '+x.daily_rank:'',x.intraday_rank?'盤中排名 '+x.intraday_rank:''].filter(Boolean).join('／');
+ const watchRank=x=>[x.original_rank?'原排名 '+x.original_rank:'',x.daily_rank?(watch.old_open_preselected?'日線備援排名 ':'日線排名 ')+x.daily_rank:'',x.intraday_rank?'盤中排名 '+x.intraday_rank:''].filter(Boolean).join('／');
  const watchPrices=x=>{
   const valid=v=>Number.isFinite(v)&&v>0;
   const conditions=Array.isArray(x.original_price_observations)?x.original_price_observations:[];
@@ -570,7 +570,7 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  el('guardActionTitle').textContent=s.trade+(accountOK?'｜整數股條件模型計畫（開盤待撮合）':'｜盤前持股已核對・交易計畫受阻');
  el('guardActionStatus').textContent=accountOK?'獨立整數股模型｜依最近帳本持股及明確來源訊號；虛擬風險池調整不產生加碼。非券商委託；完整盤中接續尚未驗收。':partialOnly?'最新帳本已核對｜原反彈／加碼分支未完整驗證；下表僅為持股及條件風控觀察，非完整交易計畫。':'部分資料可用｜外層配置與成交帳本尚未一致，正式買賣股數未發布。';
  el('guardActionCash').textContent='模型帳本截至 '+s.date+'｜總資產 '+cashfmt(s.nav)+' 元｜現金 '+cashfmt(s.cash)+' 元';
- el('guardActionKpis').textContent='已核對持股 '+s.rows.length+' 檔｜未執行配置差額 '+s.rows.filter(h=>h.delta!==0).length+' 檔｜'+(partialOnly?'新進場與加碼尚未驗證':s.source_no_new_entry?'來源無新進場訊號（不等於無需操作）':'新進場候選 '+freshEntries.length+' 檔')+'｜復倉候選 '+entries.filter(e=>e.kind==='RESTORATION').length+' 檔'+(partialOnly?'｜原反彈觀察 '+(watchValid?watchRows.length+' 檔（非買單）':'待原引擎回傳'):'');
+ el('guardActionKpis').textContent='已核對持股 '+s.rows.length+' 檔｜未執行配置差額 '+s.rows.filter(h=>h.delta!==0).length+' 檔｜'+(partialOnly?'新進場與加碼尚未驗證':s.source_no_new_entry?'來源無新進場訊號（不等於無需操作）':'新進場候選 '+freshEntries.length+' 檔')+'｜復倉候選 '+entries.filter(e=>e.kind==='RESTORATION').length+' 檔'+(partialOnly?'｜原反彈觀察 '+(watchValid?watchRows.length+' 檔（非買單；原始內層名額 '+watch.slots+'，仍受整戶限制）':'待原引擎回傳'):'');
  el('guardActionNote').textContent='部分帳本由前日整數持股及當日已核對模型事件接續；非券商成交。'+s.events.map(e=>e.date+' '+stockLabel(e.code)+' '+(e.status==='NOT_FILLED'?'模型未成交':e.action==='BUY'?'模型買入':'模型賣出')+' '+e.shares+' 股、價格 '+fmt(e.price)+'（非券商成交）').join('；')+'。核心配置增加是目標差額，沒有成交，不可當作買入股數。原模型／實際模型關係：'+p.reason;
  el('guardActionDownload').href=new URL(accountOK?'./paper-plan.json':partialOnly?'./paper-ledger.json':'./candidate-ratio175/'+s.trade+'.json',import.meta.url);
  el('guardActionDownload').textContent=accountOK?'下載整數股條件模型計畫 JSON（非委託）':partialOnly?'下載最新已核對帳本 JSON（非委託）':'下載部分帳本稽核 JSON（非委託）';
