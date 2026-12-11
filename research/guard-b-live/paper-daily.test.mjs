@@ -69,3 +69,15 @@ test('current ledger acceptance rejects stale, virtual allocation and one-route 
  const bad=structuredClone(p);bad.paths[0].allocation=[{code:'2355',requested_shares:767}];assert.ok(paperIntegrity(c,bad,h,s).errors.includes('OHLC_virtual_allocation'));
  const corrupt=structuredClone(h);corrupt.models[1].daily.at(-1).holdings[0].shares+=1;assert.ok(paperIntegrity(c,p,corrupt,s).errors.includes('OLHC_inventory'));
 });
+
+for(const route of ['OHLC','OLHC']) test(route+' unapproved same-name core addition remains unfilled and later exit uses source proportion',()=>{
+ const f=fixture(route),copy=structuredClone(plan),p=copy.paths.find(x=>x.route===route),date=plan.trade_date,h=p.positions.find(x=>x.code==='2355'),original=f.session.prior_equivalent_holdings.find(x=>x.code===h.code).quantity;
+ p.entries=[];
+ const marks=Object.fromEntries(f.session.quotes.map(q=>[q.code,q.open]));
+ const buy={code:h.code,sleeve:'core',action:'BUY',quantity:original,price:h.mark,time:0,marks};
+ f.src.core_transactions=[{...buy,date,equivalent_shares:buy.quantity}];f.session.source_events=[buy];f.session.event_count=1;
+ const run=()=>settlePaperDay(copy,route,f.session,f.source,f.coverage);
+ const first=run();assert.equal(first.holdings.find(x=>x.code===h.code).shares,h.shares);assert.equal(first.cash,p.opening_cash);assert.equal(first.events.at(-1).reason,'source_addition_not_authorized_preopen');assert.equal(first.events.at(-1).shares,0);assert.equal(first.events.at(-1).status,'NOT_FILLED');
+ const sell={...buy,action:'SELL',time:1};f.src.core_transactions.push({...sell,date,equivalent_shares:sell.quantity});f.session.source_events.push(sell);f.session.event_count=2;
+ const second=run();assert.equal(second.events.at(-1).shares,Math.floor(h.shares/2));assert.equal(second.holdings.find(x=>x.code===h.code).shares,h.shares-Math.floor(h.shares/2));assert.ok(Math.abs(second.nav-second.cash-second.stock_value)<.01);
+});
