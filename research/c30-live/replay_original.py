@@ -119,6 +119,28 @@ def run_original(bundle, trade_date):
             flag = gg.get('FC09_TOPUP')
             captured['guard_topup_enabled'] = bool(flag) if isinstance(flag, (bool, np.bool_)) or (isinstance(flag, (int, np.integer)) and flag in (0, 1)) else None
             captured['guard_topup_held_indices'] = [int(j) for j in np.flatnonzero(ff['qty'] > 1e-13)]
+            # Compare the rank object's prev vector to verified earlier rows.
+            # Export aggregate evidence only; never expose vendor arrays.
+            try:
+                rt, rs = int(ff['t']), int(ff['sig'])
+                prev = captured['side_ranked']
+                if isinstance(prev, dict) and 'prev' in prev and 0 <= rs < rt:
+                    vector = np.asarray(prev['prev'], dtype=float)
+                    comparison = {}
+                    for label, row in [('signal_mark', gg['P'][rs]), ('signal_close', gg['C'][rs]), ('previous_mark', gg['P'][rt-1])]:
+                        row = np.asarray(row, dtype=float)
+                        if row.shape != vector.shape or vector.ndim != 1:
+                            continue
+                        valid = np.isfinite(row) & np.isfinite(vector)
+                        comparison[label] = dict(compared=int(valid.sum()),
+                            total=int(vector.size), identical_finite_mask=bool(np.array_equal(np.isfinite(row), np.isfinite(vector))),
+                            max_abs_error=float(np.max(np.abs(row[valid]-vector[valid]))) if valid.any() else None,
+                            all_close=bool(valid.all() and np.allclose(row,vector,rtol=1e-10,atol=1e-8)))
+                    captured['guard_rank_prev_comparison'] = dict(
+                        signal_index=rs, pending_index=rt, signal_date=str(gg['D'][rs].date()),
+                        pending_date=str(gg['D'][rt].date()), comparisons=comparison)
+            except (KeyError, TypeError, ValueError, IndexError, AttributeError):
+                captured['guard_rank_prev_comparison'] = None
             captured['pending_sell_count'] = len(frame.f_locals['pending_sell'])
             captured['open_budget'] = float(frame.f_locals['a60_budget'])
             captured['entry_stockcap'] = float(frame.f_locals['EV_STOCKCAP_NOW'])
