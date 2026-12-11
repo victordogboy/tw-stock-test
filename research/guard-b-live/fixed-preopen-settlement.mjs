@@ -11,15 +11,16 @@ export function settleFixedResearchDay({plan,orders,market,route,buyFee=.0014275
   if(!m||![m.open,m.high,m.low,m.close,m.lower,m.upper].every(v=>Number.isFinite(v)&&v>0)||m.lower>m.upper||m.low< m.lower-1e-7||m.high>m.upper+1e-7||m.low>Math.min(m.open,m.close)||m.high<Math.max(m.open,m.close))throw Error("missing or invalid official daily evidence "+f.code);
   const valid=p=>p>=m.lower-1e-7&&p<m.upper-1e-7&&p<=f.limit_price+1e-7;
   const path=route==="OHLC"?[m.open,m.high,m.low,m.close]:[m.open,m.low,m.high,m.close];
-  let price=null,triggered=x.method!=="BUY_STOP_LIMIT",phase=null;
+  let price=null,triggered=x.method!=="BUY_STOP_LIMIT",phase=null,fill_time=null;
+  const timeAt=(i,a,v,p)=>i===0?0:Math.abs(v-a)<1e-12?i-1:i-1+(p-a)/(v-a);
   if(x.method==="BUY_OPEN_CAPPED"){
-   if(valid(m.open)){price=m.open;phase="OPEN";}
+   if(valid(m.open)){price=m.open;phase="OPEN";fill_time=0;}
   }else{
    for(let i=0;i<path.length&&price===null;i++){
     const a=path[i-1],v=path[i];
     if(i===0){
      if(!triggered&&v>=x.trigger_price)triggered=true;
-     if(triggered&&valid(v)){price=v;phase="OPEN";}
+     if(triggered&&valid(v)){price=v;phase="OPEN";fill_time=0;}
      continue;
     }
     let start=a;
@@ -30,18 +31,18 @@ export function settleFixedResearchDay({plan,orders,market,route,buyFee=.0014275
     }
     // Continuous path assumption: after activation, the first tradable
     // point at/below limit is a model fill. Never buy at official limit-up.
-    if(valid(start)){price=start;phase="INTRADAY";}
-    else if(v<start&&start>f.limit_price&&v<=f.limit_price&&valid(f.limit_price)){price=f.limit_price;phase="INTRADAY";}
+    if(valid(start)){price=start;phase="INTRADAY";fill_time=timeAt(i,a,v,start);}
+    else if(v<start&&start>f.limit_price&&v<=f.limit_price&&valid(f.limit_price)){price=f.limit_price;phase="INTRADAY";fill_time=timeAt(i,a,v,f.limit_price);}
     else if(v<start&&start>=m.upper-1e-7&&valid(v)){
      // No verified tick immediately below the upper limit. Use observed
      // endpoint rather than inventing a tick or execution at limit-up.
-     price=v;phase="INTRADAY_ENDPOINT";
+     price=v;phase="INTRADAY_ENDPOINT";fill_time=i;
     }
    }
   }
   const shares=price===null?0:f.fixed_shares,gross=shares*(price??0),fee=gross*buyFee;
   if(gross+fee>f.reserved_budget+1e-7)throw Error("reservation exceeded");
-  events.push({code:f.code,method:x.method,requested_shares:f.fixed_shares,shares,price,gross,fee,phase,status:shares?"MODEL_FILLED":"NOT_FILLED",reason:shares?"daily_path_proxy":x.method==="BUY_OPEN_CAPPED"?"opening_price_outside_limit":triggered?"no_tradable_limit_touch":"trigger_not_reached",reserved_budget:f.reserved_budget});
+  events.push({code:f.code,method:x.method,requested_shares:f.fixed_shares,shares,price,gross,fee,phase,fill_time,status:shares?"MODEL_FILLED":"NOT_FILLED",reason:shares?"daily_path_proxy":x.method==="BUY_OPEN_CAPPED"?"opening_price_outside_limit":triggered?"no_tradable_limit_touch":"trigger_not_reached",reserved_budget:f.reserved_budget});
  }
  return {scope:"research_fixed_buy_settlement",route,events,total_cost:events.reduce((s,e)=>s+e.gross+e.fee,0),execution_ready:false,orders_published:false,broker_fill_verified:false};
 }
