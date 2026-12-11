@@ -52,7 +52,15 @@ function closePaperDay(plan,route,session,source,coverage,settlePaperOpening,ope
  for(const [i,e] of session.source_events.entries()){
   if(e.action==='BUY'){
    const old=equiv.get(e.code),a=authorizations.find(x=>x.code===e.code&&x.sleeve===e.sleeve);
-   if(!a||!finite(e.quantity)||e.quantity<=0||old&&old.sleeve!==e.sleeve||a.kind==='NEW_ENTRY'&&old?.qty>1e-8||a.kind==='RESTORATION'&&!old)fail('unplanned source buy '+e.code);
+   if(!finite(e.quantity)||e.quantity<=0||old&&old.sleeve!==e.sleeve)fail('invalid source buy '+e.code);
+   // Preserve the verified source exposure for proportional exits, but
+   // never invent an actual paper order absent from the frozen plan.
+   if(!a&&e.sleeve==='core'&&old?.qty>1e-8){
+    equiv.set(e.code,{qty:old.qty+e.quantity,sleeve:e.sleeve});
+    events.push({id:date+':source:'+i,code:e.code,sleeve:e.sleeve,action:'BUY',requested_shares:0,source_equivalent_quantity:e.quantity,source_price:e.price,shares:0,price:null,gross:0,fee:0,cash_after:cash,status:'NOT_FILLED',reason:'source_addition_not_authorized_preopen',phase:'INTRADAY_SOURCE',source_time:e.time,broker_fill_verified:false});
+    continue;
+   }
+   if(!a||a.kind==='NEW_ENTRY'&&old?.qty>1e-8||a.kind==='RESTORATION'&&!old)fail('unplanned source buy '+e.code);
    equiv.set(e.code,{qty:(old?.qty??0)+e.quantity,sleeve:e.sleeve});
    const price=e.price,rate=.0014275,feePrice=price*(1+rate),h=holdings.get(e.code);
    if(h&&h.sleeve!==e.sleeve)fail('mixed sleeve');
@@ -81,7 +89,7 @@ function closePaperDay(plan,route,session,source,coverage,settlePaperOpening,ope
  const stock=closed.reduce((s,h)=>s+h.market_value,0),nav=cash+stock;
  const expectedCash=p.opening_cash+events.reduce((s,e)=>s+(e.action==='BUY'?-e.gross-e.fee:e.gross-e.fee),0);
  if(!near(cash,expectedCash,.001)||cash<0||nav<=0||closed.length>8||new Set(events.map(e=>e.id)).size!==events.length)fail('final accounting');
- return {schema:1,scope:'integer_paper_daily_checkpoint',status:'paper_day_reconciled',route,as_of:date,plan_source_sha256:plan.source_sha256,market_source_sha256:source.source_sha256,cash,stock_value:stock,nav,daily_return:nav/p.opening_nav-1,holdings:closed.map(h=>({...h,weight:h.market_value/nav})),events,weight_breaches:closed.filter(h=>h.market_value/nav>.3+1e-8).map(h=>h.code),execution_ready:false,orders_published:false,broker_fill_verified:false,policy:'guardb_paper_next_open_v1',limitations:['Source-following sell timing and proportional exits; not independently recalculated paper-cost stop logic.','Regular-session open proxy, not actual odd-lot match.','New core/recovery source buys and restorations require a frozen pre-session budget and verified chronological source event.']};
+ return {schema:1,scope:'integer_paper_daily_checkpoint',status:'paper_day_reconciled',route,as_of:date,plan_source_sha256:plan.source_sha256,market_source_sha256:source.source_sha256,cash,stock_value:stock,nav,daily_return:nav/p.opening_nav-1,holdings:closed.map(h=>({...h,weight:h.market_value/nav})),events,weight_breaches:closed.filter(h=>h.market_value/nav>.3+1e-8).map(h=>h.code),execution_ready:false,orders_published:false,broker_fill_verified:false,policy:'guardb_paper_next_open_v1',limitations:['Source-following sell timing and proportional exits; not independently recalculated paper-cost stop logic.','Regular-session open proxy, not actual odd-lot match.','New core/recovery source buys and restorations require a frozen pre-session budget and verified chronological source event. Same-name core additions without pre-session authorization are recorded as unfilled, not retroactively executed.']};
 }
 export function settlePaperDay(plan,route,session,source,coverage){return closePaperDay(plan,route,session,source,coverage,settlePaperOpening,openingProtection);}
 
