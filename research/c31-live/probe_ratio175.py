@@ -113,7 +113,16 @@ def main():
         # Export only post-anchor model orders; never pending-session prices.
         from replay_original import numeric
         orders=[]
-        for o in pd.read_csv(result['OUT']/'core_orders.csv.gz',dtype={'code':str}).itertuples():
+        core_order_rows=pd.read_csv(result['OUT']/'core_orders.csv.gz',dtype={'code':str})
+        # Pending-session order intents are diagnostic only; do not alter
+        # existing frozen historical orders or assert future fills.
+        from continuation_plan import pending_core_order_evidence
+        try:
+            pending_evidence=pending_core_order_evidence(core_order_rows.to_dict('records'),report['signal_date'],report['trade_date'])
+        except (KeyError,TypeError,ValueError):
+            pending_evidence=dict(schema=1,status='capture_blocked',reason='pending_order_schema',orders=[],topup_intent_count=None,rule_verified=False,execution_ready=False,orders_published=False)
+        plan['guard_topup_source']['pending_order_evidence']=pending_evidence
+        for o in core_order_rows.itertuples():
             if ANCHOR<o.date<report['trade_date']:
                 orders.append(dict(date=o.date,signal=o.signal_date,code=o.code,sleeve='core',
                                    side=o.action,type=o.type,level=numeric(o.level),price=numeric(o.price),quantity=numeric(o.shares),filled=bool(o.filled),
