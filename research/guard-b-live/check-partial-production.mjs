@@ -23,11 +23,34 @@ const run=async()=>{
   const obs=observeBlockedPaper(prior,ledger,history,c,next,shared,source,recovery,continuation);
   assert.equal(obs.status,'partial_observation_ready');
   assert.equal(obs.execution_ready,false);assert.equal(obs.orders_published,false);
+  assert.ok(dashboard.includes('guardOriginalCompareTable')&&dashboard.includes('原始等效股數')&&dashboard.includes('不自動補買或覆蓋帳本'),'original model comparison not deployed');
+  const watch=shared.checkpoint_plan?.guard_reversal_source?.original_runtime_watchlist;
+  if(watch?.status==='source_watchlist_captured'){
+   assert.equal(watch.signal_date,date);assert.equal(watch.trade_date,obs.trade_date);
+   assert.equal(watch.scope,'original_runtime_watchlist');assert.equal(watch.prior_price_verified,true);
+   assert.equal(watch.execution_ready,false);assert.equal(watch.orders_published,false);
+   assert.equal(watch.exact_entry_verified,false);assert.equal(watch.quantity_verified,false);
+   const codes=watch.candidates.map(x=>x.code);
+   assert.deepEqual(codes,[...new Set([...watch.original_rank,...watch.daily_rank,...watch.intraday_rank])]);
+   for(const row of watch.candidates){
+    assert.match(row.code,/^\d{4,6}$/);assert.ok(Number.isFinite(row.prior_mark)&&row.prior_mark>0);
+    for(const [key,list] of [['original_rank',watch.original_rank],['daily_rank',watch.daily_rank],['intraday_rank',watch.intraday_rank]])assert.equal(row[key],list.includes(row.code)?list.indexOf(row.code)+1:null);
+   }
+   console.log(JSON.stringify({date,trade:obs.trade_date,original_watchlist_verified:true,slots:watch.slots,codes,price_observations:watch.candidates.reduce((n,x)=>n+(x.original_price_observations?.length??0),0),orders_published:false}));
+  }else{
+   console.log(JSON.stringify({date,original_watchlist_verified:false,status:watch?.status??'not_available'}));
+   if(date==='2026-12-11'&&obs.trade_date==='2026-12-14')throw Error('current known source watchlist not deployed');
+  }
   for(const p of obs.paths){
    const book=ledger.books.find(b=>b.route===p.route);
    assert.equal(p.opening_nav,book.nav);assert.equal(p.opening_cash,book.cash);
    assert.deepEqual(p.entries,[]);assert.deepEqual(p.allocation,[]);
    assert.deepEqual(p.positions.map(h=>[h.code,h.shares]),book.holdings.map(h=>[h.code,h.shares]));
+   const raw=source.paths.find(x=>x.route===p.route).rows.at(-1);
+   assert.equal(raw.date,date);
+   const originalQuantity=new Map(raw.holdings.map(h=>[h.code,h.quantity]));
+   const differences=p.positions.filter(h=>Math.abs(h.shares-(originalQuantity.get(h.code)??0))>=1).map(h=>({code:h.code,integer:h.shares,equivalent:originalQuantity.get(h.code)??0}));
+   console.log(JSON.stringify({route:p.route,original_comparison_verified:true,differences,source_nav:raw.nav_twd,paper_nav:book.nav}));
    console.log(JSON.stringify({route:p.route,date,trade:obs.trade_date,positions:p.positions.length,cash:p.opening_cash,nav:p.opening_nav,partial_observation_ready:true,paper_plan_ready:false,full_acceptance_errors:daily.errors,broker_execution_verified:false}));
   }
   return;
