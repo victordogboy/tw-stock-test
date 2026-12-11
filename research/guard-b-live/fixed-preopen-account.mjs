@@ -5,6 +5,7 @@ import {freezeReservations} from './fixed-preopen-reservations.mjs';
 import {settleFixedResearchDay} from './fixed-preopen-settlement.mjs';
 import {newEntryProtection} from './fixed-preopen-entry-protection.mjs';
 import {coreRiskIntent,settleCoreRisk} from './fixed-preopen-core-risk.mjs';
+import {authorizeCoreRestore} from './fixed-preopen-restore.mjs';
 const pos=x=>Number.isFinite(x)&&x>0;
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
 const closeEnough=(a,b)=>Math.abs(a-b)<.02;
@@ -42,8 +43,14 @@ export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],
  const coreIntents=[];
  if(coreContext!==null){
   for(const h of account.holdings.filter(h=>h.sleeve==='core')){
-   if(candidates.some(c=>c.code===h.code)||sells.some(s=>s.code===h.code))throw Error('core lifecycle overlaps explicit orders');
-   coreIntents.push(coreRiskIntent(h,coreContext[h.code]));
+   const i=coreRiskIntent(h,coreContext[h.code]),c=candidates.find(c=>c.code===h.code);
+   if(sells.some(s=>s.code===h.code))throw Error('core lifecycle overlaps explicit orders');
+   if(c){
+    if(c.kind!=='RESTORATION')throw Error('core lifecycle overlaps explicit orders');
+    const auth=authorizeCoreRestore({holding:h,features:{...i.features,prior_net_mark:i.prior_net_mark},limitPrice:c.limit_price,buyFee});
+    if(!auth||c.method!==auth.method||c.trigger_price!==auth.trigger_price||c.restore_mode!==auth.restore_mode||c.max_budget>auth.max_budget+1e-7)throw Error('restore authorization mismatch');
+   }
+   coreIntents.push(i);
   }
  }
  const recoveryIntents=[];
@@ -64,7 +71,7 @@ export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],
   const protection=c.entry_protection??null;
   if(protection&&(c.kind!=='NEW_ENTRY'||!['core','recovery'].includes(protection.sleeve)||!Number.isFinite(protection.prior_return)))throw Error('entry protection authorization');
   if(protection?.sleeve==='recovery'&&recoveryContext!==null&&!pos(protection.signal_market))throw Error('recovery entry missing signal market');
-  return {...o,method:c.method,trigger_price:c.method==='BUY_STOP_LIMIT'?c.trigger_price:null,entry_protection:protection?{...protection}:null};
+  return {...o,method:c.method,trigger_price:c.method==='BUY_STOP_LIMIT'?c.trigger_price:null,restore_mode:c.restore_mode??null,entry_protection:protection?{...protection}:null};
  });
  const held=new Map(account.holdings.map(h=>[h.code,h]));
  const seen=new Set();
@@ -124,7 +131,7 @@ export function settleFixedAccount({plan,market,marketDate,route}){
  const required=new Set([...a.holdings.map(h=>h.code),...plan.buys.map(o=>o.code)]);
  for(const code of required)if(!validMarket(market[code]))throw Error('invalid market '+code);
  const rebuilt=plan.reservation.orders;
- if(plan.buys.length!==rebuilt.length||plan.buys.some((b,i)=>b.code!==rebuilt[i].code||b.fixed_shares!==rebuilt[i].fixed_shares||b.limit_price!==rebuilt[i].limit_price||b.reserved_budget!==rebuilt[i].reserved_budget||b.method!==rebuilt[i].method||b.trigger_price!==rebuilt[i].trigger_price||JSON.stringify(b.entry_protection)!==JSON.stringify(rebuilt[i].entry_protection)))throw Error('fixed reservation mismatch');
+ if(plan.buys.length!==rebuilt.length||plan.buys.some((b,i)=>b.code!==rebuilt[i].code||b.fixed_shares!==rebuilt[i].fixed_shares||b.limit_price!==rebuilt[i].limit_price||b.reserved_budget!==rebuilt[i].reserved_budget||b.method!==rebuilt[i].method||b.trigger_price!==rebuilt[i].trigger_price||b.restore_mode!==rebuilt[i].restore_mode||JSON.stringify(b.entry_protection)!==JSON.stringify(rebuilt[i].entry_protection)))throw Error('fixed reservation mismatch');
  const buyResult=settleFixedResearchDay({plan:plan.reservation,orders:plan.buys,market,route,buyFee:plan.buyFee});
  if(buyResult.total_cost>a.cash+1e-7||!closeEnough(plan.reservation.reserved_cash+plan.reservation.unreserved_cash,a.cash))throw Error('preopen cash exceeded');
  const holdings=new Map(a.holdings.map(h=>[h.code,{...h}]));
@@ -132,6 +139,7 @@ export function settleFixedAccount({plan,market,marketDate,route}){
  // Ledger posting order is not an asserted intraday execution order. Buys
  // are charged against opening cash before any sale proceeds are credited.
  for(const e of buyResult.events){
+  if(plan.buys.some(b=>b.code===e.code&&b.restore_mode&&(plan.coreIntents??[]).some(i=>i.code===e.code)))continue;
   const h=holdings.get(e.code);
   if(e.shares){
    cash-=e.gross+e.fee;
@@ -173,11 +181,15 @@ export function settleFixedAccount({plan,market,marketDate,route}){
  const groupActive=coreIntents.length>=3&&coreWeight>0&&gapWeight/coreWeight>=.5;
  for(const intent of coreIntents){
   const h=holdings.get(intent.code);
-  if(!h||plan.buys.some(b=>b.code===h.code)||plan.exits.some(s=>s.code===h.code))throw Error('core inventory overlap');
-  const r=settleCoreRisk(h,intent,market[h.code],route,plan.sellFee,groupActive);
-  for(const e of r.events){cash+=e.gross-e.fee;events.push({...e,cash_after:cash});}
+  const b=plan.buys.find(b=>b.code===h?.code);
+  if(!h||b&&!b.restore_mode||plan.exits.some(s=>s.code===h.code))throw Error('core inventory overlap');
+  const e=b?buyResult.events.find(e=>e.code===h.code):null;
+  const restore=e?{...e,restore_mode:b.restore_mode}:null;
+  const r=settleCoreRisk(h,intent,market[h.code],route,plan.sellFee,groupActive,restore);
+  for(const e of r.events){cash+=e.action==='BUY'?-e.gross-e.fee:e.gross-e.fee;events.push({...e,cash_after:cash});}
+  if(restore&&!restore.shares)events.push({...restore,action:'BUY',cash_after:cash});
   if(r.shares===0)holdings.delete(h.code);
-  else Object.assign(h,{shares:r.shares,pending_shares:r.pending_shares,core_state:r.core_state});
+  else Object.assign(h,{shares:r.shares,pending_shares:r.pending_shares,avg:r.avg,core_state:r.core_state});
  }
  for(const old of a.holdings.filter(h=>(h.pending_shares??0)>0&&!(plan.recoveryIntents??[]).some(i=>i.code===h.code)&&!coreIntents.some(i=>i.code===h.code))){
   const h=holdings.get(old.code);
