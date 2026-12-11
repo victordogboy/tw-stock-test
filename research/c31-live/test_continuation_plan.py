@@ -39,3 +39,18 @@ class ContinuationTests(unittest.TestCase):
         attach_holding_costs(p,{day:[dict(code='2355',sleeve='core',q=2.)]},[],day)
         self.assertEqual(p['shadow_holdings'][0]['cost_status'],'unreconciled')
         self.assertNotIn('first_buy_price',p['shadow_holdings'][0])
+
+    def test_topup_capture_does_not_treat_hold_as_no_addition(self):
+        from continuation_plan import guard_topup_diagnostic
+        k=dict(next_open_rebalance=True,pending_limit_buys=[],next_buy_intents=[])
+        holdings=[dict(code='1476',sleeve='core')]
+        candidates=[dict(code='1476',method='HOLD')]
+        d=guard_topup_diagnostic(k,holdings,candidates,'2026-12-09','2026-12-10')
+        self.assertEqual(d['held_without_explicit_buy'],['1476'])
+        self.assertTrue(d['next_open_rebalance'])
+        self.assertFalse(d['topup_rule_verified'])
+        self.assertFalse(d['orders_published'])
+        self.assertFalse(d['execution_ready'])
+        missing=guard_topup_diagnostic({},holdings,candidates,'2026-12-09','2026-12-10')
+        self.assertEqual(missing['status'],'capture_missing')
+        self.assertIsNone(missing['next_open_rebalance'])
