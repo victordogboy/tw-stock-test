@@ -185,7 +185,7 @@ const auditTable=(id,heads,data)=>{
 };
 
 const names={'2355':'敬鵬','1476':'儒鴻','5457':'宣德','3532':'台勝科','2492':'華新科','6173':'信昌電','3189':'景碩','2618':'長榮航'};
-fetch(new URL('../c30/stock-names.json',import.meta.url)).then(r=>r.ok?r.json():{}).then(n=>Object.assign(names,n)).catch(()=>{});
+const namesReady=fetch(new URL('../c30/stock-names.json',import.meta.url)).then(r=>r.ok?r.json():{}).then(n=>Object.assign(names,n)).catch(()=>{});
 const stockLabel=code=>names[code]?names[code]+' ('+code+')':String(code);
 const baseStops={'2355':63.5,'1476':335.5,'5457':25.9,'3532':164,'2492':194,'6173':136,'3189':475.5};
 auditPanel('guardPlan','<h2 id="guardVerifiedPlanTitle">下一交易日條件計畫</h2><p id="guardVerifiedPlanStatus">讀取中…</p><a id="guardVerifiedPlanDownload" download>下載當日模型計畫 JSON</a><div class="scroll"><table id="guardVerifiedPlanTable"></table></div><p>基礎停損不等於完整盤中指令；等效股數不應直接作為券商委託股數。</p>');
@@ -624,7 +624,7 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
    for(const x of initial.initial){
     const i=s.rows.findIndex(h=>h.code===x.code),row=el('guardQuickTable').tBodies[0]?.rows[i],detail=el('guardActionTable').tBodies[0]?.rows[i];
     if(!row||!detail)continue;
-    row.cells[4].textContent=[allocationText(s.rows[i]),exitText(s.rows[i]),'≤ '+fmt(x.level)+' '+names[x.kind]+'（初始觀察）'].filter(Boolean).join('\n');
+    row.cells[4].textContent=[allocationText(s.rows[i]),exitText(s.rows[i]),'≤ '+fmt(x.level)+' '+names[x.kind]+'（初始觀察）',topupText(s.rows[i])].filter(Boolean).join('\n');
     row.cells[5].textContent=scheduledExit(s.rows[i])?sell(s.rows[i])+'；初始風控約 '+cashfmt(x.illustrative_shares)+' 股':'約 '+cashfmt(x.illustrative_shares)+' 股（條件試算，非委託）';
     row.cells[6].textContent=state(s.rows[i])+(x.opening_locked?'｜開盤跌停，成交不能確認':'｜後續風控須依成交重算');
     detail.cells[6].textContent=stop(s.rows[i])+'；開盤初始 '+names[x.kind]+' '+fmt(x.level)+' 元；非正式委託';
@@ -635,6 +635,7 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  btn.onclick=refresh;refresh();
 }
 async function guardActionBook(){
+ await namesReady;
  clearTimeout(guardQuoteTimer);el('guardQuoteRefresh').disabled=true;el('guardQuoteStatus').textContent='';
  const gen=++guardActionGen,read=async p=>{const r=await fetch(new URL(p,import.meta.url),{cache:'no-store'});if(!r.ok)throw Error('讀取失敗');return r.json()};
  el('guardActionTitle').textContent='今日買賣動作｜核對中';
