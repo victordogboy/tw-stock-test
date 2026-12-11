@@ -9,7 +9,7 @@ export function newEntryProtection({entry,market,route,sleeve,priorReturn,buyFee
  if(Math.abs(at(entry.fill_time)-entry.price)>1e-6)throw Error("entry path evidence");
  if(sleeve==="recovery"&&entry.fill_time!==0)throw Error("original recovery entry must be at open");
  const tick=p=>p<10?.01:p<50?.05:p<100?.1:p<500?.5:p<1000?1:5;
- const up=p=>Math.ceil(p/tick(p)-1e-9)*tick(p);
+ const up=p=>Math.round(Math.ceil(p/tick(p)-1e-9)*tick(p)*1e6)/1e6;
  const cross=(level,above,t)=>{
   let p=at(t);
   if(above?p>=level-1e-7:p<=level+1e-7)return {time:t,price:p};
