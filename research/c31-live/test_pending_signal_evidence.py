@@ -13,6 +13,16 @@ class PendingSignalEvidenceTest(unittest.TestCase):
             r=pending_rank_evidence(dict(side_ranked=ranked,guard_rank_symbols=['1476','2412']),'2026-12-11','2026-12-14')
             self.assertEqual(r['candidate_codes'],[])
             self.assertFalse(r['orders_published'])
+    def test_prev_vector_evidence_does_not_authorize_ranking(self):
+        k=dict(side_ranked={'t':3,'date':'2026-12-14','prev':[100.,200.]},guard_rank_symbols=['1476','2412'],
+               guard_rank_prev_comparison=dict(signal_index=2,pending_index=3,signal_date='2026-12-11',pending_date='2026-12-14',
+                   comparisons={'signal_mark':dict(compared=2,total=2,all_close=True)}))
+        r=pending_rank_evidence(k,'2026-12-11','2026-12-14')
+        self.assertTrue(r['prev_matches_prior_row'])
+        self.assertFalse(r['ranking_semantics_verified'])
+        self.assertFalse(r['prior_day_feature_provenance_verified'])
+        self.assertEqual(r['candidate_codes'],[])
+        self.assertFalse(pending_rank_evidence(k,'2026-12-10','2026-12-14')['prev_matches_prior_row'])
     def test_topup_flags_are_not_an_authorization(self):
         k=dict(guard_topup_enabled=True,next_open_rebalance=True,guard_pending_target=.3,entry_stockcap=.16,guard_topup_held_indices=[0],guard_rank_symbols=['1476'])
         r=pending_topup_evidence(k,'2026-12-11','2026-12-14')
