@@ -23,6 +23,18 @@ class PendingSignalEvidenceTest(unittest.TestCase):
         self.assertFalse(r['prior_day_feature_provenance_verified'])
         self.assertEqual(r['candidate_codes'],[])
         self.assertFalse(pending_rank_evidence(k,'2026-12-10','2026-12-14')['prev_matches_prior_row'])
+    def test_mixed_index_calendar_and_exact_rank(self):
+        k=dict(side_ranked={'t':3,'date':'2026-12-14','prev':[100.,200.]},guard_rank_symbols=['1476','2412'],
+               guard_rank_prev_comparison=dict(signal_index=246,pending_index=3,signal_date='2026-12-11',pending_date='2026-12-14',
+                   comparisons={'signal_mark':dict(compared=2,total=2,all_close=True)}),
+               guard_a59_prefix_rank=dict(signal_date='2026-12-11',trade_date='2026-12-14',runtime_rank_exact_match=True,candidate_codes=['2412']))
+        r=pending_rank_evidence(k,'2026-12-11','2026-12-14')
+        self.assertEqual(r['candidate_codes'],['2412'])
+        self.assertTrue(r['ranking_semantics_verified'])
+        self.assertFalse(r['rule_verified'])
+        self.assertFalse(r['orders_published'])
+        k['guard_a59_prefix_rank']['runtime_rank_exact_match']=False
+        self.assertEqual(pending_rank_evidence(k,'2026-12-11','2026-12-14')['candidate_codes'],[])
     def test_topup_flags_are_not_an_authorization(self):
         k=dict(guard_topup_enabled=True,next_open_rebalance=True,guard_pending_target=.3,entry_stockcap=.16,guard_topup_held_indices=[0],guard_rank_symbols=['1476'])
         r=pending_topup_evidence(k,'2026-12-11','2026-12-14')
