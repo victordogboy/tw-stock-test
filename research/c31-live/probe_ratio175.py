@@ -49,6 +49,50 @@ def substitute_proxy(bundle, report, archived):
     bench[stage_inputs.LABEL]=idx/idx.iloc[0]
     bench.to_csv(file,index=False)
 
+def inspect_topup_branch(bundle):
+    """Inspect the locked simulator in its private runtime, not market records."""
+    import ast
+    import hashlib
+    expected='741862f102438f8f10fcf40cf2f9b47edb8fece004e0175ae3f1be7e94bd4ad5'
+    base=dict(schema=1,source_sha256=expected,rule_verified=False,
+              execution_ready=False,orders_published=False)
+    sources=[p for p in bundle.rglob('C26_SIMULATOR_FROZEN.py')
+             if hashlib.sha256(p.read_bytes()).hexdigest()==expected]
+    if not sources:
+        return dict(base,status='locked_source_not_found')
+    tree=ast.parse(sources[0].read_bytes())
+    fn=next((n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='simulate'),None)
+    if fn is None:
+        return dict(base,status='simulate_not_found')
+    parents={child:node for node in ast.walk(fn) for child in ast.iter_child_nodes(node)}
+    def summary(expr):
+        return dict(names=sorted({n.id for n in ast.walk(expr) if isinstance(n,ast.Name)}),
+                    operators=sorted({type(n).__name__ for n in ast.walk(expr)
+                                      if isinstance(n,(ast.operator,ast.cmpop,ast.boolop,ast.unaryop))}))
+    hits=[]
+    for node in ast.walk(fn):
+        if not isinstance(node,ast.Constant) or node.value!='topup':
+            continue
+        cur=node
+        chain=[]
+        while cur in parents:
+            cur=parents[cur]
+            if isinstance(cur,(ast.If,ast.IfExp,ast.For,ast.While)):
+                chain.append(cur)
+        conditions=[dict(line=n.lineno,**summary(n.test if isinstance(n,(ast.If,ast.IfExp,ast.While)) else n.iter)) for n in chain]
+        # Include only structural dependencies, not private source text,
+        # licensed arrays, prices or any hypothetical fill.
+        scope=next((n for n in chain if isinstance(n,ast.If)),None)
+        assignments=[]
+        if scope is not None:
+            for n in ast.walk(scope):
+                if isinstance(n,(ast.Assign,ast.AugAssign,ast.AnnAssign)) and n.value is not None:
+                    targets=n.targets if isinstance(n,ast.Assign) else [n.target]
+                    assignments.append(dict(line=n.lineno,targets=sorted({x.id for t in targets for x in ast.walk(t) if isinstance(x,ast.Name)}),**summary(n.value)))
+        hits.append(dict(line=node.lineno,conditions=conditions,assignments=assignments[:60]))
+    return dict(base,status='branch_structure_captured' if hits else 'topup_marker_not_found',
+                source_sha_verified=True,markers=hits[:12])
+
 def main():
     cli=argparse.ArgumentParser()
     cli.add_argument('bundle',type=Path)
@@ -122,6 +166,10 @@ def main():
         except (KeyError,TypeError,ValueError):
             pending_evidence=dict(schema=1,status='capture_blocked',reason='pending_order_schema',orders=[],topup_intent_count=None,rule_verified=False,execution_ready=False,orders_published=False)
         plan['guard_topup_source']['pending_order_evidence']=pending_evidence
+        try:
+            plan['guard_topup_source']['locked_branch_evidence']=inspect_topup_branch(bundle)
+        except (OSError,ValueError,TypeError,SyntaxError):
+            plan['guard_topup_source']['locked_branch_evidence']=dict(schema=1,status='capture_blocked',rule_verified=False,execution_ready=False,orders_published=False)
         for o in core_order_rows.itertuples():
             if ANCHOR<o.date<report['trade_date']:
                 orders.append(dict(date=o.date,signal=o.signal_date,code=o.code,sleeve='core',
