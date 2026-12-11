@@ -88,13 +88,39 @@ def original_reversal_watchlist(frame):
         old_open=bool(c.old_preselected(d,slots,held)) if slots else False
         daily=codes(c.plans(t,model,strict,min(int(n),slots),held)) if slots and t in c.raw else []
         intra=codes(q.lists[rank_model][t][:int(width)]) if rank_mode!='control' and t in q.lists[rank_model] else []
+        # Read the exact prior-close trigger definitions from the frozen
+        # A55 and A61 rank routes. These are observations, not authorizations.
+        # A65 delay and core/side execution still control eligibility.
+        original_open_branch=mode=='control' or old_open
+        open_filter=None
+        if not original_open_branch:
+            filter_env=env['orig_open'].__globals__
+            if callable(filter_env.get('allow')) and 'FILTER' in filter_env:
+                rule,threshold,fraction=filter_env['FILTER']
+                open_filter=bool(filter_env['allow'](t,rule,threshold))
         rows=[]
         for code in dict.fromkeys(old_rank+daily+intra):
-            j=list(g['K']).index(code)
-            rows.append(dict(code=code,prior_mark=float(d['prev'][j]),already_held=code in held,
+            j=list(g['K']).index(code);p=float(d['prev'][j]);conditions=[]
+            if code not in held:
+                origin=c.m.origin.get((t,j))
+                if original_open_branch and code in old_rank and origin is not None and origin[0]>=.01:
+                    conditions.append(dict(route='A_open',price_cap=float(c.m.tickdown(p*(1+c.m.buy_cap))),eligibility='prior_rebound_ge_1pct; source_first_eligible_order_only'))
+                elif not original_open_branch and code in daily:
+                    conditions.append(dict(route='A61_daily',price_cap=float(c.m.tickdown(p*(1+cap))),prior_filter_passed=open_filter))
+                def intraday_levels(label,arm,fl,cp,refs):
+                    conditions.append(dict(route=label+'_C',arm_price=float(c.m.tickdown(p*arm)),reclaim_price=float(c.m.tickup(p*fl)),price_cap=float(c.m.tickdown(p*cp))))
+                    if refs:
+                        _,floor,ceiling=refs[0]
+                        conditions.append(dict(route=label+'_B',reclaim_price=float(floor),price_cap=float(ceiling)))
+                if code in old_rank and rank_mode in ('control','merge'):
+                    intraday_levels('A55',.925,.94,.965,c.m.carry.get((t,j),[]))
+                if code in intra and rank_mode!='control':
+                    intraday_levels('A61',.9125,.9225,.9525,q.carry[rank_model].get((t,j),[]))
+            rows.append(dict(code=code,prior_mark=p,already_held=code in held,
                              original_rank=old_rank.index(code)+1 if code in old_rank else None,
                              daily_rank=daily.index(code)+1 if code in daily else None,
-                             intraday_rank=intra.index(code)+1 if code in intra else None))
+                             intraday_rank=intra.index(code)+1 if code in intra else None,
+                             original_price_observations=conditions))
         return dict(base,status='source_watchlist_captured',signal_date=signal,trade_date=trade,
                     prior_price_verified=True,slots=slots,prior_held_codes=sorted(held),
                     daily_model=str(model),daily_mode=str(mode),daily_open_cap=float(cap),
