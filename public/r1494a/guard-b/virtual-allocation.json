@@ -3,9 +3,9 @@
   "model": "Guard10-B",
   "scope": "virtual_source_allocation_audit",
   "status": "virtual_model_audit_ready",
-  "signal_date": "2026-12-09",
-  "trade_date": "2026-12-10",
-  "source_sha256": "929aae1d2e5a05037e8fe8048f765885641fdd10c37d07786bf2215f369ce627",
+  "signal_date": "2026-12-10",
+  "trade_date": "2026-12-11",
+  "source_sha256": "4bf84e23cdca3e599ba8f1581e40989055ef19894e87cad9ac19b4c6e07c1fa9",
   "paths": [
     {
       "route": "OHLC",
@@ -740,10 +740,65 @@
               "weight": 0.15873322680636018
             }
           ]
+        },
+        {
+          "date": "2026-12-10",
+          "virtual_cash": 1226104.8834846898,
+          "virtual_stock_value": 1814982.2053489345,
+          "virtual_nav": 3041087.088833624,
+          "source_events": [
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "action": "BUY",
+              "price": 387.5,
+              "equivalent_shares": 792.9061185729022,
+              "stock_fill_verified": false
+            }
+          ],
+          "allocation": {
+            "evidence": "exported_outer_transfer",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": -2.3283064365386963e-10,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "equivalent_shares": 947.5610112832258,
+              "close_reference": 389,
+              "weight": 0.12120706267920392
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.6438711777605,
+              "close_reference": 189.5,
+              "weight": 0.15470159184708707
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.806264874648,
+              "close_reference": 236.5,
+              "weight": 0.1632982440609162
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544973,
+              "close_reference": 160,
+              "weight": 0.15761330166725213
+            }
+          ]
         }
       ],
       "allocation_days": 2,
-      "as_of": "2026-12-09"
+      "as_of": "2026-12-10"
     },
     {
       "route": "OLHC",
@@ -1478,10 +1533,65 @@
               "weight": 0.1587332254867827
             }
           ]
+        },
+        {
+          "date": "2026-12-10",
+          "virtual_cash": 1226104.9023772937,
+          "virtual_stock_value": 1814982.2114132473,
+          "virtual_nav": 3041087.113790541,
+          "source_events": [
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "action": "BUY",
+              "price": 387.5,
+              "equivalent_shares": 792.9061316179769,
+              "stock_fill_verified": false
+            }
+          ],
+          "allocation": {
+            "evidence": "exported_outer_transfer",
+            "changes": [],
+            "virtual_stock_value_delta": 0,
+            "implied_cash_residual": -2.3283064365386963e-10,
+            "exported_transfer_twd": 0,
+            "exported_fee_twd": 0,
+            "stock_fill": false
+          },
+          "holdings": [
+            {
+              "code": "1476",
+              "sleeve": "core",
+              "equivalent_shares": 947.5610268727185,
+              "close_reference": 389,
+              "weight": 0.12120706367863535
+            },
+            {
+              "code": "3532",
+              "sleeve": "recovery",
+              "equivalent_shares": 2482.643871177761,
+              "close_reference": 189.5,
+              "weight": 0.15470159057751656
+            },
+            {
+              "code": "2492",
+              "sleeve": "recovery",
+              "equivalent_shares": 2099.8062648746486,
+              "close_reference": 236.5,
+              "weight": 0.16329824272079657
+            },
+            {
+              "code": "6173",
+              "sleeve": "recovery",
+              "equivalent_shares": 2995.7236045544983,
+              "close_reference": 160,
+              "weight": 0.15761330037378643
+            }
+          ]
         }
       ],
       "allocation_days": 2,
-      "as_of": "2026-12-09"
+      "as_of": "2026-12-10"
     }
   ],
   "execution_ready": false,
