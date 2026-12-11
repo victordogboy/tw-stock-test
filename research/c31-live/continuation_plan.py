@@ -121,8 +121,28 @@ def build(report,trace,kernel,protection,positions):
                 gross_core_target_fraction=allocation*inner_target if prior_gate else 0.,
                 shadow_holdings=holdings,shadow_closes=shadow_closes,snapshots=snapshots,
                 candidates=candidates,conditional_only=True,
+                guard_topup_source=guard_topup_diagnostic(kernel,holdings,candidates,report['signal_date'],report['trade_date']),
                 historical_nav_exact=False,missing_minutes=0,
                 reversal_watch=bool(kernel.get('side_ranked') is not None and not kernel['next_buy_intents']))
+
+def guard_topup_diagnostic(kernel, holdings, candidates, signal_date, trade_date):
+    """Read-only pending-session evidence; no top-up formula or order inferred."""
+    rebalance=kernel.get('next_open_rebalance')
+    pending=kernel.get('pending_limit_buys')
+    entrants=kernel.get('next_buy_intents')
+    held=sorted(str(h['code']) for h in holdings if h['sleeve']=='core')
+    buy_codes=sorted({str(x['code']) for x in candidates if x['method'].startswith('BUY_')})
+    # A HOLD row only describes exit protection; it does not prove that an
+    # existing position cannot be topped up by the frozen source engine.
+    return dict(schema=1,scope='pending_core_topup_diagnostic',
+                signal_date=signal_date,trade_date=trade_date,
+                status='state_captured_rule_unverified' if isinstance(rebalance,bool) and pending is not None and entrants is not None else 'capture_missing',
+                next_open_rebalance=rebalance if isinstance(rebalance,bool) else None,
+                pending_limit_buy_count=len(pending) if pending is not None else None,
+                entrant_count=len(entrants) if entrants is not None else None,
+                held_core_codes=held,explicit_buy_codes=buy_codes,
+                held_without_explicit_buy=sorted(set(held)-set(buy_codes)),
+                topup_rule_verified=False,execution_ready=False,orders_published=False)
 
 def attach_holding_costs(plan,positions,orders,signal_date):
     """Read-only post-anchor shadow fills; never use C30 or a future session.
