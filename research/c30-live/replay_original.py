@@ -51,6 +51,55 @@ def append_inert_session(sc, engine):
     engine._C26_RET = np.vstack([engine._C26_RET, np.full_like(engine._C26_RET[-1], np.nan)])
 
 
+def compiled_guard_contract(frame):
+    """Inspect the ACTUAL compiled kernel and helpers, without invoking trades."""
+    import dis
+    import types
+    g,f=frame.f_globals,frame.f_locals
+    def describe(code):
+        # Nested code objects can contain ranking/filter lambdas.
+        def nested(c):
+            return [c]+[v for x in c.co_consts if isinstance(x,types.CodeType) for v in nested(x)]
+        all_codes=nested(code)
+        return dict(global_names=sorted({n for c in all_codes for n in c.co_names}),
+                    local_names=sorted({n for c in all_codes for n in c.co_varnames}),
+                    referenced_fields=sorted({x for c in all_codes for x in c.co_consts if isinstance(x,str) and x in ('prev','date','t','open','high','low','close','volume','minute','price','rank','shares')}),
+                    comparisons=sorted({str(i.argval) for c in all_codes for i in dis.get_instructions(c) if i.opname=='COMPARE_OP'}))
+    result=dict(schema=1,scope='actual_compiled_kernel_diagnostic',execution_ready=False,orders_published=False,rule_verified=False)
+    functions={}
+    for name in ('A32_PICK','A51_PICK','A68_LIMIT','EV_CORR_ALLOW'):
+        fn=g.get(name)
+        if isinstance(getattr(fn,'__code__',None),types.CodeType):
+            functions[name]=describe(fn.__code__)
+    result['functions']=functions
+    result['kernel_has_reversal_calls']={name:name in frame.f_code.co_names for name in ('A32_PICK','A51_PICK','A32_DATA')}
+    result['status']='compiled_helpers_captured' if functions else 'compiled_helpers_missing'
+    # R1 archived prefix capture: only prior mark/rank/age and actual held
+    # indices. No authorization from the inert session's final state.
+    try:
+        import math
+        sig,t=int(f['sig']),int(f['t'])
+        if not 0<=sig<t:raise ValueError('signal boundary')
+        order=g.get('A64_ORDER')
+        if order not in ('rank','weight'):order=str(order)[:40]
+        held=[]
+        for j in np.flatnonzero(f['qty']>1e-13):
+            prior=float(g['P'][sig,j]);nav=float(f['prev_nav']);weight=float(f['qty'][j])*prior/nav
+            rank=int(f['rank'][j]);age=int(f['held'][j])
+            if not all(math.isfinite(v) for v in (prior,nav,weight)) or prior<=0 or nav<=0:raise ValueError('invalid prior mark')
+            held.append(dict(code=str(g['K'][j]),rank=rank,held_sessions=age,prior_weight=weight,
+                             source_exit_pending=bool(j in f['to_sell'] or j in f['pending_sell']),
+                             finite_candidate_score=bool(np.isfinite(f['cand'][j]))))
+        result['topup_prefix']=dict(status='observations_captured',signal_date=str(g['D'][sig].date()),trade_date=str(g['D'][t].date()),
+            a64_order=order,held=held,fc09_enabled=bool(g['FC09_TOPUP']),
+            a64_scope=str(g['A64_SCOPE']),a64_rank=int(g['A64_RANK']),a64_small=float(g['A64_SMALL']),
+            a64_corr=bool(g['A64_CORR']),a67_enabled=bool(g['A67_TOPUP']>0),minimum_topup_nav=float(g['MIN_TOPUP_NAV']),
+            exact_preorder_capture=False,execution_ready=False,orders_published=False)
+    except (KeyError,TypeError,ValueError,IndexError,AttributeError,ZeroDivisionError,OverflowError):
+        result['topup_prefix']=dict(status='capture_unavailable',execution_ready=False,orders_published=False)
+    return result
+
+
 def run_original(bundle, trade_date):
     path_read = Path.read_text
 
@@ -151,6 +200,10 @@ def run_original(bundle, trade_date):
                 'reversalLimit': float(frame.f_globals['A44_LIMIT']),
             }
             captured['side_trace'] = frame.f_globals['A32_TRACE'].copy()
+            try:
+                captured['guard_compiled_contract']=compiled_guard_contract(frame)
+            except (KeyError,TypeError,ValueError,AttributeError,RuntimeError):
+                captured['guard_compiled_contract']=dict(status='capture_blocked',rule_verified=False,execution_ready=False,orders_published=False)
             # Guard B-specific read-only source evidence; do not change C30/C31
             # execution, existing reversal_watch or the frozen simulator.
             try:
