@@ -36,7 +36,7 @@ export function settleCoreRisk(h,intent,m,route,sellFee=.0044275,groupActive=fal
  let stop=current?cross(current.level,false,0):null;
  let deferred=pending?cross(unlock(),true,0):null;
  let restore=restoreOrder?.shares?{...restoreOrder}:null;
- if(restoreOrder&&(!['restore','gap_restore'].includes(restoreOrder.restore_mode)||!Number.isSafeInteger(restoreOrder.shares)||restoreOrder.shares<0||restoreOrder.shares>0&&(!pos(restoreOrder.price)||!Number.isFinite(restoreOrder.fill_time)||restoreOrder.fill_time<0||restoreOrder.fill_time>3||Math.abs(at(restoreOrder.fill_time)-restoreOrder.price)>1e-6)))throw Error('restore execution evidence');
+ if(restoreOrder&&(!['restore','gap_restore','topup'].includes(restoreOrder.restore_mode)||!Number.isSafeInteger(restoreOrder.shares)||restoreOrder.shares<0||restoreOrder.shares>0&&(!pos(restoreOrder.price)||!Number.isFinite(restoreOrder.fill_time)||restoreOrder.fill_time<0||restoreOrder.fill_time>3||Math.abs(at(restoreOrder.fill_time)-restoreOrder.price)>1e-6)))throw Error('restore execution evidence');
  for(let i=0;i<16&&(stop||deferred||restore);i++){
   if(restore&&(!stop||restore.fill_time<stop.time-1e-10)&&(!deferred||restore.fill_time<deferred.time-1e-10)){
    t=restore.fill_time;
@@ -44,14 +44,16 @@ export function settleCoreRisk(h,intent,m,route,sellFee=.0044275,groupActive=fal
    const mode=restore.restore_mode,n=restore.shares;
    // Conservative fixed-order policy: any earlier protection event cancels
    // this reservation rather than resizing the previously frozen quantity.
-   const eligible=events.length===0&&!temporaryLocked&&active>0&&!pending&&n<=s.target_shares-active&&
-      (mode==='restore'?!s.restored&&n<=s.reduced:(!s.block||s.restored>0&&!warn)&&n<=s.gap_reduced);
+   const eligible=events.length===0&&!temporaryLocked&&active>0&&!pending&&
+      (mode==='topup'?(!s.block||s.restored>0&&!warn)&&(!s.stage||s.restored>0):n<=s.target_shares-active&&
+      (mode==='restore'?!s.restored&&n<=s.reduced:(!s.block||s.restored>0&&!warn)&&n<=s.gap_reduced));
    if(eligible){
     const cost=restore.gross+restore.fee;
     avg=(active*avg+cost)/(active+n);active+=n;
     const a=s.cycle;a[0]+=n;a[1]+=cost;a[2]=Math.max(a[2],a[1]);a[3]+=cost;
     if(mode==='restore'){s.restored=1;s.reduced=0;}
-    else s.gap_reduced-=n;
+    else if(mode==='gap_restore')s.gap_reduced-=n;
+    else {s.target_shares=(s.target_shares??active-n)+n;if(restore.amplified===true)s.amplified=true;}
     events.push({...restore,action:'BUY',reason:mode,status:'MODEL_FILLED'});
     current=select();stop=cross(current.level,false,t);
    }else events.push({...restore,action:'BUY',shares:0,price:null,gross:0,fee:0,status:'NOT_FILLED',reason:'restore_cancelled_by_lifecycle'});
