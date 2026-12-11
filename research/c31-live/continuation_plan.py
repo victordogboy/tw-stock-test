@@ -125,6 +125,25 @@ def build(report,trace,kernel,protection,positions):
                 historical_nav_exact=False,missing_minutes=0,
                 reversal_watch=bool(kernel.get('side_ranked') is not None and not kernel['next_buy_intents']))
 
+def pending_core_order_evidence(rows,signal_date,trade_date):
+    """Read-only pending-session intents, never execution or sizing."""
+    orders=[]
+    base=dict(schema=1,signal_date=signal_date,trade_date=trade_date,
+              source='original_core_order_log_price_less_pending_session',
+              rule_verified=False,execution_ready=False,orders_published=False)
+    for row in rows:
+        if str(row.get('date'))!=trade_date:
+            continue
+        if str(row.get('signal_date'))!=signal_date or row.get('filled') not in (False,0,'False','false','0'):
+            return dict(base,status='capture_blocked',reason='pending_date_or_fill_state',orders=[],topup_intent_count=None)
+        level=number(row.get('level'))
+        orders.append(dict(code=str(row['code']),side=str(row['action']),
+                           method=str(row['type']),reason=str(row['reason']),
+                           reference_level=level if level is not None and level>0 else None,
+                           filled=False,execution_price=None,execution_quantity=None))
+    return dict(base,status='pending_intents_observed' if orders else 'no_pending_order_log_rows',
+                orders=orders,topup_intent_count=sum(o['side']=='BUY' and 'topup' in o['reason'].lower() for o in orders))
+
 def guard_topup_diagnostic(kernel, holdings, candidates, signal_date, trade_date):
     """Read-only pending-session evidence; no top-up formula or order inferred."""
     rebalance=kernel.get('next_open_rebalance')
