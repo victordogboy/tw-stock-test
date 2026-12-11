@@ -4,6 +4,7 @@
 import {freezeReservations} from './fixed-preopen-reservations.mjs';
 import {settleFixedResearchDay} from './fixed-preopen-settlement.mjs';
 import {newEntryProtection} from './fixed-preopen-entry-protection.mjs';
+import {coreRiskIntent,settleCoreRisk} from './fixed-preopen-core-risk.mjs';
 const pos=x=>Number.isFinite(x)&&x>0;
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
 const closeEnough=(a,b)=>Math.abs(a-b)<.02;
@@ -29,15 +30,22 @@ export function recoveryExitFill(h,intent,m,sellFee=.0044275){
  if(price>m.upper+1e-7)throw Error('invalid recovery exit price');
  return {status:'MODEL_FILLED',stop,shares:h.shares,price,reason};
 }
-export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],recoveryContext=null,maxPositions=8,stockCap=.30,buyFee=.0014275,sellFee=.0044275}){
+export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],recoveryContext=null,coreContext=null,maxPositions=8,stockCap=.30,buyFee=.0014275,sellFee=.0044275}){
  if(!date(signalDate)||!date(tradeDate)||tradeDate<=signalDate||account.as_of!==signalDate||!Array.isArray(sells)||!Number.isFinite(sellFee)||sellFee<0||sellFee>=1)throw Error('invalid date or account');
  if(account.holdings.some(h=>!pos(h.avg)))throw Error('missing cost basis');
  const pending=account.holdings.filter(h=>(h.pending_shares??0)>0);
  for(const h of pending){
-  if(!Number.isSafeInteger(h.pending_shares)||h.pending_shares!==h.shares||!['core','recovery'].includes(h.sleeve))throw Error('partial pending lifecycle requires full risk scheduler');
+  if(!Number.isSafeInteger(h.pending_shares)||(h.pending_shares!==h.shares&&!(coreContext!==null&&h.sleeve==='core'))||!['core','recovery'].includes(h.sleeve))throw Error('partial pending lifecycle requires full risk scheduler');
   if(candidates.some(c=>c.code===h.code)||sells.some(s=>s.code===h.code))throw Error('pending inventory cannot receive overlapping orders');
  }
  if(account.holdings.some(h=>h.pending_shares!=null&&(!Number.isSafeInteger(h.pending_shares)||h.pending_shares<0)))throw Error('invalid pending inventory');
+ const coreIntents=[];
+ if(coreContext!==null){
+  for(const h of account.holdings.filter(h=>h.sleeve==='core')){
+   if(candidates.some(c=>c.code===h.code)||sells.some(s=>s.code===h.code))throw Error('core lifecycle overlaps explicit orders');
+   coreIntents.push(coreRiskIntent(h,coreContext[h.code]));
+  }
+ }
  const recoveryIntents=[];
  if(recoveryContext!==null){
   const rec=account.holdings.filter(h=>h.sleeve==='recovery');
@@ -67,7 +75,7 @@ export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],
   seen.add(s.code);
   return {code:s.code,method:s.method,fixed_shares:s.fixed_shares,trigger_price:['SELL_STOP','SELL_LIMIT'].includes(s.method)?s.trigger_price:null};
  });
- return {scope:'research_fixed_daily_plan',signal_date:signalDate,trade_date:tradeDate,opening:{as_of:account.as_of,cash:account.cash,nav:account.nav,holdings:account.holdings.map(h=>({...h}))},reservation:{...reservation,orders:buys.map(o=>({...o,entry_protection:o.entry_protection?{...o.entry_protection}:null}))},buys,exits,recoveryIntents,maxPositions,stockCap,buyFee,sellFee,execution_ready:false,orders_published:false};
+ return {scope:'research_fixed_daily_plan',signal_date:signalDate,trade_date:tradeDate,opening:{as_of:account.as_of,cash:account.cash,nav:account.nav,holdings:account.holdings.map(h=>({...h}))},reservation:{...reservation,orders:buys.map(o=>({...o,entry_protection:o.entry_protection?{...o.entry_protection}:null}))},buys,exits,recoveryIntents,coreIntents,maxPositions,stockCap,buyFee,sellFee,execution_ready:false,orders_published:false};
 }
 // Frozen core: try next opening, otherwise wait for three ticks above the
 // lower bound. Frozen recovery: retry only at the next tradable opening.
@@ -159,7 +167,19 @@ export function settleFixedAccount({plan,market,marketDate,route}){
   }
   if(r.status!=='HOLD')events.push({code:h.code,action:'SELL',method:'RECOVERY_LIFECYCLE',requested_shares:h.shares,...r,gross,fee,cash_after:cash});
  }
- for(const old of a.holdings.filter(h=>(h.pending_shares??0)>0&&!(plan.recoveryIntents??[]).some(i=>i.code===h.code))){
+ const coreIntents=plan.coreIntents??[];
+ const coreWeight=coreIntents.reduce((n,i)=>{const h=holdings.get(i.code);return n+h.shares*h.mark;},0);
+ const gapWeight=coreIntents.reduce((n,i)=>{const h=holdings.get(i.code);return n+(market[i.code].open/i.features.reference-1<=-.015?h.shares*h.mark:0);},0);
+ const groupActive=coreIntents.length>=3&&coreWeight>0&&gapWeight/coreWeight>=.5;
+ for(const intent of coreIntents){
+  const h=holdings.get(intent.code);
+  if(!h||plan.buys.some(b=>b.code===h.code)||plan.exits.some(s=>s.code===h.code))throw Error('core inventory overlap');
+  const r=settleCoreRisk(h,intent,market[h.code],route,plan.sellFee,groupActive);
+  for(const e of r.events){cash+=e.gross-e.fee;events.push({...e,cash_after:cash});}
+  if(r.shares===0)holdings.delete(h.code);
+  else Object.assign(h,{shares:r.shares,pending_shares:r.pending_shares,core_state:r.core_state});
+ }
+ for(const old of a.holdings.filter(h=>(h.pending_shares??0)>0&&!(plan.recoveryIntents??[]).some(i=>i.code===h.code)&&!coreIntents.some(i=>i.code===h.code))){
   const h=holdings.get(old.code);
   if(!h||h.shares!==old.shares||plan.buys.some(b=>b.code===h.code)||plan.exits.some(s=>s.code===h.code))throw Error('pending inventory overlap');
   const hit=pendingExit(h,market[h.code],route),shares=hit?h.pending_shares:0,gross=shares*(hit?.price??0),fee=gross*plan.sellFee;
@@ -177,5 +197,5 @@ export function settleFixedAccount({plan,market,marketDate,route}){
  const value=end.reduce((n,h)=>n+h.shares*h.mark,0),nav=cash+value;
  const expected=a.cash+events.reduce((n,e)=>n+(e.action==='BUY'?-e.gross-e.fee:e.gross-e.fee),0);
  if(!closeEnough(cash,expected)||cash< -1e-7||end.length>plan.maxPositions||!pos(nav))throw Error('closing reconciliation');
- return {scope:'research_fixed_daily_account',as_of:marketDate,route,cash,nav,stock_value:value,holdings:end,events,daily_return:nav/a.nav-1,opening_buy_cash_used:buyResult.total_cost,weight_breaches:end.filter(h=>h.shares*h.mark/nav>plan.stockCap+1e-8).map(h=>h.code),execution_ready:false,orders_published:false,broker_fill_verified:false,limitations:['Explicit frozen exits and opt-in new-position protection subset only; full Guard B lifecycle, partial-pending overlap and same-name existing-position overlap not integrated. Full-pending positions retry per sleeve on subsequent sessions.','Daily price-path model, not actual odd-lot matching.']};
+ return {scope:'research_fixed_daily_account',as_of:marketDate,route,cash,nav,stock_value:value,holdings:end,events,daily_return:nav/a.nav-1,opening_buy_cash_used:buyResult.total_cost,weight_breaches:end.filter(h=>h.shares*h.mark/nav>plan.stockCap+1e-8).map(h=>h.code),execution_ready:false,orders_published:false,broker_fill_verified:false,limitations:['Explicit frozen exits and opt-in new-position protection subset only; existing-core protection subset is opt-in; original core exit/restore/topup overlap and complete lifecycle parity not integrated. Full-pending positions retry per sleeve on subsequent sessions.','Daily price-path model, not actual odd-lot matching.']};
 }
