@@ -531,6 +531,16 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
   el('guardOriginalCompareNote').textContent='原始模型截至 '+s.date+'｜等效資產 '+cashfmt(original.nav_twd)+' 元｜估計現金 '+cashfmt(original.estimated_cash)+' 元。'+(differing?'與網頁整數帳本存在 '+differing+' 檔股數差異。':'股數差異均小於 1 股。')+' 原始等效股數包含虛擬風險池換算，不是可下單股數，不自動補買或覆蓋帳本。';
   auditTable('guardOriginalCompareTable',['標的','原始等效股數','網頁模型股數','網頁－原始','原始昨收'],rows);
  }
+ const topup=s.original_topup;
+ const flag=topup?.pending_flag_evidence,prefix=topup?.compiled_prefix_observations;
+ const topupValid=partialOnly&&topup?.signal_date===s.date&&topup.trade_date===s.trade&&topup.execution_ready===false&&topup.orders_published===false&&flag?.status==='flags_captured'&&flag.signal_date===s.date&&flag.trade_date===s.trade&&flag.execution_ready===false&&flag.orders_published===false&&prefix?.status==='observations_captured'&&prefix.signal_date===s.date&&prefix.trade_date===s.trade&&prefix.execution_ready===false&&prefix.orders_published===false&&Array.isArray(prefix.held)&&Array.isArray(flag.held_codes)&&Number.isFinite(flag.target_fraction)&&flag.target_fraction>=0&&flag.target_fraction<=1&&Number.isFinite(flag.stock_cap)&&flag.stock_cap>0&&flag.stock_cap<=1;
+ const topupText=h=>{
+  if(!topupValid||h.sleeve!=='core'||!flag.held_codes.includes(h.code))return '';
+  const x=prefix.held.find(v=>v.code===h.code);
+  if(!x||!Number.isFinite(x.prior_weight)||x.prior_weight<0)return '';
+  if(!flag.enabled||!flag.rebalance)return '原始加碼分支未啟用';
+  return '原始加碼：開盤後計算｜內層昨收權重 '+pct(x.prior_weight)+'／單股上限 '+pct(flag.stock_cap)+'｜原始內層目標 '+pct(flag.target_fraction)+'；須依開盤價、先前退出與可用資金計算，非已發布買單';
+ };
  const watch=s.original_watchlist;
  const watchValid=partialOnly&&watch?.scope==='original_runtime_watchlist'&&watch.status==='source_watchlist_captured'&&watch.signal_date===s.date&&watch.trade_date===s.trade&&watch.prior_price_verified===true&&watch.execution_ready===false&&watch.orders_published===false&&watch.exact_entry_verified===false&&watch.quantity_verified===false&&Array.isArray(watch.candidates)&&watch.candidates.every(x=>typeof x.code==='string'&&/^\d{4,6}$/.test(x.code)&&Number.isFinite(x.prior_mark)&&x.prior_mark>0)&&new Set(watch.candidates.map(x=>x.code)).size===watch.candidates.length;
  const watchRows=watchValid?watch.candidates:[];
@@ -554,7 +564,7 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  const state=h=>allocation(h)?'待開盤模型撮合；未成交不增加持股':h.delta?'配置差額 '+cashfmt(h.delta)+' 股（未下單）'+(confirmedCore(h)?'｜初始風控已重建':''):confirmedRecovery(h)?'已重建恢復退出條件｜模型第 '+confirmedRecovery(h).next_holding_session+'/15 日':confirmedCore(h)?'來源續抱；無配置加碼委託':'持股已核對；今日動作待驗';
  const stop=h=>{const x=confirmedRecovery(h);return x?(x.action==='SELL_OPEN_IF_TRADABLE'?'開盤可成交則退出（'+(x.open_reason||'風控')+'）': '≤ '+fmt(h.base_stop_reference)+'｜條件停損'+(x.close_exit_due?'；到期收盤退出':''))+'；跌停不能確認成交；無固定停利':confirmedCore(h)?coreInfo(h):'基礎觀察價 '+fmt(h.base_stop_reference)+'；'+(decision(h)?.source_method==='HOLD'?'核心來源續抱／完整風控待核':h.sleeve==='recovery'?'恢復策略風控待核':'核心完整風控待核對')+'；無固定停利';};
  const sell=h=>scheduledExit(h)?cashfmt(h.shares)+' 股（退出條件成立且可成交）':allocation(h)?.action==='SELL'?'最多 '+cashfmt(allocation(h).requested_shares)+' 股（模型）':confirmedRecovery(h)?cashfmt(h.shares)+' 股（條件成立且可成交）':'未發布';
- const quickRows=s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),cost(h),pnl(h,h.mark)+'\n昨收估算',buy(h),[allocationText(h),restore(h)?entryCondition(restore(h)):'',stop(h)].filter(Boolean).join('\n'),sell(h),state(h)]);
+ const quickRows=s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),cost(h),pnl(h,h.mark)+'\n昨收估算',buy(h),[allocationText(h),restore(h)?entryCondition(restore(h)):'',stop(h),topupText(h)].filter(Boolean).join('\n'),sell(h),state(h)]);
  const freshEntries=entries.filter(e=>e.kind==='NEW_ENTRY');
  for(const e of freshEntries)quickRows.push([stockLabel(e.code)+'\n'+(e.sleeve==='core'?'核心新進場':'恢復新進場'),'尚未買入','—','參考 '+cashfmt(e.estimated_max_shares)+' 股',entryCondition(e),'—','待來源觸發（非成交）']);
  for(const x of watchRows)quickRows.push([stockLabel(x.code)+'\n原反彈觀察｜昨收 '+fmt(x.prior_mark),'—','—','待原引擎計算',[watchRank(x),watchPrices(x),'開盤／盤中資格及成交量待確認'].filter(Boolean).join('\n'),'—',x.already_held?'來源已持有；非新買單':'候選觀察；非委託']);
@@ -655,7 +665,7 @@ async function guardActionBook(){
     if(gen!==guardActionGen)return;
     const observation=observeBlockedPaper(prior,ledger,history,c,next,shared,source,recovery,continuation);
     const route='OLHC',m=observation.paths.find(x=>x.route===route);
-    const snapshot={date:observation.signal_date,trade:observation.trade_date,route,cash:m.opening_cash,nav:m.opening_nav,rows:m.positions,events:m.previous_events.map(e=>({...e,date:observation.signal_date})),partial_observation:true,source_no_new_entry:false,original_watchlist:shared.checkpoint_plan?.guard_reversal_source?.original_runtime_watchlist,original_comparison:source.original_checkpoint_parity===true&&source.signal_date===observation.signal_date&&source.trade_date===observation.trade_date&&source.source_sha256===observation.source_sha256?source.paths.find(x=>x.route===route)?.rows?.at(-1):null};
+    const snapshot={date:observation.signal_date,trade:observation.trade_date,route,cash:m.opening_cash,nav:m.opening_nav,rows:m.positions,events:m.previous_events.map(e=>({...e,date:observation.signal_date})),partial_observation:true,source_no_new_entry:false,original_watchlist:shared.checkpoint_plan?.guard_reversal_source?.original_runtime_watchlist,original_topup:shared.checkpoint_plan?.guard_topup_source,original_comparison:source.original_checkpoint_parity===true&&source.signal_date===observation.signal_date&&source.trade_date===observation.trade_date&&source.source_sha256===observation.source_sha256?source.paths.find(x=>x.route===route)?.rows?.at(-1):null};
     const risk={scope:'partial_holding_risk_observation',status:'partial_risk_ready',signal_date:observation.signal_date,trade_date:observation.trade_date,source_sha256:observation.source_sha256,execution_ready:false,orders_published:false,allocation_orders_published:false,paths:[{route,positions:m.positions.map(h=>h.risk)}]};
     renderBlockedSnapshot(snapshot,{source_sha256:observation.source_sha256,reason:continuation.reason},gen,risk,null);return;
    }
