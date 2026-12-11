@@ -2,6 +2,7 @@
 // audit stays separate and is not used as a substitute for this check.
 import assert from 'node:assert/strict';
 import {paperIntegrity} from '../../public/r1494a/guard-b/paper-integrity.mjs';
+import {observeBlockedPaper} from '../../public/r1494a/guard-b/paper-daily.mjs';
 const base='https://tw-stock-api.victordogboy.workers.dev/r1494a/';
 const get=async path=>{const r=await fetch(base+path,{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('HTTP '+r.status+' '+path);return r;};
 const read=p=>get(p).then(r=>r.json());
@@ -12,7 +13,25 @@ const run=async()=>{
  const dashboard=await get('guard-b/dashboard.mjs?v='+asset[1]).then(r=>r.text());
  assert.ok(dashboard.includes('paperIntegrity(c,paper,history,continuation).ok')&&dashboard.includes('每日整數股帳本：')&&dashboard.includes('Guard B primary paper account unavailable')&&dashboard.includes('data-guard="guardLedger"')&&dashboard.includes('read(\'./paper-history.json\')'),'primary paper pages not deployed');
  const [c,plan,history,continuation]=await Promise.all(['c26/data/forward-status.json','guard-b/paper-plan.json','guard-b/paper-history.json','guard-b/paper-continuation.json'].map(read));
- const daily=paperIntegrity(c,plan,history,continuation);assert.ok(daily.ok,JSON.stringify(daily.errors));
+ const daily=paperIntegrity(c,plan,history,continuation);
+ if(continuation.status==='blocked'){
+  assert.ok(!daily.ok,'blocked plan must never pass full acceptance');
+  assert.ok(dashboard.includes('observeBlockedPaper')&&dashboard.includes('partial_observation:true')&&dashboard.includes('新進場與加碼尚未驗證'),'partial dashboard asset not deployed');
+  const date=c.full_market_last_verified;
+  const [ledger,prior,next,shared,source,recovery]=await Promise.all(['guard-b/paper-ledger.json','guard-b/paper-plans/'+date+'.json','guard-b/next-session.json','c31/forward.json','guard-b/original-forward.json','guard-b/recovery-forward.json'].map(read));
+  const obs=observeBlockedPaper(prior,ledger,history,c,next,shared,source,recovery,continuation);
+  assert.equal(obs.status,'partial_observation_ready');
+  assert.equal(obs.execution_ready,false);assert.equal(obs.orders_published,false);
+  for(const p of obs.paths){
+   const book=ledger.books.find(b=>b.route===p.route);
+   assert.equal(p.opening_nav,book.nav);assert.equal(p.opening_cash,book.cash);
+   assert.deepEqual(p.entries,[]);assert.deepEqual(p.allocation,[]);
+   assert.deepEqual(p.positions.map(h=>[h.code,h.shares]),book.holdings.map(h=>[h.code,h.shares]));
+   console.log(JSON.stringify({route:p.route,date,trade:obs.trade_date,positions:p.positions.length,cash:p.opening_cash,nav:p.opening_nav,partial_observation_ready:true,paper_plan_ready:false,full_acceptance_errors:daily.errors,broker_execution_verified:false}));
+  }
+  return;
+ }
+ assert.ok(daily.ok,JSON.stringify(daily.errors));
  const fresh=x=>x.source_sha256===c.sha256_gzip&&x.trade_date===c.next_exchange_trade_date&&x.execution_ready===false&&x.orders_published===false;
  assert.ok([plan,history,continuation].every(fresh),'mixed source revisions');
  assert.equal(plan.status,'paper_plan_ready');assert.equal(history.status,'paper_history_ready');assert.ok(['awaiting_trade_session','paper_next_plan_ready'].includes(continuation.status),continuation.reason);
