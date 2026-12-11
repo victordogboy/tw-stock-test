@@ -95,10 +95,10 @@ export function settlePaperDay(plan,route,session,source,coverage){return closeP
 
 import {corePreopen,restorationDiagnostic,recoveryDecision} from './action-plan.mjs';
 const finitePositive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
-function nextPaperPlan(prior,books,source,coverage,next,shared,recovery,corePreopen,restorationDiagnostic,recoveryDecision){
+function nextPaperPlan(prior,books,source,coverage,next,shared,recovery,corePreopen,restorationDiagnostic,recoveryDecision,readOnly=false){
  const fail=m=>{throw Error('paper next: '+m)},date=coverage.full_market_last_verified,trade=coverage.next_exchange_trade_date,sha=coverage.sha256_gzip;
  const fresh=x=>x?.signal_date===date&&x.trade_date===trade&&x.source_sha256===sha&&x.execution_ready===false&&x.orders_published===false;
- if(!fresh(source)||!fresh(next)||!fresh(recovery)||next.status!=='conditional_plan_ready'||next.original_reversal_screen?.status!=='screen_available'||next.original_reversal_screen.opening_screen!==false||next.original_reversal_screen.intraday_screen!==false||shared.signal_date!==date||shared.trade_date!==trade||shared.shadow_replay?.source_verified!==true||shared.checkpoint_plan?.gate_open!==next.core_gate)fail('new-entry or source branch not covered');
+ if(!fresh(source)||!fresh(next)||!fresh(recovery)||next.status!=='conditional_plan_ready'||next.original_reversal_screen?.status!=='screen_available'||(!readOnly&&(next.original_reversal_screen.opening_screen!==false||next.original_reversal_screen.intraday_screen!==false))||shared.signal_date!==date||shared.trade_date!==trade||shared.shadow_replay?.source_verified!==true||shared.checkpoint_plan?.gate_open!==next.core_gate)fail('new-entry or source branch not covered');
  const snaps=shared.checkpoint_plan.snapshots,market=snaps.at(-1)?.market;
  if(snaps.at(-1)?.date!==date||!Number.isFinite(market)||market<=0)fail('market');
  const paths=['OHLC','OLHC'].map(route=>{
@@ -130,6 +130,7 @@ function nextPaperPlan(prior,books,source,coverage,next,shared,recovery,corePreo
    return {...h,base_stop_reference:ref.base_stop,entry_price_reference:ref.entry_price,entry_date_reference:ref.entry_date,target,delta,net_pnl:(h.mark*.9955725-h.avg)*h.shares,net_rate:h.mark*.9955725/h.avg-1,holding_sessions:ref.holding_sessions,risk};
   });
   const allocation=positions.filter(h=>h.sleeve==='core'&&h.delta!==0).map(h=>({id:trade+':allocation:'+h.code,code:h.code,sleeve:h.sleeve,action:h.delta>0?'BUY':'SELL',requested_shares:Math.abs(h.delta),prior_shares:h.shares,target_shares:h.target,reference_price:h.mark,method:'NEXT_SESSION_OPEN_PROXY',status:'PENDING_MODEL_FILL',condition:'opening price within official limits; exits before allocation; cancel same-name addition on protection event; cap cash and 30% weight',expires:trade}));
+  if(readOnly)return {route,opening_cash:b.cash,opening_nav:b.nav,positions,allocation:[],entries:[],previous_events:b.events};
   const entries=[],accountRatio=b.nav/np.model_nav,scale=src.rows.at(-1).nav_twd/src.outer_state.nav;
   const cp=shared.checkpoint_plan,coreBudget=src.outer_state.risk*scale*accountRatio*Math.min(cp.inner_target,1/8,cp.stockcap);
   if(!finitePositive(accountRatio)||!Number.isFinite(coreBudget)||coreBudget<0)fail('source entry budget');
@@ -158,6 +159,21 @@ function nextPaperPlan(prior,books,source,coverage,next,shared,recovery,corePreo
   }
   return {route,opening_cash:b.cash,opening_nav:b.nav,positions,allocation,entries,source_quantity_scale:accountRatio,previous_events:b.events};
  });
+ if(readOnly)return {scope:'verified_partial_paper_observation',status:'partial_observation_ready',signal_date:date,trade_date:trade,source_sha256:sha,paths,execution_ready:false,orders_published:false,reason:'uncovered_source_branch; no buy authorization',no_new_entry_signal:false};
  return {...prior,signal_date:date,trade_date:trade,source_sha256:sha,paths,no_new_entry_signal:next.no_new_entry_signal,continuation_from:'paper_day_reconciled',prior_plan_source_sha256:prior.source_sha256,limitations:[...prior.limitations,'Source-following risk uses original model lifecycle and stop prices, not paper-cost-derived independent stops.','Virtual source exposure is reference-only; no automatic allocation from equivalent share changes.','New core/recovery entries use frozen source quantity subject to prior-day budget, cash and concentration. Reversal source screen must still be negative.']};
 }
 export function rollPaperPlan(prior,books,source,coverage,next,shared,recovery){return nextPaperPlan(prior,books,source,coverage,next,shared,recovery,corePreopen,restorationDiagnostic,recoveryDecision);}
+
+// Read-only display of current reconciled holdings while full plan is blocked.
+// Never archive as a dated paper plan or authorize new entries.
+export function observeBlockedPaper(prior,ledger,history,coverage,next,shared,source,recovery,continuation){
+ const date=coverage.full_market_last_verified,trade=coverage.next_exchange_trade_date,sha=coverage.sha256_gzip;
+ const fresh=x=>x?.source_sha256===sha&&x.trade_date===trade&&x.execution_ready===false&&x.orders_published===false;
+ if(!coverage.private_storage_verified||coverage.private_storage_as_of!==date||!fresh(ledger)||ledger.status!=='paper_day_reconciled'||ledger.as_of!==date||!fresh(history)||history.status!=='paper_history_ready'||history.as_of!==date||!fresh(continuation)||continuation.status!=='blocked'||continuation.signal_date!==date||ledger.plan_source_sha256!==prior.source_sha256||prior.trade_date!==date)throw Error('partial observation provenance');
+ for(const route of ['OHLC','OLHC']){
+  const b=ledger.books.find(x=>x.route===route),m=history.models.find(x=>x.route===route),d=m?.daily.at(-1);
+  const same=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x-y)<.01;
+  if(!b||!d||d.date!==date||m.as_of!==date||!same(b.cash,d.cash)||!same(b.nav,d.nav)||!same(b.stock_value,d.stock_value)||b.holdings.length!==d.holdings.length||!b.holdings.every(h=>d.holdings.some(x=>x.code===h.code&&x.sleeve===h.sleeve&&x.shares===h.shares&&same(x.avg,h.avg)&&same(x.mark,h.mark))))throw Error('partial observation ledger mismatch '+route);
+ }
+ return nextPaperPlan(prior,ledger.books,source,coverage,next,shared,recovery,corePreopen,restorationDiagnostic,recoveryDecision,true);
+}
