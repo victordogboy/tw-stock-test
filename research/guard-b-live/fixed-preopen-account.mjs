@@ -6,6 +6,7 @@ import {settleFixedResearchDay} from './fixed-preopen-settlement.mjs';
 import {newEntryProtection} from './fixed-preopen-entry-protection.mjs';
 import {coreRiskIntent,settleCoreRisk} from './fixed-preopen-core-risk.mjs';
 import {authorizeCoreRestore} from './fixed-preopen-restore.mjs';
+import {authorizeCoreTopups} from './fixed-preopen-topup.mjs';
 const pos=x=>Number.isFinite(x)&&x>0;
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
 const closeEnough=(a,b)=>Math.abs(a-b)<.02;
@@ -31,7 +32,7 @@ export function recoveryExitFill(h,intent,m,sellFee=.0044275){
  if(price>m.upper+1e-7)throw Error('invalid recovery exit price');
  return {status:'MODEL_FILLED',stop,shares:h.shares,price,reason};
 }
-export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],recoveryContext=null,coreContext=null,maxPositions=8,stockCap=.30,buyFee=.0014275,sellFee=.0044275}){
+export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],recoveryContext=null,coreContext=null,topupSignal=null,maxPositions=8,stockCap=.30,buyFee=.0014275,sellFee=.0044275}){
  if(!date(signalDate)||!date(tradeDate)||tradeDate<=signalDate||account.as_of!==signalDate||!Array.isArray(sells)||!Number.isFinite(sellFee)||sellFee<0||sellFee>=1)throw Error('invalid date or account');
  if(account.holdings.some(h=>!pos(h.avg)))throw Error('missing cost basis');
  const pending=account.holdings.filter(h=>(h.pending_shares??0)>0);
@@ -41,14 +42,20 @@ export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],
  }
  if(account.holdings.some(h=>h.pending_shares!=null&&(!Number.isSafeInteger(h.pending_shares)||h.pending_shares<0)))throw Error('invalid pending inventory');
  const coreIntents=[];
+ const topupCandidates=candidates.filter(c=>c.kind==='TOPUP');
+ const topupAuth=topupSignal===null?[]:authorizeCoreTopups({account,signal:topupSignal,limits:topupSignal.limits,buyFee});
+ if(topupSignal!==null&&coreContext===null)throw Error('topup requires core context');
+ if(coreContext!==null&&topupCandidates.some(c=>!topupAuth.some(x=>x.code===c.code&&x.method===c.method&&x.limit_price===c.limit_price&&x.restore_mode===c.restore_mode&&c.max_budget<=x.max_budget+1e-7)))throw Error('topup authorization mismatch');
  if(coreContext!==null){
   for(const h of account.holdings.filter(h=>h.sleeve==='core')){
    const i=coreRiskIntent(h,coreContext[h.code]),c=candidates.find(c=>c.code===h.code);
    if(sells.some(s=>s.code===h.code))throw Error('core lifecycle overlaps explicit orders');
    if(c){
-    if(c.kind!=='RESTORATION')throw Error('core lifecycle overlaps explicit orders');
+    if(c.kind!=='RESTORATION'&&c.kind!=='TOPUP')throw Error('core lifecycle overlaps explicit orders');
+    if(c.kind==='RESTORATION'){
     const auth=authorizeCoreRestore({holding:h,features:{...i.features,prior_net_mark:i.prior_net_mark},limitPrice:c.limit_price,buyFee});
     if(!auth||c.method!==auth.method||c.trigger_price!==auth.trigger_price||c.restore_mode!==auth.restore_mode||c.max_budget>auth.max_budget+1e-7)throw Error('restore authorization mismatch');
+    }
    }
    coreIntents.push(i);
   }
@@ -162,6 +169,12 @@ export function settleFixedAccount({plan,market,marketDate,route}){
   else {
    Object.assign(h,{shares:risk.remaining_shares,pending_shares:risk.pending_shares,sleeve:b.entry_protection.sleeve});
    if(b.entry_protection.sleeve==='recovery'&&pos(b.entry_protection.signal_market))h.recovery_state={held_sessions:1,signal_market:b.entry_protection.signal_market};
+   if(b.entry_protection.sleeve==='core'){
+    const cost=e.gross+e.fee,sold=risk.events.filter(x=>x.action==='SELL');
+    const net=sold.reduce((n,x)=>n+x.gross-x.fee,0),tail=sold.filter(x=>x.reason==='entry_day_tail').reduce((n,x)=>n+x.shares,0);
+    const tailTriggered=risk.events.some(x=>x.reason==='entry_day_tail'),stopped=risk.events.length>0;
+    h.core_state={stage:stopped,block:stopped,gap_done:false,tail_done:tailTriggered,tail_only:tailTriggered&&!risk.events.some(x=>x.reason==='entry_day_hard_stop'),amplified:false,restored:0,held_sessions:1,target_shares:e.shares,reduced:tail,reduced_session:tail?1:null,gap_reduced:0,cycle:[h.shares,h.shares*h.avg,cost,cost,net]};
+   }
   }
  }
  for(const intent of plan.recoveryIntents??[]){
@@ -210,5 +223,5 @@ export function settleFixedAccount({plan,market,marketDate,route}){
  const expected=a.cash+events.reduce((n,e)=>n+(e.action==='BUY'?-e.gross-e.fee:e.gross-e.fee),0);
  const actualBuyCost=events.filter(e=>e.action==='BUY').reduce((n,e)=>n+e.gross+e.fee,0);
  if(actualBuyCost>a.cash+1e-7||!closeEnough(cash,expected)||cash< -1e-7||end.length>plan.maxPositions||!pos(nav))throw Error('closing reconciliation');
- return {scope:'research_fixed_daily_account',as_of:marketDate,route,cash,nav,stock_value:value,holdings:end,events,daily_return:nav/a.nav-1,opening_buy_cash_used:actualBuyCost,weight_breaches:end.filter(h=>h.shares*h.mark/nav>plan.stockCap+1e-8).map(h=>h.code),execution_ready:false,orders_published:false,broker_fill_verified:false,limitations:['Explicit frozen exits and opt-in new-position protection subset only; existing-core protection subset is opt-in; original core exit/restore/topup overlap and complete lifecycle parity not integrated. Full-pending positions retry per sleeve on subsequent sessions.','Daily price-path model, not actual odd-lot matching.']};
+ return {scope:'research_fixed_daily_account',as_of:marketDate,route,cash,nav,stock_value:value,holdings:end,events,daily_return:nav/a.nav-1,opening_buy_cash_used:actualBuyCost,weight_breaches:end.filter(h=>h.shares*h.mark/nav>plan.stockCap+1e-8).map(h=>h.code),execution_ready:false,orders_published:false,broker_fill_verified:false,limitations:['Explicit frozen exits and opt-in new-position protection subset only; existing-core protection subset is opt-in; original core explicit exits, complete lifecycle parity and source-signal adapter not integrated; restoration and topup use separately authorized fixed reservations. Full-pending positions retry per sleeve on subsequent sessions.','Daily price-path model, not actual odd-lot matching.']};
 }
