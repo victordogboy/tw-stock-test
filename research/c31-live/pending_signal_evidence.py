@@ -30,6 +30,25 @@ def pending_rank_evidence(kernel,signal,trade):
     if rank is None:
         result['status']='rank_absent'
         return result
+    if isinstance(rank,dict):
+        # Field names and aligned-vector statistics only. Do not rank scores
+        # without establishing the actual source comparator and masks.
+        result['mapping_fields']=[]
+        for key,v in rank.items():
+            if not isinstance(key,str) or not re.fullmatch(r'[A-Za-z0-9_]{1,40}',key):
+                continue
+            item=dict(field=key,shape=_shape(v))
+            if isinstance(v,Integral) and not isinstance(v,bool):
+                item['integer_value']=int(v)
+            elif isinstance(v,str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}',v):
+                item['date_value']=v
+                item['matches_signal_date']=v==signal
+            elif type(v).__name__=='ndarray' and getattr(v,'ndim',0)==1:
+                item['universe_aligned']=isinstance(symbols,list) and len(v)==len(symbols)
+                item['finite_count']=sum(isinstance(x,Real) and math.isfinite(x) for x in v)
+            result['mapping_fields'].append(item)
+        result['symbol_count']=len(symbols) if isinstance(symbols,list) else None
+        return result
     # Only a flat, integer index vector can be mapped without guessing fields.
     if not isinstance(symbols,list) or not isinstance(rank,(list,tuple)) and type(rank).__name__!='ndarray':
         return result
