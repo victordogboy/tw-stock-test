@@ -3,6 +3,7 @@
 // instructions require a separately verified scheduler and fail closed here.
 import {freezeReservations} from './fixed-preopen-reservations.mjs';
 import {settleFixedResearchDay} from './fixed-preopen-settlement.mjs';
+import {newEntryProtection} from './fixed-preopen-entry-protection.mjs';
 const pos=x=>Number.isFinite(x)&&x>0;
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
 const closeEnough=(a,b)=>Math.abs(a-b)<.02;
@@ -10,12 +11,15 @@ const validMarket=m=>m&&[m.open,m.high,m.low,m.close,m.lower,m.upper].every(pos)
 export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],maxPositions=8,stockCap=.30,buyFee=.0014275,sellFee=.0044275}){
  if(!date(signalDate)||!date(tradeDate)||tradeDate<=signalDate||account.as_of!==signalDate||!Array.isArray(sells)||!Number.isFinite(sellFee)||sellFee<0||sellFee>=1)throw Error('invalid date or account');
  if(account.holdings.some(h=>!pos(h.avg)))throw Error('missing cost basis');
+ if(account.holdings.some(h=>(h.pending_shares??0)>0))throw Error('pending lifecycle requires next-session unlock scheduler');
  const source=new Map(candidates.map(c=>[c.code,c]));
  const reservation=freezeReservations({cash:account.cash,nav:account.nav,holdings:account.holdings,candidates,maxPositions,stockCap,buyFee});
  const buys=reservation.orders.map(o=>{
   const c=source.get(o.code);
   if(!['BUY_STOP_LIMIT','BUY_OPEN_CAPPED','BUY_LIMIT'].includes(c.method)||c.method==='BUY_STOP_LIMIT'&&(!pos(c.trigger_price)||c.trigger_price>o.limit_price))throw Error('buy method not authorized');
-  return {...o,method:c.method,trigger_price:c.method==='BUY_STOP_LIMIT'?c.trigger_price:null};
+  const protection=c.entry_protection??null;
+  if(protection&&(c.kind!=='NEW_ENTRY'||!['core','recovery'].includes(protection.sleeve)||!Number.isFinite(protection.prior_return)))throw Error('entry protection authorization');
+  return {...o,method:c.method,trigger_price:c.method==='BUY_STOP_LIMIT'?c.trigger_price:null,entry_protection:protection?{...protection}:null};
  });
  const held=new Map(account.holdings.map(h=>[h.code,h]));
  const seen=new Set();
@@ -26,7 +30,7 @@ export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],
   seen.add(s.code);
   return {code:s.code,method:s.method,fixed_shares:s.fixed_shares,trigger_price:['SELL_STOP','SELL_LIMIT'].includes(s.method)?s.trigger_price:null};
  });
- return {scope:'research_fixed_daily_plan',signal_date:signalDate,trade_date:tradeDate,opening:{as_of:account.as_of,cash:account.cash,nav:account.nav,holdings:account.holdings.map(h=>({...h}))},reservation:{...reservation,orders:buys.map(o=>({...o}))},buys,exits,maxPositions,stockCap,buyFee,sellFee,execution_ready:false,orders_published:false};
+ return {scope:'research_fixed_daily_plan',signal_date:signalDate,trade_date:tradeDate,opening:{as_of:account.as_of,cash:account.cash,nav:account.nav,holdings:account.holdings.map(h=>({...h}))},reservation:{...reservation,orders:buys.map(o=>({...o,entry_protection:o.entry_protection?{...o.entry_protection}:null}))},buys,exits,maxPositions,stockCap,buyFee,sellFee,execution_ready:false,orders_published:false};
 }
 function sellPrice(s,m,route){
  const tradable=p=>p>m.lower+1e-7&&p<=m.upper+1e-7;
@@ -56,7 +60,7 @@ export function settleFixedAccount({plan,market,marketDate,route}){
  const required=new Set([...a.holdings.map(h=>h.code),...plan.buys.map(o=>o.code)]);
  for(const code of required)if(!validMarket(market[code]))throw Error('invalid market '+code);
  const rebuilt=plan.reservation.orders;
- if(plan.buys.length!==rebuilt.length||plan.buys.some((b,i)=>b.code!==rebuilt[i].code||b.fixed_shares!==rebuilt[i].fixed_shares||b.limit_price!==rebuilt[i].limit_price||b.reserved_budget!==rebuilt[i].reserved_budget||b.method!==rebuilt[i].method||b.trigger_price!==rebuilt[i].trigger_price))throw Error('fixed reservation mismatch');
+ if(plan.buys.length!==rebuilt.length||plan.buys.some((b,i)=>b.code!==rebuilt[i].code||b.fixed_shares!==rebuilt[i].fixed_shares||b.limit_price!==rebuilt[i].limit_price||b.reserved_budget!==rebuilt[i].reserved_budget||b.method!==rebuilt[i].method||b.trigger_price!==rebuilt[i].trigger_price||JSON.stringify(b.entry_protection)!==JSON.stringify(rebuilt[i].entry_protection)))throw Error('fixed reservation mismatch');
  const buyResult=settleFixedResearchDay({plan:plan.reservation,orders:plan.buys,market,route,buyFee:plan.buyFee});
  if(buyResult.total_cost>a.cash+1e-7||!closeEnough(plan.reservation.reserved_cash+plan.reservation.unreserved_cash,a.cash))throw Error('preopen cash exceeded');
  const holdings=new Map(a.holdings.map(h=>[h.code,{...h}]));
@@ -72,6 +76,19 @@ export function settleFixedAccount({plan,market,marketDate,route}){
   }
   events.push({...e,action:'BUY',cash_after:cash});
  }
+ for(const b of plan.buys){
+  if(!b.entry_protection)continue;
+  const e=buyResult.events.find(e=>e.code===b.code);
+  if(!e?.shares)continue;
+  const h=holdings.get(b.code);
+  const risk=newEntryProtection({entry:e,market:market[b.code],route,sleeve:b.entry_protection.sleeve,priorReturn:b.entry_protection.prior_return,buyFee:plan.buyFee,sellFee:plan.sellFee});
+  for(const x of risk.events){
+   if(x.action==='SELL')cash+=x.gross-x.fee;
+   events.push({...x,action:'SELL',status:x.shares?'MODEL_FILLED':'NOT_FILLED',cash_after:cash});
+  }
+  if(risk.remaining_shares===0)holdings.delete(b.code);
+  else Object.assign(h,{shares:risk.remaining_shares,pending_shares:risk.pending_shares,sleeve:b.entry_protection.sleeve});
+ }
  for(const s of plan.exits){
   const h=holdings.get(s.code);
   if(!h||s.fixed_shares>h.shares||plan.buys.some(b=>b.code===s.code))throw Error('exit inventory mismatch');
@@ -83,5 +100,5 @@ export function settleFixedAccount({plan,market,marketDate,route}){
  const value=end.reduce((n,h)=>n+h.shares*h.mark,0),nav=cash+value;
  const expected=a.cash+events.reduce((n,e)=>n+(e.action==='BUY'?-e.gross-e.fee:e.gross-e.fee),0);
  if(!closeEnough(cash,expected)||cash< -1e-7||end.length>plan.maxPositions||!pos(nav))throw Error('closing reconciliation');
- return {scope:'research_fixed_daily_account',as_of:marketDate,route,cash,nav,stock_value:value,holdings:end,events,daily_return:nav/a.nav-1,opening_buy_cash_used:buyResult.total_cost,weight_breaches:end.filter(h=>h.shares*h.mark/nav>plan.stockCap+1e-8).map(h=>h.code),execution_ready:false,orders_published:false,broker_fill_verified:false,limitations:['Explicit frozen exits only; full Guard B risk lifecycle and same-day new-position stops not integrated.','Daily price-path model, not actual odd-lot matching.']};
+ return {scope:'research_fixed_daily_account',as_of:marketDate,route,cash,nav,stock_value:value,holdings:end,events,daily_return:nav/a.nav-1,opening_buy_cash_used:buyResult.total_cost,weight_breaches:end.filter(h=>h.shares*h.mark/nav>plan.stockCap+1e-8).map(h=>h.code),execution_ready:false,orders_published:false,broker_fill_verified:false,limitations:['Explicit frozen exits and opt-in new-position protection subset only; full Guard B lifecycle, pending next-session unlock and same-name existing-position overlap not integrated.','Daily price-path model, not actual odd-lot matching.']};
 }
