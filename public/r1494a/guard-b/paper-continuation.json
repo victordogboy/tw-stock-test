@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "scope": "independent_integer_paper_continuation",
-  "signal_date": "2026-12-09",
-  "trade_date": "2026-12-10",
-  "source_sha256": "929aae1d2e5a05037e8fe8048f765885641fdd10c37d07786bf2215f369ce627",
+  "signal_date": "2026-12-10",
+  "trade_date": "2026-12-11",
+  "source_sha256": "4bf84e23cdca3e599ba8f1581e40989055ef19894e87cad9ac19b4c6e07c1fa9",
   "execution_ready": false,
   "orders_published": false,
-  "status": "paper_next_plan_ready",
-  "as_of": "2026-12-09"
+  "status": "blocked",
+  "reason": "paper close: unplanned source buy 1476"
 }
