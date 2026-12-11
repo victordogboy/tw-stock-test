@@ -520,6 +520,10 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  const coreInfo=h=>{const x=confirmedCore(h);if(!x)return '';return (exitText(h)?exitText(h)+'；':'來源續抱；')+'基礎停損 '+fmt(h.base_stop_reference)+' 元（初始）'+(x.restoration?.reason==='prior_close_below_reduction_price'?'；復倉未成立：昨收低於前次減碼價 '+fmt(x.restoration.prior_sale_price):x.restoration?.status==='none'?'；無待復倉部位':'；復倉待核對')+'；開盤後核對進階門檻';};
  const pp=paper?.scope==='conditional_integer_paper_plan'&&paper.status==='paper_plan_ready'&&paper.policy==='guardb_paper_next_open_v1'&&paper.signal_date===s.date&&paper.trade_date===s.trade&&paper.source_sha256===p.source_sha256&&paper.execution_ready===false&&paper.orders_published===false?paper.paths?.find(x=>x.route===s.route):null;
  const partialOnly=s.partial_observation===true;
+ const watch=s.original_watchlist;
+ const watchValid=partialOnly&&watch?.scope==='original_runtime_watchlist'&&watch.status==='source_watchlist_captured'&&watch.signal_date===s.date&&watch.trade_date===s.trade&&watch.prior_price_verified===true&&watch.execution_ready===false&&watch.orders_published===false&&watch.exact_entry_verified===false&&watch.quantity_verified===false&&Array.isArray(watch.candidates)&&watch.candidates.every(x=>typeof x.code==='string'&&/^\d{4,6}$/.test(x.code)&&Number.isFinite(x.prior_mark)&&x.prior_mark>0)&&new Set(watch.candidates.map(x=>x.code)).size===watch.candidates.length;
+ const watchRows=watchValid?watch.candidates:[];
+ const watchRank=x=>[x.original_rank?'原排名 '+x.original_rank:'',x.daily_rank?'日線排名 '+x.daily_rank:'',x.intraday_rank?'盤中排名 '+x.intraday_rank:''].filter(Boolean).join('／');
  const accountOK=pp&&Math.abs(pp.opening_cash-s.cash)<.01&&Math.abs(pp.opening_nav-s.nav)<.01&&pp.positions?.length===s.rows.length&&pp.allocation?.length===0&&s.rows.every(h=>h.delta===0)&&s.rows.every(h=>pp.positions.some(x=>x.code===h.code&&x.sleeve===h.sleeve&&x.shares===h.shares&&Math.abs(x.avg-h.avg)<1e-6));
  const allocation=h=>accountOK?pp.allocation.find(x=>x.code===h.code&&x.sleeve==='core'&&x.prior_shares===h.shares&&x.target_shares===h.target&&x.requested_shares===Math.abs(h.delta)&&x.action===(h.delta>0?'BUY':'SELL')&&x.method==='NEXT_SESSION_OPEN_PROXY'&&x.status==='PENDING_MODEL_FILL'&&x.expires===s.trade&&Math.abs(x.reference_price-h.mark)<1e-5):null;
  const allocationText=h=>{const o=allocation(h);return o?'開盤條件'+(o.action==='BUY'?'加碼':'減碼')+'；昨收參考 '+fmt(o.reference_price)+' 元（非限價）；先核對風控及漲跌停，不保證成交':'';};
@@ -534,9 +538,11 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  const quickRows=s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),cost(h),pnl(h,h.mark)+'\n昨收估算',buy(h),[allocationText(h),restore(h)?entryCondition(restore(h)):'',stop(h)].filter(Boolean).join('\n'),sell(h),state(h)]);
  const freshEntries=entries.filter(e=>e.kind==='NEW_ENTRY');
  for(const e of freshEntries)quickRows.push([stockLabel(e.code)+'\n'+(e.sleeve==='core'?'核心新進場':'恢復新進場'),'尚未買入','—','參考 '+cashfmt(e.estimated_max_shares)+' 股',entryCondition(e),'—','待來源觸發（非成交）']);
+ for(const x of watchRows)quickRows.push([stockLabel(x.code)+'\n原反彈觀察｜昨收 '+fmt(x.prior_mark),'—','—','待原引擎計算',watchRank(x)+'；開盤／盤中條件待成立','—',x.already_held?'來源已持有；非新買單':'候選觀察；非委託']);
  auditTable('guardQuickTable',headers,quickRows);
  const detailRows=s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),(confirmedRecovery(h)?stop(h)+'；條件賣出 '+cashfmt(h.shares)+' 股（模型）':'僅持股與風控觀察，禁止當成正式買賣指令'),allocation(h)?allocationText(h)+'；最多 '+cashfmt(allocation(h).requested_shares)+' 股':h.delta?cashfmt(h.target)+' 股（差額 '+cashfmt(h.delta)+'）':'—',cost(h),pnl(h,h.mark),cashfmt(h.shares)+' 股',[stop(h),restore(h)?entryCondition(restore(h)):''].filter(Boolean).join('\n')]);
  for(const e of freshEntries)detailRows.push([stockLabel(e.code),entryCondition(e),'參考 '+cashfmt(e.estimated_max_shares)+' 股','—','—','0 股','來源進場後重新計算']);
+ for(const x of watchRows)detailRows.push([stockLabel(x.code)+'｜原反彈',watchRank(x)+'；待當日原引擎驗證','未授權','—','—','—','非正式買入訊號']);
  auditTable('guardActionTable',detailHeaders,detailRows);
  for(const [i,row] of [...el('guardQuickTable').tBodies[0].rows].entries()){
   for(const [j,cell] of [...row.cells].entries())cell.dataset.label=headers[j];
@@ -545,7 +551,7 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  el('guardActionTitle').textContent=s.trade+(accountOK?'｜整數股條件模型計畫（開盤待撮合）':'｜盤前持股已核對・交易計畫受阻');
  el('guardActionStatus').textContent=accountOK?'獨立整數股模型｜依最近帳本持股及明確來源訊號；虛擬風險池調整不產生加碼。非券商委託；完整盤中接續尚未驗收。':partialOnly?'最新帳本已核對｜原反彈／加碼分支未完整驗證；下表僅為持股及條件風控觀察，非完整交易計畫。':'部分資料可用｜外層配置與成交帳本尚未一致，正式買賣股數未發布。';
  el('guardActionCash').textContent='模型帳本截至 '+s.date+'｜總資產 '+cashfmt(s.nav)+' 元｜現金 '+cashfmt(s.cash)+' 元';
- el('guardActionKpis').textContent='已核對持股 '+s.rows.length+' 檔｜未執行配置差額 '+s.rows.filter(h=>h.delta!==0).length+' 檔｜'+(partialOnly?'新進場與加碼尚未驗證':s.source_no_new_entry?'來源無新進場訊號（不等於無需操作）':'新進場候選 '+freshEntries.length+' 檔')+'｜復倉候選 '+entries.filter(e=>e.kind==='RESTORATION').length+' 檔';
+ el('guardActionKpis').textContent='已核對持股 '+s.rows.length+' 檔｜未執行配置差額 '+s.rows.filter(h=>h.delta!==0).length+' 檔｜'+(partialOnly?'新進場與加碼尚未驗證':s.source_no_new_entry?'來源無新進場訊號（不等於無需操作）':'新進場候選 '+freshEntries.length+' 檔')+'｜復倉候選 '+entries.filter(e=>e.kind==='RESTORATION').length+' 檔'+(partialOnly?'｜原反彈觀察 '+(watchValid?watchRows.length+' 檔（非買單）':'待原引擎回傳'):'');
  el('guardActionNote').textContent='部分帳本由前日整數持股及當日已核對模型事件接續；非券商成交。'+s.events.map(e=>e.date+' '+stockLabel(e.code)+' '+(e.status==='NOT_FILLED'?'模型未成交':e.action==='BUY'?'模型買入':'模型賣出')+' '+e.shares+' 股、價格 '+fmt(e.price)+'（非券商成交）').join('；')+'。核心配置增加是目標差額，沒有成交，不可當作買入股數。原模型／實際模型關係：'+p.reason;
  el('guardActionDownload').href=new URL(accountOK?'./paper-plan.json':partialOnly?'./paper-ledger.json':'./candidate-ratio175/'+s.trade+'.json',import.meta.url);
  el('guardActionDownload').textContent=accountOK?'下載整數股條件模型計畫 JSON（非委託）':partialOnly?'下載最新已核對帳本 JSON（非委託）':'下載部分帳本稽核 JSON（非委託）';
@@ -630,7 +636,7 @@ async function guardActionBook(){
     if(gen!==guardActionGen)return;
     const observation=observeBlockedPaper(prior,ledger,history,c,next,shared,source,recovery,continuation);
     const route='OLHC',m=observation.paths.find(x=>x.route===route);
-    const snapshot={date:observation.signal_date,trade:observation.trade_date,route,cash:m.opening_cash,nav:m.opening_nav,rows:m.positions,events:m.previous_events.map(e=>({...e,date:observation.signal_date})),partial_observation:true,source_no_new_entry:false};
+    const snapshot={date:observation.signal_date,trade:observation.trade_date,route,cash:m.opening_cash,nav:m.opening_nav,rows:m.positions,events:m.previous_events.map(e=>({...e,date:observation.signal_date})),partial_observation:true,source_no_new_entry:false,original_watchlist:shared.checkpoint_plan?.guard_reversal_source?.original_runtime_watchlist};
     const risk={scope:'partial_holding_risk_observation',status:'partial_risk_ready',signal_date:observation.signal_date,trade_date:observation.trade_date,source_sha256:observation.source_sha256,execution_ready:false,orders_published:false,allocation_orders_published:false,paths:[{route,positions:m.positions.map(h=>h.risk)}]};
     renderBlockedSnapshot(snapshot,{source_sha256:observation.source_sha256,reason:continuation.reason},gen,risk,null);return;
    }
