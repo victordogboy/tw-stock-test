@@ -263,6 +263,9 @@ def main():
         plan['shadow_orders']=sorted(orders,key=lambda o:o['date'])
         from guard_reversal_source import reversal_source
         plan['guard_reversal_source']=reversal_source(kernel.get('guard_reversal_source'))
+        original_watchlist=kernel.get('guard_original_watchlist')
+        if isinstance(original_watchlist,dict):
+            plan['guard_reversal_source']['original_runtime_watchlist']=original_watchlist
         compiled=kernel.get('guard_compiled_contract')
         if isinstance(compiled,dict):
             plan['guard_reversal_source']['compiled_runtime_contract']=compiled
