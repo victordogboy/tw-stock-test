@@ -6,7 +6,7 @@
   "portfolio_replay_not_performed": true,
   "causal": true,
   "universe_size": 233,
-  "source_as_of": "2026-12-09",
+  "source_as_of": "2026-12-10",
   "market_benchmark": "median daily return of 233-pool, NOT C26 original full-market proxy",
   "source": "C26 verified private FinMind EOD plus public frozen FC23 stock close seed",
   "limitations": "Indicator-side screen only; C26 original rank, cash, position, cooldown, risk exposure and actual trade signals must come from frozen Python engine. No future execution data used.",
@@ -120,56 +120,56 @@
       }
     },
     {
-      "close_as_of": "2026-12-09",
-      "candidate_for_next_session": "2026-12-10",
+      "close_as_of": "2026-12-10",
+      "candidate_for_next_session": "2026-12-11",
       "all_features_available": 233,
       "four_stock_technical": [
         {
           "code": "3443",
           "available": true,
           "tradable": true,
-          "rs5_pct": 8.472,
-          "rs20_pct": -1.689,
-          "near20_pct": 77.758,
-          "above_mean20_pct": 5.783
+          "rs5_pct": 3.763,
+          "rs20_pct": -6.228,
+          "near20_pct": 76.307,
+          "above_mean20_pct": 4.877
         },
         {
           "code": "3661",
           "available": true,
           "tradable": true,
-          "rs5_pct": 6.588,
-          "rs20_pct": 24.362,
-          "near20_pct": 95.745,
-          "above_mean20_pct": 5.243
+          "rs5_pct": 3.566,
+          "rs20_pct": 23.381,
+          "near20_pct": 98.345,
+          "above_mean20_pct": 7.424
         },
         {
           "code": "3035",
           "available": true,
           "tradable": true,
-          "rs5_pct": 4.108,
-          "rs20_pct": 8.783,
-          "near20_pct": 89.541,
-          "above_mean20_pct": -0.693
+          "rs5_pct": 5.612,
+          "rs20_pct": 13.825,
+          "near20_pct": 94.388,
+          "above_mean20_pct": 4.49
         },
         {
           "code": "2454",
           "available": true,
           "tradable": true,
-          "rs5_pct": -4.618,
-          "rs20_pct": 3.754,
-          "near20_pct": 86.659,
-          "above_mean20_pct": -5.641
+          "rs5_pct": -0.488,
+          "rs20_pct": 8.755,
+          "near20_pct": 91.226,
+          "above_mean20_pct": -0.596
         }
       ],
       "families": {
         "momentum": {
-          "passing_count": 13,
+          "passing_count": 19,
           "top5": [
             "3529",
             "6245",
+            "1477",
             "3227",
-            "2548",
-            "2412"
+            "2006"
           ],
           "four_stocks": [
             {
@@ -195,13 +195,13 @@
           ]
         },
         "reversal": {
-          "passing_count": 35,
+          "passing_count": 43,
           "top5": [
-            "8069",
-            "4919",
-            "3706",
+            "4743",
             "2634",
-            "4128"
+            "9958",
+            "4128",
+            "3078"
           ],
           "four_stocks": [
             {
