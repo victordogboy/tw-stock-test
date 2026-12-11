@@ -121,6 +121,57 @@ def inspect_topup_branch(bundle):
     return dict(base,status='branch_structure_captured' if hits else 'topup_marker_not_found',
                 source_sha_verified=True,markers=hits[:12])
 
+def inspect_reversal_rank_contract(bundle):
+    """Read the SHA-locked source's rank consumers, not raw vendor records."""
+    import ast
+    import hashlib
+    expected='741862f102438f8f10fcf40cf2f9b47edb8fece004e0175ae3f1be7e94bd4ad5'
+    out=dict(schema=1,source_sha256=expected,execution_ready=False,orders_published=False,rule_verified=False)
+    paths=[p for p in bundle.rglob('C26_SIMULATOR_FROZEN.py') if hashlib.sha256(p.read_bytes()).hexdigest()==expected]
+    if not paths:
+        return dict(out,status='locked_source_not_found')
+    tree=ast.parse(paths[0].read_bytes())
+    def names(n):
+        return sorted({x.id for x in ast.walk(n) if isinstance(x,ast.Name)})
+    def keys(n):
+        return sorted({x.slice.value for x in ast.walk(n) if isinstance(x,ast.Subscript) and isinstance(x.slice,ast.Constant) and isinstance(x.slice.value,str) and len(x.slice.value)<=40})
+    def calls(n):
+        return sorted({x.func.id if isinstance(x.func,ast.Name) else x.func.attr for x in ast.walk(n) if isinstance(x,ast.Call) and isinstance(x.func,(ast.Name,ast.Attribute))})
+    # Record assignments reading A32_DATA and subsequent consumers of the
+    # assigned local names, preserving line numbers and structural evidence.
+    scopes=[]
+    for fn in [n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef)]:
+        roots=[n for n in ast.walk(fn) if isinstance(n,(ast.Assign,ast.AnnAssign)) and n.value is not None and 'A32_DATA' in names(n.value)]
+        if not roots:
+            continue
+        aliases=set()
+        for n in roots:
+            for target in (n.targets if isinstance(n,ast.Assign) else [n.target]):
+                aliases.update(names(target))
+        relevant=[]
+        for n in sorted(ast.walk(fn),key=lambda n:getattr(n,'lineno',0)):
+            expr=n.value if isinstance(n,(ast.Assign,ast.AnnAssign,ast.AugAssign)) else n.test if isinstance(n,(ast.If,ast.While)) else n.iter if isinstance(n,ast.For) else None
+            if expr is None:
+                continue
+            v=set(names(expr))
+            if not v&({'A32_DATA'}|aliases):
+                continue
+            targets=names(n.targets[0]) if isinstance(n,ast.Assign) and n.targets else names(n.target) if isinstance(n,(ast.AnnAssign,ast.AugAssign,ast.For)) else []
+            relevant.append(dict(line=n.lineno,kind=type(n).__name__,targets=targets,names=sorted(v),keys=keys(expr),calls=calls(expr),operators=sorted({type(x).__name__ for x in ast.walk(expr) if isinstance(x,(ast.operator,ast.cmpop,ast.boolop,ast.unaryop))})))
+            if isinstance(n,(ast.Assign,ast.AnnAssign)) and v&aliases and len(aliases)<30:
+                aliases.update(targets)
+        scopes.append(dict(function=fn.name,rank_aliases=sorted(aliases),consumers=relevant[:80]))
+    topup_loops=[]
+    fn=next((n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='simulate'),None)
+    if fn:
+        for n in ast.walk(fn):
+            if isinstance(n,ast.If) and {'FC09_TOPUP','rebalance'}<=set(names(n.test)):
+                for loop in ast.walk(n):
+                    if isinstance(loop,ast.For):
+                        topup_loops.append(dict(line=loop.lineno,iterator_names=names(loop.iter),iterator_calls=calls(loop.iter),keyword_names=[k.arg for c in ast.walk(loop.iter) if isinstance(c,ast.Call) for k in c.keywords],reverse_constants=[k.value.value for c in ast.walk(loop.iter) if isinstance(c,ast.Call) for k in c.keywords if k.arg=='reverse' and isinstance(k.value,ast.Constant) and type(k.value.value) is bool]))
+    return dict(out,status='rank_consumers_captured' if scopes else 'rank_consumers_not_found',source_sha_verified=True,scopes=scopes[:12],topup_loops=topup_loops[:12])
+
+
 def main():
     cli=argparse.ArgumentParser()
     cli.add_argument('bundle',type=Path)
@@ -218,6 +269,7 @@ def main():
         try:
             plan['guard_reversal_source']['pending_rank_evidence']=pending_rank_evidence(kernel,report['signal_date'],report['trade_date'])
             plan['guard_topup_source']['pending_flag_evidence']=pending_topup_evidence(kernel,report['signal_date'],report['trade_date'])
+            plan['guard_reversal_source']['locked_rank_contract']=inspect_reversal_rank_contract(bundle)
         except (TypeError, ValueError, KeyError, AttributeError, IndexError):
             for key, field in [('guard_reversal_source','pending_rank_evidence'),('guard_topup_source','pending_flag_evidence')]:
                 plan[key][field]=dict(schema=1,status='capture_blocked',rule_verified=False,execution_ready=False,orders_published=False)
