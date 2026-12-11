@@ -1,8 +1,8 @@
 {
   "lock_id": "A89_C30_RISK23_buffer250_partial_2019",
   "anchor": "2026-11-20",
-  "signal_date": "2026-12-10",
-  "trade_date": "2026-12-11",
+  "signal_date": "2026-12-11",
+  "trade_date": "2026-12-14",
   "replayed_dates": [
     "2026-11-23",
     "2026-11-24",
@@ -17,22 +17,23 @@
     "2026-12-07",
     "2026-12-08",
     "2026-12-09",
-    "2026-12-10"
+    "2026-12-10",
+    "2026-12-11"
   ],
   "readiness": "verified_replay",
   "no_execution_prices": true,
   "anchor_days": 1425,
-  "target": 0.3,
+  "target": 0.19845,
   "risk": {
     "risk": true,
     "block": false,
     "active": false
   },
-  "position_count": 1,
-  "nav": 23.946045662392056,
-  "cash": 20.10563239050202,
+  "position_count": 2,
+  "nav": 23.973547998341797,
+  "cash": 17.117929979529332,
   "reversal": {
-    "warning": false,
+    "warning": true,
     "used": false,
     "pending": false,
     "active_position": false
@@ -56,16 +57,24 @@
       "take_mode": "strategy_exit",
       "atr_stop_enabled": true,
       "atr_stop_active": false
+    },
+    {
+      "code": "2412",
+      "sleeve": "core",
+      "standing_stop": 132.0,
+      "take_mode": "strategy_exit",
+      "atr_stop_enabled": true,
+      "atr_stop_active": false
     }
   ],
-  "reversal_watch": false,
+  "reversal_watch": true,
   "engine_plan": [
     {
       "code": "1476",
       "sleeve": "core",
       "category": "SELL_OR_HOLD",
       "method": "HOLD",
-      "prior": 389.0,
+      "prior": 394.0,
       "level": null,
       "stop": 361.0,
       "take": null,
@@ -79,192 +88,21 @@
       }
     },
     {
-      "code": "6245",
-      "sleeve": "core",
-      "category": "NEW_ENTRY",
-      "method": "BUY_STOP_BREAKOUT",
-      "prior": 118.5,
-      "level": 119.5,
-      "stop": null,
-      "take": null,
-      "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate",
-      "protection": {
-        "standing_stop": null,
-        "take_mode": "strategy_exit",
-        "atr_stop_enabled": true,
-        "reference_fill": 119.5,
-        "reference_kind": "planned_level",
-        "atr_ratio": 0.06353224813938141,
-        "atr_multiple": 2.8,
-        "standing_stop_reference": 93.2,
-        "execution_trigger": 119.0,
-        "atr_stop_reference": 98.2,
-        "atr_stop_active_at_reference": false,
-        "atr_gate_mode": 2,
-        "held_days_at_reference": 0
-      }
-    },
-    {
-      "code": "2355",
-      "sleeve": "core",
-      "category": "NEW_ENTRY",
-      "method": "BUY_STOP_BREAKOUT",
-      "prior": 66.30000305175781,
-      "level": 67.0,
-      "stop": null,
-      "take": null,
-      "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate",
-      "protection": {
-        "standing_stop": null,
-        "take_mode": "strategy_exit",
-        "atr_stop_enabled": true,
-        "reference_fill": 67.0,
-        "reference_kind": "planned_level",
-        "atr_ratio": 0.0943223387002945,
-        "atr_multiple": 2.8,
-        "standing_stop_reference": 52.2,
-        "execution_trigger": 66.4,
-        "atr_stop_reference": 49.3,
-        "atr_stop_active_at_reference": false,
-        "atr_gate_mode": 2,
-        "held_days_at_reference": 0
-      }
-    },
-    {
-      "code": "3529",
-      "sleeve": "core",
-      "category": "NEW_ENTRY",
-      "method": "BUY_STOP_BREAKOUT",
-      "prior": 3220.0,
-      "level": 3245.0,
-      "stop": null,
-      "take": null,
-      "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate",
-      "protection": {
-        "standing_stop": null,
-        "take_mode": "strategy_exit",
-        "atr_stop_enabled": true,
-        "reference_fill": 3245.0,
-        "reference_kind": "planned_level",
-        "atr_ratio": 0.06699201464653015,
-        "atr_multiple": 2.8,
-        "standing_stop_reference": 2530.0,
-        "execution_trigger": 3230.0,
-        "atr_stop_reference": 2635.0,
-        "atr_stop_active_at_reference": false,
-        "atr_gate_mode": 2,
-        "held_days_at_reference": 0
-      }
-    },
-    {
       "code": "2412",
       "sleeve": "core",
-      "category": "NEW_ENTRY",
-      "method": "BUY_STOP_BREAKOUT",
-      "prior": 169.0,
-      "level": 169.5,
-      "stop": null,
+      "category": "SELL_OR_HOLD",
+      "method": "HOLD",
+      "prior": 168.5,
+      "level": null,
+      "stop": 155.5,
       "take": null,
-      "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate",
+      "fallback": "CONTINUE_HOLDING",
+      "reason": "",
       "protection": {
-        "standing_stop": null,
+        "standing_stop": 132.0,
         "take_mode": "strategy_exit",
         "atr_stop_enabled": true,
-        "reference_fill": 169.5,
-        "reference_kind": "planned_level",
-        "atr_ratio": 0.028951816260814667,
-        "atr_multiple": 2.8,
-        "standing_stop_reference": 132.0,
-        "execution_trigger": 169.5,
-        "atr_stop_reference": 155.5,
-        "atr_stop_active_at_reference": false,
-        "atr_gate_mode": 2,
-        "held_days_at_reference": 0
-      }
-    },
-    {
-      "code": "5457",
-      "sleeve": "core",
-      "category": "NEW_ENTRY",
-      "method": "BUY_STOP_BREAKOUT",
-      "prior": 28.200000762939453,
-      "level": 28.5,
-      "stop": null,
-      "take": null,
-      "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate",
-      "protection": {
-        "standing_stop": null,
-        "take_mode": "strategy_exit",
-        "atr_stop_enabled": true,
-        "reference_fill": 28.5,
-        "reference_kind": "planned_level",
-        "atr_ratio": 0.10498985648155212,
-        "atr_multiple": 2.8,
-        "standing_stop_reference": 22.2,
-        "execution_trigger": 28.25,
-        "atr_stop_reference": 20.1,
-        "atr_stop_active_at_reference": false,
-        "atr_gate_mode": 2,
-        "held_days_at_reference": 0
-      }
-    },
-    {
-      "code": "2548",
-      "sleeve": "core",
-      "category": "NEW_ENTRY",
-      "method": "BUY_STOP_BREAKOUT",
-      "prior": 101.0,
-      "level": 101.5,
-      "stop": null,
-      "take": null,
-      "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate",
-      "protection": {
-        "standing_stop": null,
-        "take_mode": "strategy_exit",
-        "atr_stop_enabled": true,
-        "reference_fill": 101.5,
-        "reference_kind": "planned_level",
-        "atr_ratio": 0.025742575526237488,
-        "atr_multiple": 2.8,
-        "standing_stop_reference": 79.1,
-        "execution_trigger": 101.5,
-        "atr_stop_reference": 94.1,
-        "atr_stop_active_at_reference": false,
-        "atr_gate_mode": 2,
-        "held_days_at_reference": 0
-      }
-    },
-    {
-      "code": "3105",
-      "sleeve": "core",
-      "category": "NEW_ENTRY",
-      "method": "BUY_STOP_BREAKOUT",
-      "prior": 565.0,
-      "level": 570.0,
-      "stop": null,
-      "take": null,
-      "fallback": "NO_FILL_NO_BUY",
-      "reason": "candidate",
-      "protection": {
-        "standing_stop": null,
-        "take_mode": "strategy_exit",
-        "atr_stop_enabled": true,
-        "reference_fill": 570.0,
-        "reference_kind": "planned_level",
-        "atr_ratio": 0.08628318458795547,
-        "atr_multiple": 2.8,
-        "standing_stop_reference": 444.5,
-        "execution_trigger": 565.0,
-        "atr_stop_reference": 432.0,
-        "atr_stop_active_at_reference": false,
-        "atr_gate_mode": 2,
-        "held_days_at_reference": 0
+        "atr_stop_active": false
       }
     }
   ],
@@ -596,6 +434,37 @@
         }
       ],
       "benchmark": 2.594926427255187
+    },
+    {
+      "date": "2026-12-11",
+      "nav": 23.973547998341797,
+      "cash": 17.117929979529332,
+      "core": 6.855618018812464,
+      "side": 0.0,
+      "coreCount": 2,
+      "sideCount": 0,
+      "target": 0.3,
+      "holdings": [
+        {
+          "code": "1476",
+          "sleeve": "core",
+          "q": 0.009872527691234024,
+          "entry": 389.2259757451149,
+          "p": 394.0,
+          "start": "2026-12-02",
+          "last": "2026-12-10"
+        },
+        {
+          "code": "2412",
+          "sleeve": "core",
+          "q": 0.017601436845497084,
+          "entry": 169.74196124999997,
+          "p": 168.5,
+          "start": "2026-12-11",
+          "last": "2026-12-11"
+        }
+      ],
+      "benchmark": 2.457056035688137
     }
   ],
   "orders": [
@@ -748,19 +617,134 @@
       "realized": null,
       "reason": "topup",
       "filled": true
+    },
+    {
+      "date": "2026-12-11",
+      "signal": "2026-12-10",
+      "code": "6245",
+      "side": "BUY",
+      "sleeve": "core",
+      "type": "STOP_UNFILLED",
+      "level": 119.0,
+      "price": null,
+      "quantity": 0.0,
+      "notional": 0.0,
+      "realized": null,
+      "reason": "no_touch_no_buy",
+      "filled": false
+    },
+    {
+      "date": "2026-12-11",
+      "signal": "2026-12-10",
+      "code": "2355",
+      "side": "BUY",
+      "sleeve": "core",
+      "type": "STOP_UNFILLED",
+      "level": 66.4,
+      "price": null,
+      "quantity": 0.0,
+      "notional": 0.0,
+      "realized": null,
+      "reason": "no_touch_no_buy",
+      "filled": false
+    },
+    {
+      "date": "2026-12-11",
+      "signal": "2026-12-10",
+      "code": "3529",
+      "side": "BUY",
+      "sleeve": "core",
+      "type": "STOP_UNFILLED",
+      "level": 3230.0,
+      "price": null,
+      "quantity": 0.0,
+      "notional": 0.0,
+      "realized": null,
+      "reason": "no_touch_no_buy",
+      "filled": false
+    },
+    {
+      "date": "2026-12-11",
+      "signal": "2026-12-10",
+      "code": "2412",
+      "side": "BUY",
+      "sleeve": "core",
+      "type": "STOP_TOUCHED",
+      "level": 169.5,
+      "price": 169.5,
+      "quantity": 0.017601436845497,
+      "notional": 2.983443545311756,
+      "realized": null,
+      "reason": "new_position",
+      "filled": true
+    },
+    {
+      "date": "2026-12-11",
+      "signal": "2026-12-10",
+      "code": "5457",
+      "side": "BUY",
+      "sleeve": "core",
+      "type": "STOP_UNFILLED",
+      "level": 28.25,
+      "price": null,
+      "quantity": 0.0,
+      "notional": 0.0,
+      "realized": null,
+      "reason": "no_touch_no_buy",
+      "filled": false
+    },
+    {
+      "date": "2026-12-11",
+      "signal": "2026-12-10",
+      "code": "2548",
+      "side": "BUY",
+      "sleeve": "core",
+      "type": "STOP_UNFILLED",
+      "level": 101.5,
+      "price": null,
+      "quantity": 0.0,
+      "notional": 0.0,
+      "realized": null,
+      "reason": "no_touch_no_buy",
+      "filled": false
+    },
+    {
+      "date": "2026-12-11",
+      "signal": "2026-12-10",
+      "code": "3105",
+      "side": "BUY",
+      "sleeve": "core",
+      "type": "STOP_UNFILLED",
+      "level": 565.0,
+      "price": null,
+      "quantity": 0.0,
+      "notional": 0.0,
+      "realized": null,
+      "reason": "no_touch_no_buy",
+      "filled": false
     }
   ],
   "holdings": [
     {
       "variant": "[[[\"liquidity\",0.0,5,5,0.015,\"full\",0.034375,24,0.125,false,1.15,0.75],\"market_down\",20,0.35,0.35,0.0,0.0],\"original\",0.55,0.9,0.5,0.1,0.0,0.0]",
-      "date": "2026-12-10",
+      "date": "2026-12-11",
       "code": "1476",
-      "core_value": 3.8404132718900352,
+      "core_value": 3.8897759103462053,
       "side_value": 0.0,
-      "nav": 23.946045662392056,
-      "cash": 20.10563239050202,
-      "price": 389.0
+      "nav": 23.973547998341797,
+      "cash": 17.117929979529332,
+      "price": 394.0
+    },
+    {
+      "variant": "[[[\"liquidity\",0.0,5,5,0.015,\"full\",0.034375,24,0.125,false,1.15,0.75],\"market_down\",20,0.35,0.35,0.0,0.0],\"original\",0.55,0.9,0.5,0.1,0.0,0.0]",
+      "date": "2026-12-11",
+      "code": "2412",
+      "core_value": 2.9658421084662585,
+      "side_value": 0.0,
+      "nav": 23.973547998341797,
+      "cash": 17.117929979529332,
+      "price": 168.5
     }
   ],
-  "recorded_at": "2026-12-11T01:53:52.658551+00:00"
+  "recorded_at": "2026-12-11T12:19:13.223621+00:00"
 }

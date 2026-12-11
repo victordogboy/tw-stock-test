@@ -1,12 +1,12 @@
 {
   "lock_id": "C26-EVENT-CORR-LOCK-20261112",
   "archive_as_of": "2026-10-27",
-  "checked_at": "2026-12-11T06:49:29.648Z",
-  "requested_through": "2026-12-10",
-  "next_exchange_trade_date": "2026-12-11",
-  "full_market_last_verified": "2026-12-10",
-  "staged_trade_dates": 32,
-  "available_trade_dates": 32,
+  "checked_at": "2026-12-11T12:15:25.340Z",
+  "requested_through": "2026-12-11",
+  "next_exchange_trade_date": "2026-12-14",
+  "full_market_last_verified": "2026-12-11",
+  "staged_trade_dates": 33,
+  "available_trade_dates": 33,
   "days": [
     {
       "date": "2026-10-16",
@@ -247,11 +247,20 @@
       "invalid_count": 0,
       "institutional_codes": 233,
       "source_errors": []
+    },
+    {
+      "date": "2026-12-11",
+      "state": "available",
+      "price_valid": 233,
+      "missing_count": 0,
+      "invalid_count": 0,
+      "institutional_codes": 233,
+      "source_errors": []
     }
   ],
   "universe_count": 233,
-  "sha256_gzip": "4bf84e23cdca3e599ba8f1581e40989055ef19894e87cad9ac19b4c6e07c1fa9",
-  "bytes_gzip": 2966725,
+  "sha256_gzip": "03c4219b633b37d7f1e9481b8114b487e3134f4bddc499eb03733eb2202b2f8a",
+  "bytes_gzip": 3041636,
   "source": "FinMind TaiwanStockPrice + Institutional + Margin + SecuritiesLending",
   "secret_exposed": false,
   "public_raw_data": false,
@@ -270,5 +279,5 @@
   "live_plan_readiness": "BLOCKED",
   "warning": "僅公開FinMind資料涵蓋率；原始日K與法人資料不公開。C26最新訊號尚未通過凍結引擎重播。",
   "private_storage_verified": true,
-  "private_storage_as_of": "2026-12-10"
+  "private_storage_as_of": "2026-12-11"
 }

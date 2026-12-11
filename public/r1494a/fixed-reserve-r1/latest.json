@@ -3,31 +3,24 @@
   "strategy": "GuardB-FixedReserve-R1",
   "mode": "paper",
   "status": "BLOCKED",
-  "signal_date": "2026-12-10",
+  "signal_date": "2026-12-11",
   "sell_shares": 0,
   "buy_shares": null,
-  "trade_date": "2026-12-11",
-  "source_sha256": "4bf84e23cdca3e599ba8f1581e40989055ef19894e87cad9ac19b4c6e07c1fa9",
-  "source_plan_sha256": "76f2680a7e2bb7c1ef524b9ffcb567b57d96da208d41d8b234bfdbad55ad3d65",
+  "trade_date": "2026-12-14",
+  "source_sha256": "03c4219b633b37d7f1e9481b8114b487e3134f4bddc499eb03733eb2202b2f8a",
+  "source_plan_sha256": "c8da45a069287fbe547476f33a4c15ef7b668cb1719346eaa7b7ed6d4cf46106",
   "opening_sha256": "a3a3090f65e55e6fce664e388a06cf81a8e6de9a8598b8e859f844125e62ede1",
   "price_valid": 233,
   "universe_count": 233,
   "coverage_verified": true,
   "source_matched": true,
   "source_observations": {
-    "core_buy": [
-      "2355",
-      "3529",
-      "2412",
-      "5457",
-      "2548",
-      "3105",
-      "2603"
-    ],
+    "core_buy": [],
     "core_hold": [
-      "1476"
+      "1476",
+      "2412"
     ],
-    "reversal_screen": false,
+    "reversal_screen": true,
     "recovery": false
   },
   "reasons": [

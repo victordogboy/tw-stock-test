@@ -27,6 +27,14 @@
       "nav": 3000000,
       "positions": [],
       "journal": []
+    },
+    {
+      "date": "2026-12-11",
+      "kind": "blocked_no_orders",
+      "cash": 3000000,
+      "nav": 3000000,
+      "positions": [],
+      "journal": []
     }
   ]
 }
