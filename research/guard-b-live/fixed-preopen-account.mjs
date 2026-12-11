@@ -1,0 +1,87 @@
+// Research only: explicit frozen orders, independent integer accounting.
+// Not the complete Guard B lifecycle scheduler. Same-name overlapping buy/sell
+// instructions require a separately verified scheduler and fail closed here.
+import {freezeReservations} from './fixed-preopen-reservations.mjs';
+import {settleFixedResearchDay} from './fixed-preopen-settlement.mjs';
+const pos=x=>Number.isFinite(x)&&x>0;
+const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
+const closeEnough=(a,b)=>Math.abs(a-b)<.02;
+const validMarket=m=>m&&[m.open,m.high,m.low,m.close,m.lower,m.upper].every(pos)&&m.lower<m.upper&&m.low>=m.lower-1e-7&&m.high<=m.upper+1e-7&&m.low<=Math.min(m.open,m.close)&&m.high>=Math.max(m.open,m.close);
+export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],maxPositions=8,stockCap=.30,buyFee=.0014275,sellFee=.0044275}){
+ if(!date(signalDate)||!date(tradeDate)||tradeDate<=signalDate||account.as_of!==signalDate||!Array.isArray(sells)||!Number.isFinite(sellFee)||sellFee<0||sellFee>=1)throw Error('invalid date or account');
+ if(account.holdings.some(h=>!pos(h.avg)))throw Error('missing cost basis');
+ const source=new Map(candidates.map(c=>[c.code,c]));
+ const reservation=freezeReservations({cash:account.cash,nav:account.nav,holdings:account.holdings,candidates,maxPositions,stockCap,buyFee});
+ const buys=reservation.orders.map(o=>{
+  const c=source.get(o.code);
+  if(!['BUY_STOP_LIMIT','BUY_OPEN_CAPPED','BUY_LIMIT'].includes(c.method)||c.method==='BUY_STOP_LIMIT'&&(!pos(c.trigger_price)||c.trigger_price>o.limit_price))throw Error('buy method not authorized');
+  return {...o,method:c.method,trigger_price:c.method==='BUY_STOP_LIMIT'?c.trigger_price:null};
+ });
+ const held=new Map(account.holdings.map(h=>[h.code,h]));
+ const seen=new Set();
+ const exits=sells.map(s=>{
+  const h=held.get(s.code);
+  if(!h||seen.has(s.code)||!Number.isSafeInteger(s.fixed_shares)||s.fixed_shares<=0||s.fixed_shares>h.shares||!['SELL_OPEN','SELL_STOP','SELL_LIMIT','SELL_MOC'].includes(s.method)||(['SELL_STOP','SELL_LIMIT'].includes(s.method)&&!pos(s.trigger_price)))throw Error('sell authorization invalid');
+  if(buys.some(b=>b.code===s.code))throw Error('same-name buy/sell needs lifecycle scheduler');
+  seen.add(s.code);
+  return {code:s.code,method:s.method,fixed_shares:s.fixed_shares,trigger_price:['SELL_STOP','SELL_LIMIT'].includes(s.method)?s.trigger_price:null};
+ });
+ return {scope:'research_fixed_daily_plan',signal_date:signalDate,trade_date:tradeDate,opening:{as_of:account.as_of,cash:account.cash,nav:account.nav,holdings:account.holdings.map(h=>({...h}))},reservation,buys,exits,maxPositions,stockCap,buyFee,sellFee,execution_ready:false,orders_published:false};
+}
+function sellPrice(s,m,route){
+ const tradable=p=>p>m.lower+1e-7&&p<=m.upper+1e-7;
+ const touch=p=>s.method==='SELL_STOP'?p<=s.trigger_price+1e-7:p>=s.trigger_price-1e-7;
+ if(s.method==='SELL_OPEN'||s.method==='SELL_MOC'){
+  const p=s.method==='SELL_OPEN'?m.open:m.close;
+  return tradable(p)?p:null;
+ }
+ const path=route==='OHLC'?[m.open,m.high,m.low,m.close]:[m.open,m.low,m.high,m.close];
+ for(let i=0;i<path.length;i++){
+  const p=path[i];
+  if(i===0&&touch(p)&&tradable(p))return p;
+  if(i>0){
+   const a=path[i-1],k=s.trigger_price;
+   if(touch(a)&&tradable(a))return a;
+   if(Math.min(a,p)<=k&&k<=Math.max(a,p)&&tradable(k))return k;
+   // Stop already triggered at a locked lower limit: execute only on an
+   // observed tradable point that is still at/below stop, never invent a tick.
+   if(touch(p)&&tradable(p))return p;
+  }
+ }
+ return null;
+}
+export function settleFixedAccount({plan,market,marketDate,route}){
+ if(plan.scope!=='research_fixed_daily_plan'||plan.execution_ready!==false||plan.orders_published!==false||marketDate!==plan.trade_date||!['OHLC','OLHC'].includes(route))throw Error('invalid settlement date or plan');
+ const a=plan.opening;
+ const required=new Set([...a.holdings.map(h=>h.code),...plan.buys.map(o=>o.code)]);
+ for(const code of required)if(!validMarket(market[code]))throw Error('invalid market '+code);
+ const rebuilt=plan.reservation.orders;
+ if(plan.buys.length!==rebuilt.length||plan.buys.some((b,i)=>b.code!==rebuilt[i].code||b.fixed_shares!==rebuilt[i].fixed_shares||b.limit_price!==rebuilt[i].limit_price||b.reserved_budget!==rebuilt[i].reserved_budget))throw Error('fixed reservation mismatch');
+ const buyResult=settleFixedResearchDay({plan:plan.reservation,orders:plan.buys,market,route,buyFee:plan.buyFee});
+ if(buyResult.total_cost>a.cash+1e-7||!closeEnough(plan.reservation.reserved_cash+plan.reservation.unreserved_cash,a.cash))throw Error('preopen cash exceeded');
+ const holdings=new Map(a.holdings.map(h=>[h.code,{...h}]));
+ let cash=a.cash;const events=[];
+ // Ledger posting order is not an asserted intraday execution order. Buys
+ // are charged against opening cash before any sale proceeds are credited.
+ for(const e of buyResult.events){
+  const h=holdings.get(e.code);
+  if(e.shares){
+   cash-=e.gross+e.fee;
+   const shares=(h?.shares??0)+e.shares;
+   holdings.set(e.code,{...h,code:e.code,shares,avg:((h?.shares??0)*(h?.avg??0)+e.gross+e.fee)/shares,mark:e.price});
+  }
+  events.push({...e,action:'BUY',cash_after:cash});
+ }
+ for(const s of plan.exits){
+  const h=holdings.get(s.code);
+  if(!h||s.fixed_shares>h.shares||plan.buys.some(b=>b.code===s.code))throw Error('exit inventory mismatch');
+  const price=sellPrice(s,market[s.code],route),shares=price===null?0:s.fixed_shares,gross=shares*(price??0),fee=gross*plan.sellFee;
+  if(shares){cash+=gross-fee;h.shares-=shares;if(!h.shares)holdings.delete(s.code);}
+  events.push({code:s.code,action:'SELL',method:s.method,requested_shares:s.fixed_shares,shares,price,gross,fee,status:shares?'MODEL_FILLED':'NOT_FILLED',reason:shares?'explicit_frozen_exit_proxy':'no_tradable_touch',cash_after:cash});
+ }
+ const end=[...holdings.values()].map(h=>({...h,mark:market[h.code].close}));
+ const value=end.reduce((n,h)=>n+h.shares*h.mark,0),nav=cash+value;
+ const expected=a.cash+events.reduce((n,e)=>n+(e.action==='BUY'?-e.gross-e.fee:e.gross-e.fee),0);
+ if(!closeEnough(cash,expected)||cash< -1e-7||end.length>plan.maxPositions||!pos(nav))throw Error('closing reconciliation');
+ return {scope:'research_fixed_daily_account',as_of:marketDate,route,cash,nav,stock_value:value,holdings:end,events,daily_return:nav/a.nav-1,opening_buy_cash_used:buyResult.total_cost,weight_breaches:end.filter(h=>h.shares*h.mark/nav>plan.stockCap+1e-8).map(h=>h.code),execution_ready:false,orders_published:false,broker_fill_verified:false,limitations:['Explicit frozen exits only; full Guard B risk lifecycle and same-day new-position stops not integrated.','Daily price-path model, not actual odd-lot matching.']};
+}
