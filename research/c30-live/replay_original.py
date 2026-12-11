@@ -51,6 +51,64 @@ def append_inert_session(sc, engine):
     engine._C26_RET = np.vstack([engine._C26_RET, np.full_like(engine._C26_RET[-1], np.nan)])
 
 
+def original_reversal_watchlist(frame):
+    """Read only the actual A65/A61 prior-close plans and ranking caches.
+    Do not call open/intraday execution functions or change strategy state.
+    """
+    import types
+    g,f=frame.f_globals,frame.f_locals
+    base=dict(schema=1,scope='original_runtime_watchlist',execution_ready=False,orders_published=False,
+              requires_session_market_data=True)
+    try:
+        t,sig=int(f['t']),int(f['sig'])
+        signal=str(g['m'].D[sig].date());trade=str(g['D'][t].date())
+        if signal>=trade or t not in g['A32_DATA']:
+            return dict(base,status='no_ranked_session',signal_date=signal,trade_date=trade)
+        env=g['A32_PICK'].__globals__
+        c,q=env['c'],env['q']
+        if not isinstance(c,types.ModuleType) or not isinstance(q,types.ModuleType) or c.__name__!='a61_cross_section' or q.__name__!='a61_intraday_rank':
+            raise ValueError('unexpected wrapper modules')
+        if c.m is not q.m or list(c.m.codes)!=list(g['K']):
+            raise ValueError('universe alignment')
+        # Exact original prior-close rank function; no execution helper called.
+        model,strict,mode,n,cap=c.CFG61
+        rank_model,width,rank_mode=q.CFG
+        cfg=env['CFG']
+        held={str(g['K'][j]) for j in np.flatnonzero((f['qty']+f['side'])>1e-13)}
+        h=4 if f['side_first']<0 and (g['A32_REPEAT'] or not f['side_used']) else 3 if f['side_first']>=0 and t==f['side_first']+1 else 0
+        slots=max(0,min(h,8-len(held)))
+        d=g['A32_DATA'][t]
+        if str(d['date'])!=trade or not np.allclose(d['prev'],g['P'][sig],rtol=1e-10,atol=1e-8):
+            raise ValueError('rank prior date/price mismatch')
+        def codes(indices):
+            ans=[str(g['K'][int(j)]) for j in indices]
+            if len(ans)!=len(set(ans)):raise ValueError('duplicate rank')
+            return ans
+        old_rank=codes(c.m.ranked[t][:slots])
+        old_open=bool(c.old_preselected(d,slots,held)) if slots else False
+        daily=codes(c.plans(t,model,strict,min(int(n),slots),held)) if slots and t in c.raw else []
+        intra=codes(q.lists[rank_model][t][:int(width)]) if rank_mode!='control' and t in q.lists[rank_model] else []
+        rows=[]
+        for code in dict.fromkeys(old_rank+daily+intra):
+            j=list(g['K']).index(code)
+            rows.append(dict(code=code,prior_mark=float(d['prev'][j]),already_held=code in held,
+                             original_rank=old_rank.index(code)+1 if code in old_rank else None,
+                             daily_rank=daily.index(code)+1 if code in daily else None,
+                             intraday_rank=intra.index(code)+1 if code in intra else None))
+        return dict(base,status='source_watchlist_captured',signal_date=signal,trade_date=trade,
+                    prior_price_verified=True,slots=slots,prior_held_codes=sorted(held),
+                    daily_model=str(model),daily_mode=str(mode),daily_open_cap=float(cap),
+                    intraday_model=str(rank_model),intraday_mode=str(rank_mode),
+                    a65_model=str(cfg[0]),a65_path=str(cfg[2]),minimum_episode_age=int(cfg[7]),
+                    current_episode_age=int(env['ages'].get(t,0)),old_open_preselected=old_open,
+                    original_rank=old_rank,daily_rank=daily,intraday_rank=intra,candidates=rows,
+                    # Open eligibility, minute liquidity, risk resizing and outer
+                    # Guard B allocation still require original execution.
+                    exact_entry_verified=False,quantity_verified=False)
+    except (KeyError,TypeError,ValueError,AttributeError,IndexError,OverflowError):
+        return dict(base,status='source_watchlist_unavailable')
+
+
 def compiled_guard_contract(frame):
     """Inspect the ACTUAL compiled kernel and helpers, without invoking trades."""
     import dis
@@ -230,6 +288,7 @@ def run_original(bundle, trade_date):
                 'reversalLimit': float(frame.f_globals['A44_LIMIT']),
             }
             captured['side_trace'] = frame.f_globals['A32_TRACE'].copy()
+            captured['guard_original_watchlist']=original_reversal_watchlist(frame)
             try:
                 captured['guard_compiled_contract']=compiled_guard_contract(frame)
             except (KeyError,TypeError,ValueError,AttributeError,RuntimeError):
