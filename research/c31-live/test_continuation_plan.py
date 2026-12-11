@@ -54,3 +54,21 @@ class ContinuationTests(unittest.TestCase):
         missing=guard_topup_diagnostic({},holdings,candidates,'2026-12-09','2026-12-10')
         self.assertEqual(missing['status'],'capture_missing')
         self.assertIsNone(missing['next_open_rebalance'])
+
+    def test_pending_topup_intents_never_export_execution(self):
+        from continuation_plan import pending_core_order_evidence
+        row=dict(date='2026-12-10',signal_date='2026-12-09',code='1476',action='BUY',
+                 type='MARKET_OPEN',reason='topup',filled=False,level=None,price=387.5,shares=792.91)
+        result=pending_core_order_evidence([row],'2026-12-09','2026-12-10')
+        self.assertEqual(result['topup_intent_count'],1)
+        self.assertIsNone(result['orders'][0]['execution_price'])
+        self.assertIsNone(result['orders'][0]['execution_quantity'])
+        self.assertFalse(result['orders_published'])
+        row['filled']=True
+        result=pending_core_order_evidence([row],'2026-12-09','2026-12-10')
+        self.assertEqual(result['status'],'capture_blocked')
+        self.assertEqual(result['orders'],[])
+        row['date']='2026-12-09'
+        result=pending_core_order_evidence([row],'2026-12-09','2026-12-10')
+        self.assertEqual(result['status'],'no_pending_order_log_rows')
+        self.assertEqual(result['topup_intent_count'],0)
