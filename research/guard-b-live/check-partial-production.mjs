@@ -36,6 +36,27 @@ const run=async()=>{
     assert.match(row.code,/^\d{4,6}$/);assert.ok(Number.isFinite(row.prior_mark)&&row.prior_mark>0);
     for(const [key,list] of [['original_rank',watch.original_rank],['daily_rank',watch.daily_rank],['intraday_rank',watch.intraday_rank]])assert.equal(row[key],list.includes(row.code)?list.indexOf(row.code)+1:null);
    }
+   const routes=['A_open','A61_daily','A55_C','A55_B','A61_C','A61_B'];
+   const flattened=watch.candidates.flatMap(row=>(row.original_price_observations??[]).map(x=>({code:row.code,...x})));
+   for(const x of flattened){
+    assert.ok(routes.includes(x.route));assert.ok(Number.isFinite(x.price_cap)&&x.price_cap>0);
+    if(x.route.endsWith('_C')){assert.ok(Number.isFinite(x.arm_price)&&x.arm_price>0&&x.arm_price<=x.reclaim_price);}
+    if(x.route.endsWith('_B')||x.route.endsWith('_C'))assert.ok(Number.isFinite(x.reclaim_price)&&x.reclaim_price>0&&x.reclaim_price<=x.price_cap);
+   }
+   if(date==='2026-12-11'&&obs.trade_date==='2026-12-14'){
+    assert.equal(flattened.length,11);
+    assert.deepEqual(flattened.filter(x=>x.route==='A_open').map(x=>[x.code,x.price_cap]),[['3691',115.5]]);
+    assert.deepEqual(flattened.filter(x=>x.route.endsWith('_C')).map(x=>[x.code,x.arm_price,x.reclaim_price,x.price_cap]),[['2355',55.5,56.5,57.9],['3691',104,106,108.5],['3105',470.5,478.5,491],['3714',65.7,66.9,68.6],['2357',684,692,714],['5904',61.5,62.3,64.2],['1101',21.4,21.7,22.35],['2890',32.95,33.35,34.4]]);
+    assert.deepEqual(flattened.filter(x=>x.route.endsWith('_B')).map(x=>[x.code,x.reclaim_price,x.price_cap]),[['2355',61.2,63.1],['3105',522,538]]);
+   }
+   assert.ok(dashboard.includes('original_price_observations')&&dashboard.includes('先觸及 ')&&dashboard.includes('收復 '),'route price renderer not deployed');
+   const top=shared.checkpoint_plan?.guard_topup_source;
+   if(top?.pending_flag_evidence?.status==='flags_captured'){
+    assert.equal(top.signal_date,date);assert.equal(top.trade_date,obs.trade_date);
+    assert.equal(top.execution_ready,false);assert.equal(top.orders_published,false);
+    assert.ok(dashboard.includes('原始加碼：開盤後計算'),'original topup renderer not deployed');
+   }
+   console.log(JSON.stringify({date,original_price_conditions_verified:true,count:flattened.length,topup_observation_available:top?.pending_flag_evidence?.status==='flags_captured'}));
    console.log(JSON.stringify({date,trade:obs.trade_date,original_watchlist_verified:true,slots:watch.slots,codes,price_observations:watch.candidates.reduce((n,x)=>n+(x.original_price_observations?.length??0),0),orders_published:false}));
   }else{
    console.log(JSON.stringify({date,original_watchlist_verified:false,status:watch?.status??'not_available'}));
