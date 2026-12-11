@@ -5,6 +5,7 @@ import {evaluatePreopen} from './preopen.mjs';
 import {buildNextSession} from './next-session.mjs';
 import {currentIntegrity} from './current-integrity.mjs';
 import {paperIntegrity} from './paper-integrity.mjs?v=20261209';
+import {observeBlockedPaper} from './paper-daily.mjs?v=20261211-partial';
 import {openingProtection} from './core-opening-risk.mjs';
 import {buildBlockedSnapshot} from './blocked-snapshot.mjs?v=20261208-1';
 
@@ -518,6 +519,7 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  const exitText=h=>{const x=scheduledExit(h);return !x?'':x.method==='SELL_OPEN'?'開盤可成交則退出':x.method==='SELL_MOC'?'收盤可成交則退出':'限價 '+fmt(x.trigger_price)+' 元，觸價且可成交則退出';};
  const coreInfo=h=>{const x=confirmedCore(h);if(!x)return '';return (exitText(h)?exitText(h)+'；':'來源續抱；')+'基礎停損 '+fmt(h.base_stop_reference)+' 元（初始）'+(x.restoration?.reason==='prior_close_below_reduction_price'?'；復倉未成立：昨收低於前次減碼價 '+fmt(x.restoration.prior_sale_price):x.restoration?.status==='none'?'；無待復倉部位':'；復倉待核對')+'；開盤後核對進階門檻';};
  const pp=paper?.scope==='conditional_integer_paper_plan'&&paper.status==='paper_plan_ready'&&paper.policy==='guardb_paper_next_open_v1'&&paper.signal_date===s.date&&paper.trade_date===s.trade&&paper.source_sha256===p.source_sha256&&paper.execution_ready===false&&paper.orders_published===false?paper.paths?.find(x=>x.route===s.route):null;
+ const partialOnly=s.partial_observation===true;
  const accountOK=pp&&Math.abs(pp.opening_cash-s.cash)<.01&&Math.abs(pp.opening_nav-s.nav)<.01&&pp.positions?.length===s.rows.length&&pp.allocation?.length===0&&s.rows.every(h=>h.delta===0)&&s.rows.every(h=>pp.positions.some(x=>x.code===h.code&&x.sleeve===h.sleeve&&x.shares===h.shares&&Math.abs(x.avg-h.avg)<1e-6));
  const allocation=h=>accountOK?pp.allocation.find(x=>x.code===h.code&&x.sleeve==='core'&&x.prior_shares===h.shares&&x.target_shares===h.target&&x.requested_shares===Math.abs(h.delta)&&x.action===(h.delta>0?'BUY':'SELL')&&x.method==='NEXT_SESSION_OPEN_PROXY'&&x.status==='PENDING_MODEL_FILL'&&x.expires===s.trade&&Math.abs(x.reference_price-h.mark)<1e-5):null;
  const allocationText=h=>{const o=allocation(h);return o?'開盤條件'+(o.action==='BUY'?'加碼':'減碼')+'；昨收參考 '+fmt(o.reference_price)+' 元（非限價）；先核對風控及漲跌停，不保證成交':'';};
@@ -541,12 +543,12 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
   if(s.rows[i])row.cells[2].classList.add(s.rows[i].net_pnl>=0?'guardGain':'guardLoss');
  }
  el('guardActionTitle').textContent=s.trade+(accountOK?'｜整數股條件模型計畫（開盤待撮合）':'｜盤前持股已核對・交易計畫受阻');
- el('guardActionStatus').textContent=accountOK?'獨立整數股模型｜依最近帳本持股及明確來源訊號；虛擬風險池調整不產生加碼。非券商委託；完整盤中接續尚未驗收。':'部分資料可用｜外層配置與成交帳本尚未一致，正式買賣股數未發布。';
+ el('guardActionStatus').textContent=accountOK?'獨立整數股模型｜依最近帳本持股及明確來源訊號；虛擬風險池調整不產生加碼。非券商委託；完整盤中接續尚未驗收。':partialOnly?'最新帳本已核對｜原反彈／加碼分支未完整驗證；下表僅為持股及條件風控觀察，非完整交易計畫。':'部分資料可用｜外層配置與成交帳本尚未一致，正式買賣股數未發布。';
  el('guardActionCash').textContent='模型帳本截至 '+s.date+'｜總資產 '+cashfmt(s.nav)+' 元｜現金 '+cashfmt(s.cash)+' 元';
- el('guardActionKpis').textContent='已核對持股 '+s.rows.length+' 檔｜未執行配置差額 '+s.rows.filter(h=>h.delta!==0).length+' 檔｜'+(s.source_no_new_entry?'來源無新進場訊號（不等於無需操作）':'新進場候選 '+freshEntries.length+' 檔')+'｜復倉候選 '+entries.filter(e=>e.kind==='RESTORATION').length+' 檔';
+ el('guardActionKpis').textContent='已核對持股 '+s.rows.length+' 檔｜未執行配置差額 '+s.rows.filter(h=>h.delta!==0).length+' 檔｜'+(partialOnly?'新進場與加碼尚未驗證':s.source_no_new_entry?'來源無新進場訊號（不等於無需操作）':'新進場候選 '+freshEntries.length+' 檔')+'｜復倉候選 '+entries.filter(e=>e.kind==='RESTORATION').length+' 檔';
  el('guardActionNote').textContent='部分帳本由前日整數持股及當日已核對模型事件接續；非券商成交。'+s.events.map(e=>e.date+' '+stockLabel(e.code)+' '+(e.status==='NOT_FILLED'?'模型未成交':e.action==='BUY'?'模型買入':'模型賣出')+' '+e.shares+' 股、價格 '+fmt(e.price)+'（非券商成交）').join('；')+'。核心配置增加是目標差額，沒有成交，不可當作買入股數。原模型／實際模型關係：'+p.reason;
- el('guardActionDownload').href=new URL(accountOK?'./paper-plan.json':'./candidate-ratio175/'+s.trade+'.json',import.meta.url);
- el('guardActionDownload').textContent=accountOK?'下載整數股條件模型計畫 JSON（非委託）':'下載部分帳本稽核 JSON（非委託）';
+ el('guardActionDownload').href=new URL(accountOK?'./paper-plan.json':partialOnly?'./paper-ledger.json':'./candidate-ratio175/'+s.trade+'.json',import.meta.url);
+ el('guardActionDownload').textContent=accountOK?'下載整數股條件模型計畫 JSON（非委託）':partialOnly?'下載最新已核對帳本 JSON（非委託）':'下載部分帳本稽核 JSON（非委託）';
  const btn=el('guardQuoteRefresh');
  el('guardQuoteStatus').textContent='昨收估算；開盤後更新現價及初始風控觀察';
  btn.disabled=false;
@@ -622,6 +624,15 @@ async function guardActionBook(){
      const risk={scope:'partial_holding_risk_observation',status:'partial_risk_ready',signal_date:paper.signal_date,trade_date:paper.trade_date,source_sha256:paper.source_sha256,execution_ready:false,orders_published:false,allocation_orders_published:false,paths:[{route,positions:m.positions.map(h=>h.risk)}]};
      renderBlockedSnapshot(snapshot,{source_sha256:paper.source_sha256,reason:'原始等效模型與整數股帳本分開運作'},gen,risk,paper);return;
     }
+   }
+   if(today<=c.next_exchange_trade_date&&continuation.status==='blocked'&&fresh(continuation)){
+    const [ledger,prior,source,shared,recovery]=await Promise.all([read('./paper-ledger.json'),read('./paper-plans/'+c.full_market_last_verified+'.json'),read('./original-forward.json'),read('../c31/forward.json'),read('./recovery-forward.json')]);
+    if(gen!==guardActionGen)return;
+    const observation=observeBlockedPaper(prior,ledger,history,c,next,shared,source,recovery,continuation);
+    const route='OLHC',m=observation.paths.find(x=>x.route===route);
+    const snapshot={date:observation.signal_date,trade:observation.trade_date,route,cash:m.opening_cash,nav:m.opening_nav,rows:m.positions,events:m.previous_events.map(e=>({...e,date:observation.signal_date})),partial_observation:true,source_no_new_entry:false};
+    const risk={scope:'partial_holding_risk_observation',status:'partial_risk_ready',signal_date:observation.signal_date,trade_date:observation.trade_date,source_sha256:observation.source_sha256,execution_ready:false,orders_published:false,allocation_orders_published:false,paths:[{route,positions:m.positions.map(h=>h.risk)}]};
+    renderBlockedSnapshot(snapshot,{source_sha256:observation.source_sha256,reason:continuation.reason},gen,risk,null);return;
    }
   }catch(e){if(gen!==guardActionGen)return;console.warn('Guard B primary paper account unavailable',e);}
   if(p.status==='blocked'&&p.scope==='conditional_action_plan'&&p.signal_date===c.full_market_last_verified&&p.trade_date===c.next_exchange_trade_date&&p.source_sha256===c.sha256_gzip){
