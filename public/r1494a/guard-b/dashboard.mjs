@@ -524,6 +524,14 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  const watchValid=partialOnly&&watch?.scope==='original_runtime_watchlist'&&watch.status==='source_watchlist_captured'&&watch.signal_date===s.date&&watch.trade_date===s.trade&&watch.prior_price_verified===true&&watch.execution_ready===false&&watch.orders_published===false&&watch.exact_entry_verified===false&&watch.quantity_verified===false&&Array.isArray(watch.candidates)&&watch.candidates.every(x=>typeof x.code==='string'&&/^\d{4,6}$/.test(x.code)&&Number.isFinite(x.prior_mark)&&x.prior_mark>0)&&new Set(watch.candidates.map(x=>x.code)).size===watch.candidates.length;
  const watchRows=watchValid?watch.candidates:[];
  const watchRank=x=>[x.original_rank?'原排名 '+x.original_rank:'',x.daily_rank?'日線排名 '+x.daily_rank:'',x.intraday_rank?'盤中排名 '+x.intraday_rank:''].filter(Boolean).join('／');
+ const watchPrices=x=>{
+  const valid=v=>Number.isFinite(v)&&v>0;
+  const conditions=Array.isArray(x.original_price_observations)?x.original_price_observations:[];
+  return conditions.filter(v=>['A_open','A61_daily','A55_C','A55_B','A61_C','A61_B'].includes(v.route)&&valid(v.price_cap)&&(!('arm_price' in v)||valid(v.arm_price))&&(!('reclaim_price' in v)||valid(v.reclaim_price)&&v.reclaim_price<=v.price_cap)).map(v=>{
+   const label=v.route==='A_open'?'原開盤 A':v.route==='A61_daily'?'A61 日線開盤':v.route.endsWith('_B')?'B 回升':'C 跌深回升';
+   return label+'：'+(valid(v.arm_price)?'先觸及 '+fmt(v.arm_price)+'；':'')+(valid(v.reclaim_price)?'收復 '+fmt(v.reclaim_price)+'；':'')+'上限 '+fmt(v.price_cap)+' 元'+(v.prior_filter_passed===false?'（前日過濾未通過）':'');
+  }).join('\n');
+ };
  const accountOK=pp&&Math.abs(pp.opening_cash-s.cash)<.01&&Math.abs(pp.opening_nav-s.nav)<.01&&pp.positions?.length===s.rows.length&&pp.allocation?.length===0&&s.rows.every(h=>h.delta===0)&&s.rows.every(h=>pp.positions.some(x=>x.code===h.code&&x.sleeve===h.sleeve&&x.shares===h.shares&&Math.abs(x.avg-h.avg)<1e-6));
  const allocation=h=>accountOK?pp.allocation.find(x=>x.code===h.code&&x.sleeve==='core'&&x.prior_shares===h.shares&&x.target_shares===h.target&&x.requested_shares===Math.abs(h.delta)&&x.action===(h.delta>0?'BUY':'SELL')&&x.method==='NEXT_SESSION_OPEN_PROXY'&&x.status==='PENDING_MODEL_FILL'&&x.expires===s.trade&&Math.abs(x.reference_price-h.mark)<1e-5):null;
  const allocationText=h=>{const o=allocation(h);return o?'開盤條件'+(o.action==='BUY'?'加碼':'減碼')+'；昨收參考 '+fmt(o.reference_price)+' 元（非限價）；先核對風控及漲跌停，不保證成交':'';};
@@ -538,11 +546,11 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  const quickRows=s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),cost(h),pnl(h,h.mark)+'\n昨收估算',buy(h),[allocationText(h),restore(h)?entryCondition(restore(h)):'',stop(h)].filter(Boolean).join('\n'),sell(h),state(h)]);
  const freshEntries=entries.filter(e=>e.kind==='NEW_ENTRY');
  for(const e of freshEntries)quickRows.push([stockLabel(e.code)+'\n'+(e.sleeve==='core'?'核心新進場':'恢復新進場'),'尚未買入','—','參考 '+cashfmt(e.estimated_max_shares)+' 股',entryCondition(e),'—','待來源觸發（非成交）']);
- for(const x of watchRows)quickRows.push([stockLabel(x.code)+'\n原反彈觀察｜昨收 '+fmt(x.prior_mark),'—','—','待原引擎計算',watchRank(x)+'；開盤／盤中條件待成立','—',x.already_held?'來源已持有；非新買單':'候選觀察；非委託']);
+ for(const x of watchRows)quickRows.push([stockLabel(x.code)+'\n原反彈觀察｜昨收 '+fmt(x.prior_mark),'—','—','待原引擎計算',[watchRank(x),watchPrices(x),'開盤／盤中資格及成交量待確認'].filter(Boolean).join('\n'),'—',x.already_held?'來源已持有；非新買單':'候選觀察；非委託']);
  auditTable('guardQuickTable',headers,quickRows);
  const detailRows=s.rows.map(h=>[label(h)+'\n昨收 '+fmt(h.mark),(confirmedRecovery(h)?stop(h)+'；條件賣出 '+cashfmt(h.shares)+' 股（模型）':'僅持股與風控觀察，禁止當成正式買賣指令'),allocation(h)?allocationText(h)+'；最多 '+cashfmt(allocation(h).requested_shares)+' 股':h.delta?cashfmt(h.target)+' 股（差額 '+cashfmt(h.delta)+'）':'—',cost(h),pnl(h,h.mark),cashfmt(h.shares)+' 股',[stop(h),restore(h)?entryCondition(restore(h)):''].filter(Boolean).join('\n')]);
  for(const e of freshEntries)detailRows.push([stockLabel(e.code),entryCondition(e),'參考 '+cashfmt(e.estimated_max_shares)+' 股','—','—','0 股','來源進場後重新計算']);
- for(const x of watchRows)detailRows.push([stockLabel(x.code)+'｜原反彈',watchRank(x)+'；待當日原引擎驗證','未授權','—','—','—','非正式買入訊號']);
+ for(const x of watchRows)detailRows.push([stockLabel(x.code)+'｜原反彈',[watchRank(x),watchPrices(x),'待當日原引擎驗證'].filter(Boolean).join('\n'),'未授權','—','—','—','非正式買入訊號']);
  auditTable('guardActionTable',detailHeaders,detailRows);
  for(const [i,row] of [...el('guardQuickTable').tBodies[0].rows].entries()){
   for(const [j,cell] of [...row.cells].entries())cell.dataset.label=headers[j];
