@@ -26,7 +26,7 @@ export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],
   seen.add(s.code);
   return {code:s.code,method:s.method,fixed_shares:s.fixed_shares,trigger_price:['SELL_STOP','SELL_LIMIT'].includes(s.method)?s.trigger_price:null};
  });
- return {scope:'research_fixed_daily_plan',signal_date:signalDate,trade_date:tradeDate,opening:{as_of:account.as_of,cash:account.cash,nav:account.nav,holdings:account.holdings.map(h=>({...h}))},reservation,buys,exits,maxPositions,stockCap,buyFee,sellFee,execution_ready:false,orders_published:false};
+ return {scope:'research_fixed_daily_plan',signal_date:signalDate,trade_date:tradeDate,opening:{as_of:account.as_of,cash:account.cash,nav:account.nav,holdings:account.holdings.map(h=>({...h}))},reservation:{...reservation,orders:buys.map(o=>({...o}))},buys,exits,maxPositions,stockCap,buyFee,sellFee,execution_ready:false,orders_published:false};
 }
 function sellPrice(s,m,route){
  const tradable=p=>p>m.lower+1e-7&&p<=m.upper+1e-7;
@@ -56,7 +56,7 @@ export function settleFixedAccount({plan,market,marketDate,route}){
  const required=new Set([...a.holdings.map(h=>h.code),...plan.buys.map(o=>o.code)]);
  for(const code of required)if(!validMarket(market[code]))throw Error('invalid market '+code);
  const rebuilt=plan.reservation.orders;
- if(plan.buys.length!==rebuilt.length||plan.buys.some((b,i)=>b.code!==rebuilt[i].code||b.fixed_shares!==rebuilt[i].fixed_shares||b.limit_price!==rebuilt[i].limit_price||b.reserved_budget!==rebuilt[i].reserved_budget))throw Error('fixed reservation mismatch');
+ if(plan.buys.length!==rebuilt.length||plan.buys.some((b,i)=>b.code!==rebuilt[i].code||b.fixed_shares!==rebuilt[i].fixed_shares||b.limit_price!==rebuilt[i].limit_price||b.reserved_budget!==rebuilt[i].reserved_budget||b.method!==rebuilt[i].method||b.trigger_price!==rebuilt[i].trigger_price))throw Error('fixed reservation mismatch');
  const buyResult=settleFixedResearchDay({plan:plan.reservation,orders:plan.buys,market,route,buyFee:plan.buyFee});
  if(buyResult.total_cost>a.cash+1e-7||!closeEnough(plan.reservation.reserved_cash+plan.reservation.unreserved_cash,a.cash))throw Error('preopen cash exceeded');
  const holdings=new Map(a.holdings.map(h=>[h.code,{...h}]));
