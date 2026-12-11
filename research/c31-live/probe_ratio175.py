@@ -89,7 +89,35 @@ def inspect_topup_branch(bundle):
                 if isinstance(n,(ast.Assign,ast.AugAssign,ast.AnnAssign)) and n.value is not None:
                     targets=n.targets if isinstance(n,ast.Assign) else [n.target]
                     assignments.append(dict(line=n.lineno,targets=sorted({x.id for t in targets for x in ast.walk(t) if isinstance(x,ast.Name)}),**summary(n.value)))
-        hits.append(dict(line=node.lineno,conditions=conditions,assignments=assignments[:60]))
+        outer=next((n for n in chain if isinstance(n,ast.If) and
+                    {'FC09_TOPUP','rebalance'}<=set(summary(n.test)['names'])),None)
+        full=[]
+        if outer is not None:
+            for n in sorted(ast.walk(outer),key=lambda x:getattr(x,'lineno',0)):
+                if isinstance(n,(ast.Assign,ast.AugAssign,ast.AnnAssign)) and n.value is not None:
+                    targets=n.targets if isinstance(n,ast.Assign) else [n.target]
+                    names=sorted({x.id for t in targets for x in ast.walk(t) if isinstance(x,ast.Name)})
+                    full.append(dict(line=n.lineno,targets=names,assignment_kind=type(n).__name__,
+                                     update_operator=type(n.op).__name__ if isinstance(n,ast.AugAssign) else None,
+                                     calls=sorted({x.func.id for x in ast.walk(n.value) if isinstance(x,ast.Call) and isinstance(x.func,ast.Name)}),
+                                     **summary(n.value)))
+        # Explicitly detect dependencies that prevent a pre-open fixed-size
+        # order from being an exact copy of the original opening procedure.
+        deps={name for item in full for name in item['names']}
+        order_dependent=any('room' in x['targets'] and 'spent' in x['names'] and x['assignment_kind']=='AugAssign' for x in full)
+        cap_expr=next((n.value for n in ast.walk(outer) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='cap' for t in n.targets)),None) if outer is not None else None
+        spent_expr=next((n.value for n in ast.walk(outer) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='spent' for t in n.targets)),None) if outer is not None else None
+        spent_is_min=bool(isinstance(spent_expr,ast.Call) and isinstance(spent_expr.func,ast.Name) and spent_expr.func.id=='min' and
+                          len(spent_expr.args)==3 and all(isinstance(x,ast.Name) for x in spent_expr.args) and
+                          {x.id for x in spent_expr.args}=={'cap','cash','room'} and not spent_expr.keywords)
+        cap_names=set(summary(cap_expr)['names']) if cap_expr is not None else set()
+        hits.append(dict(line=node.lineno,conditions=conditions,assignments=assignments[:60],
+                         complete_topup_branch_assignments=full[:80],
+                         dependency_checks=dict(open_price_or_nav=bool(deps&{'O','price_open','navopen'}),
+                                                sequential_room_update=order_dependent,
+                                                spent_is_min_of_cap_cash_room=spent_is_min,
+                                                cap_uses_open_nav_and_inventory={'navopen','qty','O','EV_STOCKCAP_NOW'}<=cap_names,
+                                                preopen_fixed_quantity_equivalence_proven=False)))
     return dict(base,status='branch_structure_captured' if hits else 'topup_marker_not_found',
                 source_sha_verified=True,markers=hits[:12])
 
