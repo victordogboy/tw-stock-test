@@ -79,7 +79,7 @@ def compiled_guard_contract(frame):
     try:
         import math
         sig,t=int(f['sig']),int(f['t'])
-        if not 0<=sig<t:raise ValueError('signal boundary')
+        if not 0<=sig<len(g['m'].D) or str(g['m'].D[sig].date())>=str(g['D'][t].date()):raise ValueError('signal boundary')
         order=g.get('A64_ORDER')
         if order not in ('rank','weight'):order=str(order)[:40]
         held=[]
@@ -90,7 +90,7 @@ def compiled_guard_contract(frame):
             held.append(dict(code=str(g['K'][j]),rank=rank,held_sessions=age,prior_weight=weight,
                              source_exit_pending=bool(j in f['to_sell'] or j in f['pending_sell']),
                              finite_candidate_score=bool(np.isfinite(f['cand'][j]))))
-        result['topup_prefix']=dict(status='observations_captured',signal_date=str(g['D'][sig].date()),trade_date=str(g['D'][t].date()),
+        result['topup_prefix']=dict(status='observations_captured',signal_date=str(g['m'].D[sig].date()),trade_date=str(g['D'][t].date()),
             a64_order=order,held=held,fc09_enabled=bool(g['FC09_TOPUP']),
             a64_scope=str(g['A64_SCOPE']),a64_rank=int(g['A64_RANK']),a64_small=float(g['A64_SMALL']),
             a64_corr=bool(g['A64_CORR']),a67_enabled=bool(g['A67_TOPUP']>0),minimum_topup_nav=float(g['MIN_TOPUP_NAV']),
@@ -173,10 +173,10 @@ def run_original(bundle, trade_date):
             try:
                 rt, rs = int(ff['t']), int(ff['sig'])
                 prev = captured['side_ranked']
-                if isinstance(prev, dict) and 'prev' in prev and 0 <= rs < rt:
+                if isinstance(prev, dict) and 'prev' in prev and 0<=rs<len(gg['m'].D) and str(gg['m'].D[rs].date())<str(gg['D'][rt].date()):
                     vector = np.asarray(prev['prev'], dtype=float)
                     comparison = {}
-                    for label, row in [('signal_mark', gg['P'][rs]), ('signal_close', gg['C'][rs]), ('previous_mark', gg['P'][rt-1])]:
+                    for label, row in [('signal_mark', gg['P'][rs]), ('signal_close', gg['C'][rt-1]), ('previous_mark', gg['P'][int(ff['a'])+rt-1] if 'a' in ff else gg['P'][rs])]:
                         row = np.asarray(row, dtype=float)
                         if row.shape != vector.shape or vector.ndim != 1:
                             continue
@@ -186,8 +186,38 @@ def run_original(bundle, trade_date):
                             max_abs_error=float(np.max(np.abs(row[valid]-vector[valid]))) if valid.any() else None,
                             all_close=bool(valid.all() and np.allclose(row,vector,rtol=1e-10,atol=1e-8)))
                     captured['guard_rank_prev_comparison'] = dict(
-                        signal_index=rs, pending_index=rt, signal_date=str(gg['D'][rs].date()),
+                        signal_index=rs, pending_index=rt, signal_date=str(gg['m'].D[rs].date()),
                         pending_date=str(gg['D'][rt].date()), comparisons=comparison)
+                    # A59 rank, checked against the archived 2,645-session prefix.
+                    # The actual wrapper may use a different rank context: compare
+                    # to its underlying ranked[t] before reporting any candidate.
+                    p0=np.asarray(gg['P'][rs],float);base=np.asarray(gg['BASE'][rs],bool)
+                    if rs>=65 and p0.shape==vector.shape and np.allclose(p0,vector,rtol=1e-10,atol=1e-8):
+                        with np.errstate(divide='ignore',invalid='ignore'):
+                            loss=1-p0/gg['P'][rs-5];strong=gg['P'][rs-5]/gg['P'][rs-65]-1
+                        ii=np.flatnonzero(base&np.isfinite(p0)&(p0>0)&np.isfinite(strong)&(loss>=.03))
+                        derived=[int(j) for j in ii[np.argsort(-strong[ii],kind='stable')][:4]]
+                        actual=[];visited=set();stack=[gg.get('A32_PICK'),gg.get('A51_PICK')]
+                        while stack and len(visited)<16:
+                            fn=stack.pop()
+                            if not callable(fn) or id(fn) in visited:continue
+                            visited.add(id(fn));env=getattr(fn,'__globals__',{})
+                            ranks=env.get('ranked')
+                            if isinstance(ranks,dict) and rt in ranks:
+                                row=np.asarray(ranks[rt]);
+                                if row.ndim==1 and np.issubdtype(row.dtype,np.integer):actual.append([int(j) for j in row])
+                            stack.extend(env.get(k) for k in ('orig_intra','orig_open','pick','preopen') if callable(env.get(k)))
+                            for cell in getattr(fn,'__closure__',None) or ():
+                                try:
+                                    v=cell.cell_contents
+                                    if callable(v):stack.append(v)
+                                except ValueError:pass
+                        matched=bool(actual) and all(x==derived for x in actual)
+                        captured['guard_a59_prefix_rank']=dict(signal_date=str(gg['m'].D[rs].date()),trade_date=str(gg['D'][rt].date()),
+                            status='runtime_rank_matches_prior_prefix' if matched else 'runtime_rank_not_verified',
+                            candidate_codes=[str(gg['K'][j]) for j in derived] if matched else [],
+                            derived_count=len(derived),runtime_rank_contexts=len(actual),runtime_rank_exact_match=matched,
+                            execution_ready=False,orders_published=False)
             except (KeyError, TypeError, ValueError, IndexError, AttributeError):
                 captured['guard_rank_prev_comparison'] = None
             captured['pending_sell_count'] = len(frame.f_locals['pending_sell'])
