@@ -23,7 +23,7 @@ hero.querySelector('#heroDescription').textContent = '每日盤前計畫、持�
 hero.querySelector('#strategy').value = 'GuardB';
 section.innerHTML = `
 <nav id="guardNav"><button class="active" data-guard="guardPlan">持股與隔日計畫</button><button data-guard="guardPerformance">歷史模擬績效</button><button data-guard="guardOrders">交易與未成交</button><button data-guard="guardLedger">每日帳本</button><button data-guard="guardRules">規則與資料</button></nav>
-<section id="guardPlan" class="tab active"><div class="panel" id="guardActionPanel"><h2 id="guardActionTitle">今日買賣動作｜尚未核對</h2><p id="guardActionStatus" aria-live="polite">讀取中…</p><p id="guardActionCash"></p><div id="guardActionKpis"></div><div class="row" style="margin:10px 0"><button id="guardQuoteRefresh">更新現價／觸價</button><small id="guardQuoteStatus"></small></div><h3 style="margin:12px 0 6px">今天怎麼操作｜條件觸發才交易</h3><p style="font-size:12px">股數與淨損益以模型持股估算，非券商成交。損益依現價扣除買賣費稅；行情不足時標示昨收估算。核心進階風控尚未核對時，不可把基礎觀察價當成唯一停損單。</p><div class="scroll"><table id="guardQuickTable"></table></div><details style="margin-top:12px"><summary>展開原始持股、成本、風控與停利明細</summary><div class="scroll"><table id="guardActionTable"></table></div></details><details id="guardActionDetails"><summary>盤中風控條件與模型限制</summary><p id="guardActionNote"></p><a id="guardActionDownload" download>下載條件動作 JSON</a></details></div><details class="panel" id="guardSharedResearch"><summary>共用訊號與研究稽核（展開查看）</summary><h2 id="guardPlanTitle">持股與隔日計畫</h2><p id="guardSignals">讀取盤前訊號中…</p><p>原規則每日重播與下一交易日條件計畫；等效股數非券商成交，正式委託驗證狀態另列。</p><p id="guardFeed" aria-live="polite"></p></details></section>
+<section id="guardPlan" class="tab active"><div class="panel" id="guardActionPanel"><h2 id="guardActionTitle">今日買賣動作｜尚未核對</h2><p id="guardActionStatus" aria-live="polite">讀取中…</p><p id="guardActionCash"></p><div id="guardActionKpis"></div><div class="row" style="margin:10px 0"><button id="guardQuoteRefresh">更新現價／觸價</button><small id="guardQuoteStatus"></small></div><h3 style="margin:12px 0 6px">今天怎麼操作｜條件觸發才交易</h3><p style="font-size:12px">股數與淨損益以模型持股估算，非券商成交。損益依現價扣除買賣費稅；行情不足時標示昨收估算。核心進階風控尚未核對時，不可把基礎觀察價當成唯一停損單。</p><div class="scroll"><table id="guardQuickTable"></table></div><details style="margin-top:12px"><summary>展開原始持股、成本、風控與停利明細</summary><div class="scroll"><table id="guardActionTable"></table></div></details><details id="guardOriginalCompare" hidden style="margin-top:12px"><summary>原始 Guard B 與網頁整數帳本差異</summary><p id="guardOriginalCompareNote"></p><div class="scroll"><table id="guardOriginalCompareTable"></table></div></details><details id="guardActionDetails"><summary>盤中風控條件與模型限制</summary><p id="guardActionNote"></p><a id="guardActionDownload" download>下載條件動作 JSON</a></details></div><details class="panel" id="guardSharedResearch"><summary>共用訊號與研究稽核（展開查看）</summary><h2 id="guardPlanTitle">持股與隔日計畫</h2><p id="guardSignals">讀取盤前訊號中…</p><p>原規則每日重播與下一交易日條件計畫；等效股數非券商成交，正式委託驗證狀態另列。</p><p id="guardFeed" aria-live="polite"></p></details></section>
 <section id="guardPerformance" class="tab"><div class="panel"><h2>歷史模擬績效</h2><p>封存期間 2016/11/21 至 2026/11/20，含交易成本。淨值以期初 1 計算。</p>
 <label>日內路徑 <select id="guardRoute"><option>OHLC</option><option>OLHC</option></select></label>
 <label>交易日 <select id="guardDate"></select></label> <a id="guardDownload" download>下載此路徑完整帳本 CSV</a>
@@ -520,6 +520,17 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  const coreInfo=h=>{const x=confirmedCore(h);if(!x)return '';return (exitText(h)?exitText(h)+'；':'來源續抱；')+'基礎停損 '+fmt(h.base_stop_reference)+' 元（初始）'+(x.restoration?.reason==='prior_close_below_reduction_price'?'；復倉未成立：昨收低於前次減碼價 '+fmt(x.restoration.prior_sale_price):x.restoration?.status==='none'?'；無待復倉部位':'；復倉待核對')+'；開盤後核對進階門檻';};
  const pp=paper?.scope==='conditional_integer_paper_plan'&&paper.status==='paper_plan_ready'&&paper.policy==='guardb_paper_next_open_v1'&&paper.signal_date===s.date&&paper.trade_date===s.trade&&paper.source_sha256===p.source_sha256&&paper.execution_ready===false&&paper.orders_published===false?paper.paths?.find(x=>x.route===s.route):null;
  const partialOnly=s.partial_observation===true;
+ const original=s.original_comparison;
+ const compare=el('guardOriginalCompare');compare.hidden=true;el('guardOriginalCompareTable').replaceChildren();el('guardOriginalCompareNote').textContent='';
+ if(original?.date===s.date&&Number.isFinite(original.nav_twd)&&Number.isFinite(original.estimated_cash)&&Array.isArray(original.holdings)&&original.holdings.every(h=>typeof h.code==='string'&&Number.isFinite(h.quantity)&&h.quantity>0&&Number.isFinite(h.mark)&&h.mark>0)&&new Set(original.holdings.map(h=>h.code)).size===original.holdings.length){
+  const refs=new Map(original.holdings.map(h=>[h.code,h])),physical=new Map(s.rows.map(h=>[h.code,h]));
+  const codes=[...new Set([...refs.keys(),...physical.keys()])];
+  const rows=codes.map(code=>{const o=refs.get(code),h=physical.get(code);return [stockLabel(code),fmt(o?.quantity??0),cashfmt(h?.shares??0),signed((h?.shares??0)-(o?.quantity??0)),o?fmt(o.mark):'—'];});
+  const differing=codes.filter(code=>Math.abs((refs.get(code)?.quantity??0)-(physical.get(code)?.shares??0))>=1).length;
+  compare.hidden=false;compare.open=Boolean(differing);
+  el('guardOriginalCompareNote').textContent='原始模型截至 '+s.date+'｜等效資產 '+cashfmt(original.nav_twd)+' 元｜估計現金 '+cashfmt(original.estimated_cash)+' 元。'+(differing?'與網頁整數帳本存在 '+differing+' 檔股數差異。':'股數差異均小於 1 股。')+' 原始等效股數包含虛擬風險池換算，不是可下單股數，不自動補買或覆蓋帳本。';
+  auditTable('guardOriginalCompareTable',['標的','原始等效股數','網頁模型股數','網頁－原始','原始昨收'],rows);
+ }
  const watch=s.original_watchlist;
  const watchValid=partialOnly&&watch?.scope==='original_runtime_watchlist'&&watch.status==='source_watchlist_captured'&&watch.signal_date===s.date&&watch.trade_date===s.trade&&watch.prior_price_verified===true&&watch.execution_ready===false&&watch.orders_published===false&&watch.exact_entry_verified===false&&watch.quantity_verified===false&&Array.isArray(watch.candidates)&&watch.candidates.every(x=>typeof x.code==='string'&&/^\d{4,6}$/.test(x.code)&&Number.isFinite(x.prior_mark)&&x.prior_mark>0)&&new Set(watch.candidates.map(x=>x.code)).size===watch.candidates.length;
  const watchRows=watchValid?watch.candidates:[];
@@ -619,7 +630,7 @@ async function guardActionBook(){
  el('guardActionTitle').textContent='今日買賣動作｜核對中';
  el('guardActionStatus').textContent='正式交易指令尚未驗證';
  el('guardActionCash').textContent='';el('guardActionNote').textContent='';
- el('guardQuickTable').replaceChildren();el('guardActionTable').replaceChildren();el('guardActionKpis').replaceChildren();el('guardActionDownload').removeAttribute('href');el('guardActionDownload').textContent='下載條件動作 JSON';
+ el('guardOriginalCompare').hidden=true;el('guardOriginalCompareTable').replaceChildren();el('guardQuickTable').replaceChildren();el('guardActionTable').replaceChildren();el('guardActionKpis').replaceChildren();el('guardActionDownload').removeAttribute('href');el('guardActionDownload').textContent='下載條件動作 JSON';
  try{
   const [p,c,book,next]=await Promise.all([read('./action-plan.json'),read('../c26/data/forward-status.json'),read('./integer-continuation.json').catch(()=>null),read('./next-session.json').catch(()=>null)]);
   if(gen!==guardActionGen)return;
@@ -644,7 +655,7 @@ async function guardActionBook(){
     if(gen!==guardActionGen)return;
     const observation=observeBlockedPaper(prior,ledger,history,c,next,shared,source,recovery,continuation);
     const route='OLHC',m=observation.paths.find(x=>x.route===route);
-    const snapshot={date:observation.signal_date,trade:observation.trade_date,route,cash:m.opening_cash,nav:m.opening_nav,rows:m.positions,events:m.previous_events.map(e=>({...e,date:observation.signal_date})),partial_observation:true,source_no_new_entry:false,original_watchlist:shared.checkpoint_plan?.guard_reversal_source?.original_runtime_watchlist};
+    const snapshot={date:observation.signal_date,trade:observation.trade_date,route,cash:m.opening_cash,nav:m.opening_nav,rows:m.positions,events:m.previous_events.map(e=>({...e,date:observation.signal_date})),partial_observation:true,source_no_new_entry:false,original_watchlist:shared.checkpoint_plan?.guard_reversal_source?.original_runtime_watchlist,original_comparison:source.original_checkpoint_parity===true&&source.signal_date===observation.signal_date&&source.trade_date===observation.trade_date&&source.source_sha256===observation.source_sha256?source.paths.find(x=>x.route===route)?.rows?.at(-1):null};
     const risk={scope:'partial_holding_risk_observation',status:'partial_risk_ready',signal_date:observation.signal_date,trade_date:observation.trade_date,source_sha256:observation.source_sha256,execution_ready:false,orders_published:false,allocation_orders_published:false,paths:[{route,positions:m.positions.map(h=>h.risk)}]};
     renderBlockedSnapshot(snapshot,{source_sha256:observation.source_sha256,reason:continuation.reason},gen,risk,null);return;
    }
@@ -897,7 +908,7 @@ async function guardActionBook(){
   const allocationText=alloc?.scope==='prior_close_indicative_not_next_open_order'?' 外層風險池 '+pct(alloc.outer_risk_fraction)+'；池內實際核心持股 '+pct(alloc.inner_core_fraction)+'；核心來源池內目標 '+pct(alloc.source_inner_target)+'；依昨收試算並扣除恢復部位及5%共存預留後，外層參考目標 '+pct(alloc.indicative_outer_target)+'，換算股票參考目標 '+pct(alloc.indicative_stock_target)+'（不是開盤委託或強制補足目標）。':' 外層配置拆解尚未隨最新盤前計畫發布。';
   el('guardActionNote').textContent=diagnostic+allocationText+' 群組減碼：至少50%核心市值的股票開盤較官方參考價跌1.5%以上；原本虧損且符合跳空條件者，再跌開盤價1%且保護價高於基礎停損時減碼25%。新復甦依市場失敗、名額、15交易日及停損規則退出。未成交不得假定成交。原反彈與整戶盤中撮合尚未完成驗收。均成本以整數股模型的逐筆買入加權，部分賣出按均成本扣除，淨損益含費稅，不代表券商帳戶。';
   el('guardActionDownload').href=new URL('./action-plan.json',import.meta.url);
- }catch(e){if(gen!==guardActionGen)return;el('guardActionTitle').textContent='今日買賣動作｜未通過';el('guardQuickTable').replaceChildren();el('guardActionTable').replaceChildren();el('guardActionStatus').textContent='最新計畫尚未通過：'+String(e.message);el('guardQuoteRefresh').disabled=true;}
+ }catch(e){if(gen!==guardActionGen)return;el('guardActionTitle').textContent='今日買賣動作｜未通過';el('guardOriginalCompare').hidden=true;el('guardOriginalCompareTable').replaceChildren();el('guardQuickTable').replaceChildren();el('guardActionTable').replaceChildren();el('guardActionStatus').textContent='最新計畫尚未通過：'+String(e.message);el('guardQuoteRefresh').disabled=true;}
 }
 guardActionBook();
 
