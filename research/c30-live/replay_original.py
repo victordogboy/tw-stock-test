@@ -111,6 +111,14 @@ def run_original(bundle, trade_date):
             captured['pending_limit_buys'] = [int(j) for j in frame.f_locals['pending_buy']]
             captured['next_open_rebalance'] = bool(frame.f_locals['rebalance'])
             captured['side_ranked'] = frame.f_globals['A32_DATA'].get(frame.f_locals['t'])
+            # Read-only capture from the price-less pending session. The
+            # raw rank object is inspected separately; no entry is inferred.
+            gg, ff = frame.f_globals, frame.f_locals
+            captured['guard_rank_symbols'] = [str(x) for x in gg['K']]
+            captured['guard_pending_target'] = float(ff['target'])
+            flag = gg.get('FC09_TOPUP')
+            captured['guard_topup_enabled'] = bool(flag) if isinstance(flag, (bool, np.bool_)) or (isinstance(flag, (int, np.integer)) and flag in (0, 1)) else None
+            captured['guard_topup_held_indices'] = [int(j) for j in np.flatnonzero(ff['qty'] > 1e-13)]
             captured['pending_sell_count'] = len(frame.f_locals['pending_sell'])
             captured['open_budget'] = float(frame.f_locals['a60_budget'])
             captured['entry_stockcap'] = float(frame.f_locals['EV_STOCKCAP_NOW'])
