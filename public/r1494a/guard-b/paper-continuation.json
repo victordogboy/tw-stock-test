@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "scope": "independent_integer_paper_continuation",
-  "signal_date": "2026-12-10",
-  "trade_date": "2026-12-11",
-  "source_sha256": "4bf84e23cdca3e599ba8f1581e40989055ef19894e87cad9ac19b4c6e07c1fa9",
+  "signal_date": "2026-12-11",
+  "trade_date": "2026-12-14",
+  "source_sha256": "03c4219b633b37d7f1e9481b8114b487e3134f4bddc499eb03733eb2202b2f8a",
   "execution_ready": false,
   "orders_published": false,
-  "status": "paper_next_plan_ready",
-  "as_of": "2026-12-10"
+  "status": "blocked",
+  "reason": "paper next: new-entry or source branch not covered"
 }

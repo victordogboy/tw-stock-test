@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "scope": "independent_integer_paper_continuation",
+  "signal_date": "2026-12-11",
+  "trade_date": "2026-12-14",
+  "source_sha256": "03c4219b633b37d7f1e9481b8114b487e3134f4bddc499eb03733eb2202b2f8a",
+  "execution_ready": false,
+  "orders_published": false,
+  "status": "paper_day_reconciled",
+  "as_of": "2026-12-11",
+  "plan_source_sha256": "4bf84e23cdca3e599ba8f1581e40989055ef19894e87cad9ac19b4c6e07c1fa9",
+  "books": [
+    {
+      "schema": 1,
+      "scope": "integer_paper_daily_checkpoint",
+      "status": "paper_day_reconciled",
+      "route": "OHLC",
+      "as_of": "2026-12-11",
+      "plan_source_sha256": "4bf84e23cdca3e599ba8f1581e40989055ef19894e87cad9ac19b4c6e07c1fa9",
+      "market_source_sha256": "03c4219b633b37d7f1e9481b8114b487e3134f4bddc499eb03733eb2202b2f8a",
+      "cash": 1393098.2476856252,
+      "stock_value": 1507120.5,
+      "nav": 2900218.747685625,
+      "daily_return": -0.04735400596289452,
+      "holdings": [
+        {
+          "code": "1476",
+          "sleeve": "core",
+          "shares": 64,
+          "avg": 392.55958,
+          "first": 392,
+          "mark": 394,
+          "market_value": 25216,
+          "weight": 0.008694516584351566
+        },
+        {
+          "code": "3532",
+          "sleeve": "recovery",
+          "shares": 2482,
+          "avg": 181.2583775,
+          "first": 181,
+          "mark": 171,
+          "market_value": 424422,
+          "weight": 0.14634137522857157
+        },
+        {
+          "code": "2492",
+          "sleeve": "recovery",
+          "shares": 2099,
+          "avg": 214.305485,
+          "first": 214,
+          "mark": 213,
+          "market_value": 447087,
+          "weight": 0.15415630298810234
+        },
+        {
+          "code": "6173",
+          "sleeve": "recovery",
+          "shares": 2995,
+          "avg": 150.214125,
+          "first": 150,
+          "mark": 144,
+          "market_value": 431280,
+          "weight": 0.14870602444872874
+        },
+        {
+          "code": "2412",
+          "sleeve": "core",
+          "shares": 1063,
+          "avg": 169.74196124999997,
+          "first": 169.5,
+          "mark": 168.5,
+          "market_value": 179115.5,
+          "weight": 0.061759306998113224
+        }
+      ],
+      "events": [
+        {
+          "id": "2026-12-11:source:0",
+          "code": "2412",
+          "sleeve": "core",
+          "action": "BUY",
+          "requested_shares": 1063,
+          "shares": 1063,
+          "price": 169.5,
+          "gross": 180178.5,
+          "fee": 257.20480875,
+          "cash_after": 1393098.2476856252,
+          "status": "MODEL_FILLED",
+          "reason": "source_new_entry",
+          "phase": "INTRADAY_SOURCE",
+          "source_time": 0.001388888888888889,
+          "broker_fill_verified": false
+        }
+      ],
+      "weight_breaches": [],
+      "execution_ready": false,
+      "orders_published": false,
+      "broker_fill_verified": false,
+      "policy": "guardb_paper_next_open_v1",
+      "limitations": [
+        "Source-following sell timing and proportional exits; not independently recalculated paper-cost stop logic.",
+        "Regular-session open proxy, not actual odd-lot match.",
+        "New core/recovery source buys and restorations require a frozen pre-session budget and verified chronological source event. Same-name core additions without pre-session authorization are recorded as unfilled, not retroactively executed."
+      ]
+    },
+    {
+      "schema": 1,
+      "scope": "integer_paper_daily_checkpoint",
+      "status": "paper_day_reconciled",
+      "route": "OLHC",
+      "as_of": "2026-12-11",
+      "plan_source_sha256": "4bf84e23cdca3e599ba8f1581e40989055ef19894e87cad9ac19b4c6e07c1fa9",
+      "market_source_sha256": "03c4219b633b37d7f1e9481b8114b487e3134f4bddc499eb03733eb2202b2f8a",
+      "cash": 1393098.2476856252,
+      "stock_value": 1507120.5,
+      "nav": 2900218.747685625,
+      "daily_return": -0.04735400596289452,
+      "holdings": [
+        {
+          "code": "1476",
+          "sleeve": "core",
+          "shares": 64,
+          "avg": 392.55958,
+          "first": 392,
+          "mark": 394,
+          "market_value": 25216,
+          "weight": 0.008694516584351566
+        },
+        {
+          "code": "3532",
+          "sleeve": "recovery",
+          "shares": 2482,
+          "avg": 181.2583775,
+          "first": 181,
+          "mark": 171,
+          "market_value": 424422,
+          "weight": 0.14634137522857157
+        },
+        {
+          "code": "2492",
+          "sleeve": "recovery",
+          "shares": 2099,
+          "avg": 214.305485,
+          "first": 214,
+          "mark": 213,
+          "market_value": 447087,
+          "weight": 0.15415630298810234
+        },
+        {
+          "code": "6173",
+          "sleeve": "recovery",
+          "shares": 2995,
+          "avg": 150.214125,
+          "first": 150,
+          "mark": 144,
+          "market_value": 431280,
+          "weight": 0.14870602444872874
+        },
+        {
+          "code": "2412",
+          "sleeve": "core",
+          "shares": 1063,
+          "avg": 169.74196124999997,
+          "first": 169.5,
+          "mark": 168.5,
+          "market_value": 179115.5,
+          "weight": 0.061759306998113224
+        }
+      ],
+      "events": [
+        {
+          "id": "2026-12-11:source:0",
+          "code": "2412",
+          "sleeve": "core",
+          "action": "BUY",
+          "requested_shares": 1063,
+          "shares": 1063,
+          "price": 169.5,
+          "gross": 180178.5,
+          "fee": 257.20480875,
+          "cash_after": 1393098.2476856252,
+          "status": "MODEL_FILLED",
+          "reason": "source_new_entry",
+          "phase": "INTRADAY_SOURCE",
+          "source_time": 0.004629629629629629,
+          "broker_fill_verified": false
+        }
+      ],
+      "weight_breaches": [],
+      "execution_ready": false,
+      "orders_published": false,
+      "broker_fill_verified": false,
+      "policy": "guardb_paper_next_open_v1",
+      "limitations": [
+        "Source-following sell timing and proportional exits; not independently recalculated paper-cost stop logic.",
+        "Regular-session open proxy, not actual odd-lot match.",
+        "New core/recovery source buys and restorations require a frozen pre-session budget and verified chronological source event. Same-name core additions without pre-session authorization are recorded as unfilled, not retroactively executed."
+      ]
+    }
+  ]
+}
