@@ -212,6 +212,15 @@ def main():
         plan['shadow_orders']=sorted(orders,key=lambda o:o['date'])
         from guard_reversal_source import reversal_source
         plan['guard_reversal_source']=reversal_source(kernel.get('guard_reversal_source'))
+        from pending_signal_evidence import pending_rank_evidence, pending_topup_evidence
+        # This export does not change the original screen or plan eligibility.
+        # Do not fail a previously functioning C31 publication on diagnostic error.
+        try:
+            plan['guard_reversal_source']['pending_rank_evidence']=pending_rank_evidence(kernel,report['signal_date'],report['trade_date'])
+            plan['guard_topup_source']['pending_flag_evidence']=pending_topup_evidence(kernel,report['signal_date'],report['trade_date'])
+        except (TypeError, ValueError, KeyError, AttributeError, IndexError):
+            for key, field in [('guard_reversal_source','pending_rank_evidence'),('guard_topup_source','pending_flag_evidence')]:
+                plan[key][field]=dict(schema=1,status='capture_blocked',rule_verified=False,execution_ready=False,orders_published=False)
         from continuation_plan import attach_holding_costs
         attach_holding_costs(plan,result['positions'],plan['shadow_orders'],report['signal_date'])
         # Separate Guard B source contract; a failed contract must not change C31 readiness.
