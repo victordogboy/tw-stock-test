@@ -49,7 +49,7 @@ def pending_rank_evidence(kernel,signal,trade):
             result['mapping_fields'].append(item)
         result['symbol_count']=len(symbols) if isinstance(symbols,list) else None
         proof=kernel.get('guard_rank_prev_comparison')
-        if isinstance(proof,dict) and proof.get('signal_date')==signal and proof.get('pending_date')==trade and proof.get('signal_index',-1)>=0 and proof.get('pending_index',-1)>proof['signal_index']:
+        if isinstance(proof,dict) and proof.get('signal_date')==signal and proof.get('pending_date')==trade and type(proof.get('signal_index')) is int and proof['signal_index']>=0 and type(proof.get('pending_index')) is int and proof['pending_index']>=0 and signal<trade:
             result['prev_comparison']=proof
             comparisons=proof.get('comparisons',{})
             result['prev_matches_prior_row']=any(v.get('all_close') is True and v.get('compared')==result['symbol_count'] and v.get('total')==result['symbol_count'] for v in comparisons.values())
@@ -59,6 +59,13 @@ def pending_rank_evidence(kernel,signal,trade):
         # timing of the later selection or order trigger.
         result['ranking_semantics_verified']=False
         result['prior_day_feature_provenance_verified']=False
+        r=kernel.get('guard_a59_prefix_rank')
+        if isinstance(r,dict) and r.get('signal_date')==signal and r.get('trade_date')==trade and r.get('runtime_rank_exact_match') is True and result['prev_matches_prior_row'] is True:
+            codes=r.get('candidate_codes')
+            if isinstance(codes,list) and len(codes)<=4 and len(set(codes))==len(codes) and all(isinstance(c,str) and re.fullmatch(r'\d{4,6}',c) and c in symbols for c in codes):
+                result.update(status='runtime_rank_matches_prior_prefix',candidate_codes=codes,ranking_semantics_verified=True,prior_day_feature_provenance_verified=True)
+        if isinstance(r,dict):
+            result['runtime_rank_comparison']=r
         return result
     # Only a flat, integer index vector can be mapped without guessing fields.
     if not isinstance(symbols,list) or not isinstance(rank,(list,tuple)) and type(rank).__name__!='ndarray':
