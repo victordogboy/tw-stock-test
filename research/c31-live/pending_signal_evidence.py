@@ -48,6 +48,17 @@ def pending_rank_evidence(kernel,signal,trade):
                 item['finite_count']=sum(isinstance(x,Real) and math.isfinite(x) for x in v)
             result['mapping_fields'].append(item)
         result['symbol_count']=len(symbols) if isinstance(symbols,list) else None
+        proof=kernel.get('guard_rank_prev_comparison')
+        if isinstance(proof,dict) and proof.get('signal_date')==signal and proof.get('pending_date')==trade and proof.get('signal_index',-1)>=0 and proof.get('pending_index',-1)>proof['signal_index']:
+            result['prev_comparison']=proof
+            comparisons=proof.get('comparisons',{})
+            result['prev_matches_prior_row']=any(v.get('all_close') is True and v.get('compared')==result['symbol_count'] and v.get('total')==result['symbol_count'] for v in comparisons.values())
+        else:
+            result['prev_matches_prior_row']=False
+        # Matching a prior price vector establishes its timing, not the
+        # timing of the later selection or order trigger.
+        result['ranking_semantics_verified']=False
+        result['prior_day_feature_provenance_verified']=False
         return result
     # Only a flat, integer index vector can be mapped without guessing fields.
     if not isinstance(symbols,list) or not isinstance(rank,(list,tuple)) and type(rank).__name__!='ndarray':
