@@ -10,7 +10,7 @@
     "days": 1407,
     "orders": 1758,
     "passed": true,
-    "net_return_pct": 1720.495844396837,
+    "net_return_pct": 1720.4958443968383,
     "max_drawdown_pct": -17.989769234703846
   },
   "signal_as_of": "2026-12-10",
@@ -128,8 +128,8 @@
     "inventory_parity": true,
     "cash_parity": true,
     "holdings": [],
-    "cash_ntd": 51054375.46761988,
-    "equity_ntd": 51054375.46761988
+    "cash_ntd": 51054375.46761992,
+    "equity_ntd": 51054375.46761992
   },
   "orders_frozen_same_day_check": true,
   "transaction_cost_roundtrip_pct": 0.5855,
@@ -141,7 +141,7 @@
       "execute_date": "2026-12-11",
       "order_type": "BUY_STOP_BREAKOUT",
       "limit_or_stop_ntd": 119.0,
-      "notional_ntd": 6381796.933452485,
+      "notional_ntd": 6381796.93345249,
       "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
       "reason": "原C26事件候選",
       "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
@@ -153,7 +153,7 @@
       "execute_date": "2026-12-11",
       "order_type": "BUY_STOP_BREAKOUT",
       "limit_or_stop_ntd": 272.5,
-      "notional_ntd": 6381796.933452485,
+      "notional_ntd": 6381796.93345249,
       "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
       "reason": "原C26事件候選",
       "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
@@ -165,7 +165,7 @@
       "execute_date": "2026-12-11",
       "order_type": "BUY_STOP_BREAKOUT",
       "limit_or_stop_ntd": 66.4,
-      "notional_ntd": 6381796.933452485,
+      "notional_ntd": 6381796.93345249,
       "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
       "reason": "原C26事件候選",
       "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
@@ -177,7 +177,7 @@
       "execute_date": "2026-12-11",
       "order_type": "BUY_STOP_BREAKOUT",
       "limit_or_stop_ntd": 3230.0,
-      "notional_ntd": 6381796.933452485,
+      "notional_ntd": 6381796.93345249,
       "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
       "reason": "原C26事件候選",
       "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
@@ -189,7 +189,7 @@
       "execute_date": "2026-12-11",
       "order_type": "BUY_STOP_BREAKOUT",
       "limit_or_stop_ntd": 390.0,
-      "notional_ntd": 6381796.933452485,
+      "notional_ntd": 6381796.93345249,
       "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
       "reason": "原C26事件候選",
       "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
@@ -201,7 +201,7 @@
       "execute_date": "2026-12-11",
       "order_type": "BUY_STOP_BREAKOUT",
       "limit_or_stop_ntd": 821.0,
-      "notional_ntd": 6381796.933452485,
+      "notional_ntd": 6381796.93345249,
       "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
       "reason": "原C26事件候選",
       "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
@@ -213,7 +213,7 @@
       "execute_date": "2026-12-11",
       "order_type": "BUY_STOP_BREAKOUT",
       "limit_or_stop_ntd": 169.5,
-      "notional_ntd": 6381796.933452485,
+      "notional_ntd": 6381796.93345249,
       "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
       "reason": "原C26事件候選",
       "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
@@ -225,7 +225,7 @@
       "execute_date": "2026-12-11",
       "order_type": "BUY_STOP_BREAKOUT",
       "limit_or_stop_ntd": 28.25,
-      "notional_ntd": 6381796.933452485,
+      "notional_ntd": 6381796.93345249,
       "sizing": "參考預算；實際以開盤淨值、現金及目標曝險限制計算",
       "reason": "原C26事件候選",
       "no_fill_policy": "未觸價不買；開盤高於觸發價按開盤模擬成交，無5%追價限制"
@@ -240,7 +240,7 @@
     "overlay_risk": false
   },
   "model_not_broker_account": true,
-  "created_at": "2026-12-11T02:20:13.364363+00:00",
+  "created_at": "2026-12-11T02:32:05.058589+00:00",
   "no_future_execution_prices": true,
-  "forward_asset_sha256": "c13f0894b46b0403cd7feda513c9af0120a6aeb3c718bd81bbd72716e12d4068"
+  "forward_asset_sha256": "6b3120c4953824065951bf5d8757d75235d18892e20890cc2c17c938b2f5c2f8"
 }
