@@ -8,7 +8,28 @@ const pos=x=>Number.isFinite(x)&&x>0;
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
 const closeEnough=(a,b)=>Math.abs(a-b)<.02;
 const validMarket=m=>m&&[m.open,m.high,m.low,m.close,m.lower,m.upper].every(pos)&&m.lower<m.upper&&m.low>=m.lower-1e-7&&m.high<=m.upper+1e-7&&m.low<=Math.min(m.open,m.close)&&m.high>=Math.max(m.open,m.close);
-export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],maxPositions=8,stockCap=.30,buyFee=.0014275,sellFee=.0044275}){
+// Existing recovery positions: prior-day market and inventory determine
+// market/slot exits; actual paper average cost determines the 10% net stop.
+export function recoveryExitIntent(h,context,maxPositions=8){
+ const r=h.recovery_state;
+ if(h.sleeve!=='recovery'||!r||!Number.isSafeInteger(r.held_sessions)||r.held_sessions<1||!pos(r.signal_market)||!pos(context?.prior_market)||typeof context?.next_core_gate!=='boolean'||!Number.isSafeInteger(context?.prior_core_count)||context.prior_core_count<0||!Number.isSafeInteger(context?.prior_recovery_count)||context.prior_recovery_count<1)throw Error('recovery lifecycle context incomplete');
+ const open_reason=context.prior_market<r.signal_market*.965?'market_failure':context.next_core_gate&&context.prior_core_count+context.prior_recovery_count>maxPositions?'slot_guard':h.pending_shares?'deferred':null;
+ return {code:h.code,open_reason,close_due:r.held_sessions+1>=15,held_sessions:r.held_sessions+1};
+}
+export function recoveryExitFill(h,intent,m,sellFee=.0044275){
+ if(!validMarket(m)||!pos(h.avg)||!Number.isSafeInteger(h.shares)||h.shares<=0||!Number.isFinite(sellFee)||sellFee<0||sellFee>=1)throw Error('recovery market evidence');
+ const tick=p=>p<10?.01:p<50?.05:p<100?.1:p<500?.5:p<1000?1:5;
+ const raw=h.avg*.9/(1-sellFee),stop=Math.round(Math.ceil(raw/tick(raw)-1e-9)*tick(raw)*1e6)/1e6;
+ let reason=null,price=null;
+ if(intent.open_reason||m.open<=stop+1e-7){reason=intent.open_reason||'gap_stop';price=m.open;}
+ else if(m.low<=stop+1e-7){reason='stop';price=stop;}
+ else if(intent.close_due){reason='time';price=m.close;}
+ if(!reason)return {status:'HOLD',stop,shares:0,price:null,reason:null};
+ if(price<=m.lower+1e-7)return {status:'NOT_FILLED',stop,shares:0,price:null,reason};
+ if(price>m.upper+1e-7)throw Error('invalid recovery exit price');
+ return {status:'MODEL_FILLED',stop,shares:h.shares,price,reason};
+}
+export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],recoveryContext=null,maxPositions=8,stockCap=.30,buyFee=.0014275,sellFee=.0044275}){
  if(!date(signalDate)||!date(tradeDate)||tradeDate<=signalDate||account.as_of!==signalDate||!Array.isArray(sells)||!Number.isFinite(sellFee)||sellFee<0||sellFee>=1)throw Error('invalid date or account');
  if(account.holdings.some(h=>!pos(h.avg)))throw Error('missing cost basis');
  const pending=account.holdings.filter(h=>(h.pending_shares??0)>0);
@@ -17,6 +38,16 @@ export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],
   if(candidates.some(c=>c.code===h.code)||sells.some(s=>s.code===h.code))throw Error('pending inventory cannot receive overlapping orders');
  }
  if(account.holdings.some(h=>h.pending_shares!=null&&(!Number.isSafeInteger(h.pending_shares)||h.pending_shares<0)))throw Error('invalid pending inventory');
+ const recoveryIntents=[];
+ if(recoveryContext!==null){
+  const rec=account.holdings.filter(h=>h.sleeve==='recovery');
+  const n=account.holdings.filter(h=>h.sleeve==='core').length;
+  if(recoveryContext.prior_core_count!==n||recoveryContext.prior_recovery_count!==rec.length)throw Error('recovery context inventory mismatch');
+  for(const h of rec){
+   if(candidates.some(c=>c.code===h.code)||sells.some(s=>s.code===h.code))throw Error('recovery lifecycle overlaps explicit orders');
+   recoveryIntents.push(recoveryExitIntent(h,recoveryContext,maxPositions));
+  }
+ }
  const source=new Map(candidates.map(c=>[c.code,c]));
  const reservation=freezeReservations({cash:account.cash,nav:account.nav,holdings:account.holdings,candidates,maxPositions,stockCap,buyFee});
  const buys=reservation.orders.map(o=>{
@@ -24,6 +55,7 @@ export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],
   if(!['BUY_STOP_LIMIT','BUY_OPEN_CAPPED','BUY_LIMIT'].includes(c.method)||c.method==='BUY_STOP_LIMIT'&&(!pos(c.trigger_price)||c.trigger_price>o.limit_price))throw Error('buy method not authorized');
   const protection=c.entry_protection??null;
   if(protection&&(c.kind!=='NEW_ENTRY'||!['core','recovery'].includes(protection.sleeve)||!Number.isFinite(protection.prior_return)))throw Error('entry protection authorization');
+  if(protection?.sleeve==='recovery'&&recoveryContext!==null&&!pos(protection.signal_market))throw Error('recovery entry missing signal market');
   return {...o,method:c.method,trigger_price:c.method==='BUY_STOP_LIMIT'?c.trigger_price:null,entry_protection:protection?{...protection}:null};
  });
  const held=new Map(account.holdings.map(h=>[h.code,h]));
@@ -35,7 +67,7 @@ export function buildFixedDay({signalDate,tradeDate,account,candidates,sells=[],
   seen.add(s.code);
   return {code:s.code,method:s.method,fixed_shares:s.fixed_shares,trigger_price:['SELL_STOP','SELL_LIMIT'].includes(s.method)?s.trigger_price:null};
  });
- return {scope:'research_fixed_daily_plan',signal_date:signalDate,trade_date:tradeDate,opening:{as_of:account.as_of,cash:account.cash,nav:account.nav,holdings:account.holdings.map(h=>({...h}))},reservation:{...reservation,orders:buys.map(o=>({...o,entry_protection:o.entry_protection?{...o.entry_protection}:null}))},buys,exits,maxPositions,stockCap,buyFee,sellFee,execution_ready:false,orders_published:false};
+ return {scope:'research_fixed_daily_plan',signal_date:signalDate,trade_date:tradeDate,opening:{as_of:account.as_of,cash:account.cash,nav:account.nav,holdings:account.holdings.map(h=>({...h}))},reservation:{...reservation,orders:buys.map(o=>({...o,entry_protection:o.entry_protection?{...o.entry_protection}:null}))},buys,exits,recoveryIntents,maxPositions,stockCap,buyFee,sellFee,execution_ready:false,orders_published:false};
 }
 // Frozen core: try next opening, otherwise wait for three ticks above the
 // lower bound. Frozen recovery: retry only at the next tradable opening.
@@ -111,9 +143,23 @@ export function settleFixedAccount({plan,market,marketDate,route}){
    events.push({...x,action:'SELL',status:x.shares?'MODEL_FILLED':'NOT_FILLED',cash_after:cash});
   }
   if(risk.remaining_shares===0)holdings.delete(b.code);
-  else Object.assign(h,{shares:risk.remaining_shares,pending_shares:risk.pending_shares,sleeve:b.entry_protection.sleeve});
+  else {
+   Object.assign(h,{shares:risk.remaining_shares,pending_shares:risk.pending_shares,sleeve:b.entry_protection.sleeve});
+   if(b.entry_protection.sleeve==='recovery'&&pos(b.entry_protection.signal_market))h.recovery_state={held_sessions:1,signal_market:b.entry_protection.signal_market};
+  }
  }
- for(const old of a.holdings.filter(h=>(h.pending_shares??0)>0)){
+ for(const intent of plan.recoveryIntents??[]){
+  const h=holdings.get(intent.code);
+  if(!h||h.sleeve!=='recovery'||plan.buys.some(b=>b.code===h.code)||plan.exits.some(s=>s.code===h.code))throw Error('recovery inventory mismatch');
+  const r=recoveryExitFill(h,intent,market[h.code],plan.sellFee),gross=r.shares*(r.price??0),fee=gross*plan.sellFee;
+  if(r.status==='MODEL_FILLED'){cash+=gross-fee;holdings.delete(h.code);}
+  else {
+   h.recovery_state={...h.recovery_state,held_sessions:intent.held_sessions};
+   if(r.status==='NOT_FILLED')h.pending_shares=h.shares;
+  }
+  if(r.status!=='HOLD')events.push({code:h.code,action:'SELL',method:'RECOVERY_LIFECYCLE',requested_shares:h.shares,...r,gross,fee,cash_after:cash});
+ }
+ for(const old of a.holdings.filter(h=>(h.pending_shares??0)>0&&!(plan.recoveryIntents??[]).some(i=>i.code===h.code))){
   const h=holdings.get(old.code);
   if(!h||h.shares!==old.shares||plan.buys.some(b=>b.code===h.code)||plan.exits.some(s=>s.code===h.code))throw Error('pending inventory overlap');
   const hit=pendingExit(h,market[h.code],route),shares=hit?h.pending_shares:0,gross=shares*(hit?.price??0),fee=gross*plan.sellFee;
