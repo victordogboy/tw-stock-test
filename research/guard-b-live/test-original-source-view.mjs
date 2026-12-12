@@ -88,3 +88,26 @@ test('original B/C sizing follows A55 median completed volume and crisis caps',(
  assert.throws(()=>originalIntradayTicket({state:{...ticketState,risk_exponent:1},condition:{route:'A55_C',price_cap:100},completedMinuteVolumesLots:[200]}));
  assert.throws(()=>originalIntradayTicket({state:ticketState,condition:{route:'A55_C',price_cap:100},completedMinuteVolumesLots:[-1]}));
 });
+
+import {observeOriginalMinute} from '../../public/r1494a/guard-b/original-minute-observation.mjs';
+test('live bridge uses only current dated completed bars, share units, and rejects gaps or duplicates',()=>{
+ const tradeDate='2026-12-14',code='3691',now=Date.parse(tradeDate+'T09:03:21+08:00');
+ const conditions=[{route:'A55_B',price_cap:110},{route:'A55_C',price_cap:108.5}];
+ const bars=[12000,20000,18000,999999].map((volume_shares,i)=>({date:tradeDate,stock_id:code,minute:'09:0'+i+':00',open:100,high:101,low:99,close:100,volume_shares}));
+ const args={tradeDate,code,conditions,bars,now};
+ const r=observeOriginalMinute(args);
+ assert.equal(r.status,'completed_bars_observed');assert.equal(r.as_of_minute,'09:02:00');assert.equal(r.median_volume_shares,18000);assert.deepEqual(r.rows.map(x=>x.source_liquidity_share_cap),[450,900]);
+ assert.equal(r.actual_state_verified,false);assert.ok(r.rows.every(x=>x.ticket===null));assert.equal(r.orders_published,false);
+ assert.equal(observeOriginalMinute({...args,stale:true}).status,'stale_provider');
+ assert.equal(observeOriginalMinute({...args,bars:bars.filter(b=>b.minute!=='09:01:00')}).status,'missing_completed_bar');
+ assert.equal(observeOriginalMinute({...args,bars:[...bars,bars[1]]}).status,'duplicate_bar');
+ assert.equal(observeOriginalMinute({...args,now:Date.parse('2026-12-13T09:03:21+08:00')}).status,'not_open');
+ assert.equal(observeOriginalMinute({...args,now:Date.parse('2026-12-15T09:03:21+08:00')}).status,'expired');
+ assert.equal(observeOriginalMinute({...args,bars:bars.map(b=>({...b,date:'2026-12-11'}))}).status,'missing_completed_bar');
+ assert.equal(observeOriginalMinute({...args,bars:bars.map(b=>({...b,stock_id:'2355'}))}).status,'missing_completed_bar');
+ const sourceSha='a'.repeat(64),stateProof={scope:'verified_original_intraday_state',source_sha256:sourceSha,trade_date:tradeDate,as_of_minute:'09:02:00',original_state_verified:true,orders_published:false,state:ticketState};
+ const proof=observeOriginalMinute({...args,sourceSha,stateProof});
+ assert.equal(proof.actual_state_verified,true);assert.equal(proof.rows[0].ticket.raw_pre_fill_shares,450);assert.equal(proof.rows[1].ticket.raw_pre_fill_shares,900);
+ assert.equal(observeOriginalMinute({...args,sourceSha,stateProof:{...stateProof,as_of_minute:'09:01:00'}}).actual_state_verified,false);
+ assert.equal(observeOriginalMinute({...args,sourceSha,stateProof:{...stateProof,source_sha256:'b'.repeat(64)}}).actual_state_verified,false);
+});
