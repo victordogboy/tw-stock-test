@@ -98,13 +98,45 @@ def original_reversal_watchlist(frame):
             if callable(filter_env.get('allow')) and 'FILTER' in filter_env:
                 rule,threshold,fraction=filter_env['FILTER']
                 open_filter=bool(filter_env['allow'](t,rule,threshold))
+        # Capture the frozen kernel's actual A51/A32 budget inputs before
+        # the inert session executes. This is only the nominal ceiling;
+        # same-session cash, liquidity and outer Guard B remain separate.
+        sizing=None
+        try:
+            nav=float(f['prev_nav']);cash=float(f['cash']);tranche=float(f['a60_budget'])
+            fee=float(g['BUY_COST']);fraction=float(g['A51_FRAC'])
+            if h>0 and slots>0 and nav>0 and cash>=0 and 0<=fraction<=1 and 0<=fee<1:
+                free=max(0.,cash-float(f['target'])*nav)
+                open_budget=min(tranche*slots/h*fraction,free/nav/(1+fee))
+                if f['z79_on']:
+                    open_budget=min(open_budget,max(0.,float(g['Z80_CAP'])*nav-float(f['z80_old'])-float(f['z80_new']))/nav)
+                if g['Z87_BLOCK'][t]:open_budget=0.
+                nominal=tranche/h
+                sizing=dict(status='prior_open_budget_captured',signal_date=signal,trade_date=trade,
+                    prior_nav=nav,prior_cash=cash,tranche_fraction=tranche,tranche_slots=h,opening_slots=slots,
+                    opening_fraction=fraction,buy_fee=fee,opening_budget_fraction=open_budget,
+                    opening_per_slot_fraction=open_budget/slots,nominal_intraday_per_slot_fraction=nominal,
+                    minimum_ticket_fraction=float(g['A63_SIDE']),a65_risk_exponent=float(cfg[6]),
+                    source_capital_basis_twd=nav*3e6,requires_session_market_data=True,
+                    execution_ready=False,orders_published=False,original_outer_quantity_verified=False)
+        except (KeyError,TypeError,ValueError,AttributeError,IndexError,OverflowError,ZeroDivisionError):
+            sizing=None
         rows=[]
         for code in dict.fromkeys(old_rank+daily+intra):
             j=list(g['K']).index(code);p=float(d['prev'][j]);conditions=[]
             if code not in held:
                 origin=c.m.origin.get((t,j))
                 if original_open_branch and code in old_rank and origin is not None and origin[0]>=.01:
-                    conditions.append(dict(route='A_open',price_cap=float(c.m.tickdown(p*(1+c.m.buy_cap))),eligibility='prior_rebound_ge_1pct; source_first_eligible_order_only'))
+                    a_cap=float(c.m.tickdown(p*(1+c.m.buy_cap)))
+                    condition=dict(route='A_open',price_cap=a_cap,eligibility='prior_rebound_ge_1pct; source_first_eligible_order_only')
+                    if sizing and np.isfinite(origin[1]) and origin[1]>0 and a_cap>0:
+                        prev_volume=float(origin[1]);liq_cap=int(np.floor(.001*prev_volume))
+                        notional_cap=int(np.floor(sizing['opening_per_slot_fraction']*sizing['source_capital_basis_twd']/a_cap))
+                        condition.update(previous_volume_date=str(origin[2]),previous_volume=prev_volume,
+                            original_previous_volume_share_cap=liq_cap,
+                            original_inner_pre_resize_share_cap=max(0,min(notional_cap,liq_cap)),
+                            source_capital_basis_twd=sizing['source_capital_basis_twd'])
+                    conditions.append(condition)
                 elif not original_open_branch and code in daily:
                     conditions.append(dict(route='A61_daily',price_cap=float(c.m.tickdown(p*(1+cap))),prior_filter_passed=open_filter))
                 def intraday_levels(label,arm,fl,cp,refs):
@@ -128,6 +160,7 @@ def original_reversal_watchlist(frame):
                     a65_model=str(cfg[0]),a65_path=str(cfg[2]),minimum_episode_age=int(cfg[7]),
                     current_episode_age=int(env['ages'].get(t,0)),old_open_preselected=old_open,
                     original_rank=old_rank,daily_rank=daily,intraday_rank=intra,candidates=rows,
+                    original_sizing_inputs=sizing,
                     # Open eligibility, minute liquidity, risk resizing and outer
                     # Guard B allocation still require original execution.
                     exact_entry_verified=False,quantity_verified=False)
