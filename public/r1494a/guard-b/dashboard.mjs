@@ -5,7 +5,7 @@ import {evaluatePreopen} from './preopen.mjs';
 import {buildNextSession} from './next-session.mjs';
 import {buildOriginalSourceView} from './original-source-view.mjs?v=20261212-3';
 import {referenceReversalSizing,originalOpeningReference} from './reference-sizing.mjs?v=20261212-2';
-import {observeOriginalMinute} from './original-minute-observation.mjs?v=20261212-1';
+import {observeOriginalMinute} from './original-minute-observation.mjs?v=20261212-2';
 import {currentIntegrity} from './current-integrity.mjs';
 import {paperIntegrity} from './paper-integrity.mjs?v=20261209';
 import {observeBlockedPaper} from './paper-daily.mjs?v=20261211-partial';
@@ -240,7 +240,14 @@ async function guardOriginalForward(gen){
      const live=liveLimits.get(found[0]);
      labels.push('B/C：'+cashfmt(s.reference_shares)+' 股（歷史比例試算，非委託）');
      if(live?.status==='completed_bars_observed'){
-      for(const r of live.rows)labels.push(r.route+' '+live.as_of_minute.slice(0,5)+'｜原內層成交量上限 '+cashfmt(r.source_liquidity_share_cap)+' 股（非帳戶買入股數）');
+      for(const r of live.rows){
+       labels.push(r.route+' '+live.as_of_minute.slice(0,5)+'｜原內層成交量上限 '+cashfmt(r.source_liquidity_share_cap)+' 股（非帳戶買入股數）');
+       const e=r.threshold_evidence;
+       if(e){
+        const summary={prefix_incomplete:'開盤至今分K缺漏',threshold_unavailable:'門檻未取得',threshold_not_observed:'未觀察到門檻',arm_observed:'已觀察下探',same_bar_order_unknown:'同根K先後不明',thresholds_observed:'已觀察門檻（非原引擎判定）'}[e.status]||'待核對';
+        labels.push(r.route+'｜'+summary+(e.arm_minute?' 下探 '+e.arm_minute.slice(0,5):'')+(e.reclaim_minute?' 回升 '+e.reclaim_minute.slice(0,5):'')+(e.next_completed_open?' 次根已完成K開盤 '+fmt(e.next_completed_open.price)+(e.next_completed_open.within_price_cap?'（價格上限內）':'（超過價格上限）'):'')+'｜非成交');
+       }
+      }
       labels.push('原始整戶當下資金／成交順序未核對');
      }else if(live)labels.push('B/C 當日分K限制：'+({not_open:'尚未開盤',expired:'過期',stale_provider:'行情快取過期',missing_completed_bar:'已完成分K不足',duplicate_bar:'分K重複',invalid_bar:'分K格式異常',invalid_input:'資料異常',provider_unavailable:'行情未取得'}[live.status]||'待核對'));
     }
