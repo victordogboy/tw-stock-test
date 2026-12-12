@@ -111,3 +111,21 @@ test('live bridge uses only current dated completed bars, share units, and rejec
  assert.equal(observeOriginalMinute({...args,sourceSha,stateProof:{...stateProof,as_of_minute:'09:01:00'}}).actual_state_verified,false);
  assert.equal(observeOriginalMinute({...args,sourceSha,stateProof:{...stateProof,source_sha256:'b'.repeat(64)}}).actual_state_verified,false);
 });
+
+
+test('completed threshold evidence distinguishes ordered arm, same-bar ambiguity, gap and next completed open',()=>{
+ const tradeDate='2026-12-14',code='3691',now=Date.parse(tradeDate+'T09:04:21+08:00');
+ const conditions=[{route:'A55_C',arm_price:104,reclaim_price:106,price_cap:108.5},{route:'A55_B',reclaim_price:106,price_cap:108.5}];
+ const bar=(i,open,high,low,close)=>({date:tradeDate,stock_id:code,minute:'09:0'+i+':00',open,high,low,close,volume_shares:20000});
+ const bars=[bar(0,105,107,103,105),bar(1,105,105,104,105),bar(2,105,107,105,106),bar(3,109,110,108,109),bar(4,101,120,90,110)];
+ const args={tradeDate,code,conditions,bars,now};
+ const r=observeOriginalMinute(args),c=r.rows[0].threshold_evidence,b=r.rows[1].threshold_evidence;
+ assert.equal(c.arm_minute,'09:00:00');assert.equal(c.reclaim_minute,'09:02:00');assert.equal(c.same_bar_ambiguous,true);
+ assert.deepEqual(c.next_completed_open,{minute:'09:03:00',price:109,within_price_cap:false});
+ assert.equal(c.fill_verified,false);assert.equal(c.condition_verified,false);assert.equal(r.orders_published,false);
+ assert.equal(b.reclaim_minute,'09:00:00');
+ const unfinished=observeOriginalMinute({...args,now:Date.parse(tradeDate+'T09:03:21+08:00')});assert.equal(unfinished.rows[0].threshold_evidence.next_completed_open,null);
+ const same=observeOriginalMinute({...args,now:Date.parse(tradeDate+'T09:01:21+08:00')});assert.equal(same.rows[0].threshold_evidence.status,'same_bar_order_unknown');
+ const gap=observeOriginalMinute({...args,bars:bars.slice(1)});assert.equal(gap.rows[0].threshold_evidence.status,'prefix_incomplete');
+ assert.equal(observeOriginalMinute({...args,bars:[...bars,bars[0]]}).status,'duplicate_bar');
+});
