@@ -9,7 +9,7 @@ const read=p=>get(p).then(r=>r.json());
 const run=async()=>{
  const html=await get('?strategy=GuardB').then(r=>r.text()),asset=html.match(/\.\/guard-b\/dashboard\.mjs\?v=([A-Za-z0-9-]+)/);
  assert.ok(asset,'Guard B asset absent');
- assert.equal(asset[1],'20261212-original-watchlist-1','old cached Guard B dashboard');
+ assert.equal(asset[1],'20261212-threshold-observation-2','old cached Guard B dashboard');
  const dashboard=await get('guard-b/dashboard.mjs?v='+asset[1]).then(r=>r.text());
  // Deployment acceptance must fetch the changed assets, not merely the old
  // read-only dashboard contract. No future session or simulated fill is used.
