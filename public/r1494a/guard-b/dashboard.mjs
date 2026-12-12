@@ -3,7 +3,7 @@ import {yahooBars,summarizeSession,officialClose} from '../c30/plan-live.mjs?v=2
 
 import {evaluatePreopen} from './preopen.mjs';
 import {buildNextSession} from './next-session.mjs';
-import {buildOriginalSourceView} from './original-source-view.mjs?v=20261212-1';
+import {buildOriginalSourceView} from './original-source-view.mjs?v=20261212-2';
 import {referenceReversalSizing} from './reference-sizing.mjs?v=20261212-1';
 import {currentIntegrity} from './current-integrity.mjs';
 import {paperIntegrity} from './paper-integrity.mjs?v=20261209';
@@ -227,7 +227,7 @@ async function guardOriginalForward(gen){
    if(stale)throw Error('計畫已過期');
    const sizes=referenceReversalSizing(v,'OLHC',capital),byCode=new Map(sizes.rows.map(x=>[x.code,x]));
    const fixed=rows.map(row=>{const found=[...byCode].find(([code])=>row[0]===stockLabel(code)+'｜原反彈');return found?[...row.slice(0,6),cashfmt(found[1].reference_shares)+' 股（試算）\n單檔額度 '+cashfmt(found[1].reservation_ceiling)+' 元\n最高買價 '+fmt(found[1].sizing_price)]:row;});
-   el('guardSizingStatus').textContent='盤前股數試算（歷史12.5%配置參考，非原版未來委託）｜每檔額度 '+cashfmt(sizes.ticket_budget)+' 元｜共同資金上限 '+cashfmt(sizes.shared_pool_ceiling)+' 元｜最多 '+sizes.maximum_concurrent_candidates+' 檔同時新進場；各候選為替代方案，未實際預留資金。';
+   el('guardSizingStatus').textContent='盤前股數試算（歷史12.5%配置參考，非原版未來委託）｜每檔額度 '+cashfmt(sizes.ticket_budget)+' 元｜共同資金上限 '+cashfmt(sizes.shared_pool_ceiling)+' 元｜最多 '+sizes.maximum_concurrent_candidates+' 檔同時新進場；各候選為替代方案，未實際預留資金。'+(v.source_sizing?' 原始來源本輪額度 '+pct(v.source_sizing.original_tranche_fraction)+'／'+v.source_sizing.original_tranche_slots+' 個內層名額；每名額名目上限 '+pct(v.source_sizing.nominal_per_slot_fraction)+'（非12.5%歷史試算比例）。'+(v.source_sizing.opening_inputs?' 開盤現金限制後每名額上限 '+pct(v.source_sizing.opening_inputs.opening_per_slot_fraction)+'。':' 原始開盤實際資金上限待來源擷取。'):'');
    auditTable('guardVerifiedPlanTable',['標的／策略','持有等效股數','原版成本／買入價','昨收','原始下一日條件','基礎停損','買賣股數／參考額度'],fixed);
   }catch(e){el('guardSizingStatus').textContent='股數試算不可用：'+String(e.message);auditTable('guardVerifiedPlanTable',['標的／策略','持有等效股數','原版成本／買入價','昨收','原始下一日條件','基礎停損','買賣股數狀態'],stale?[]:rows);}
  };
