@@ -27,6 +27,23 @@ export function buildOriginalSourceView(source,coverage,recovery,shared){
   const levelsOK=x=>['A_open','A61_daily','A55_C','A55_B','A61_C','A61_B'].includes(x.route)&&positive(x.price_cap)&&(!x.route.endsWith('_C')||positive(x.arm_price)&&x.arm_price<=x.reclaim_price)&&(!(/_[BC]$/.test(x.route))||positive(x.reclaim_price)&&x.reclaim_price<=x.price_cap);
   if(codes.length===rows.length&&codes.every((c,i)=>code(c)&&rows[i].code===c&&positive(rows[i].prior_mark)&&['original_rank','daily_rank','intraday_rank'].every(k=>rows[i][k]===(w[k].includes(c)?w[k].indexOf(c)+1:null))&&(!rows[i].original_price_observations||Array.isArray(rows[i].original_price_observations)&&rows[i].original_price_observations.every(levelsOK))))watch=w;
  }
+ // Nominal original source limits are independent of the 12.5% historical
+ // reconstruction scenario. Never turn them into physical orders.
+ let sourceSizing=null;
+ if(screenOK&&watch){
+  const ss=screen.source_state;
+  const h=ss.side_first<0&&(ss.repeat_allowed||!ss.side_used)?4:ss.side_first>=0&&ss.session_index===ss.side_first+1?3:0;
+  if(Number.isFinite(ss.side_budget)&&ss.side_budget>=0&&h>0&&Number.isSafeInteger(watch.slots)&&watch.slots>0&&watch.slots<=h){
+   sourceSizing={scope:'original_source_nominal_budget_ceiling',signal_date:date,trade_date:trade,
+     original_tranche_fraction:ss.side_budget,original_tranche_slots:h,
+     nominal_per_slot_fraction:ss.side_budget/h,source_inner_slots:watch.slots,
+     exact_outer_quantity_verified:false,execution_ready:false,orders_published:false};
+   const ev=watch.original_sizing_inputs;
+   if(ev?.status==='prior_open_budget_captured'&&ev.signal_date===date&&ev.trade_date===trade&&readOnly(ev)&&ev.original_outer_quantity_verified===false&&ev.tranche_slots===h&&ev.opening_slots===watch.slots&&near(ev.tranche_fraction,ss.side_budget,1e-9)&&near(ev.prior_nav,ss.previous_nav,1e-7)&&near(ev.prior_cash,ss.cash,1e-7)&&finite(ev.opening_fraction)&&ev.opening_fraction>=0&&ev.opening_fraction<=1&&finite(ev.opening_per_slot_fraction)&&ev.opening_per_slot_fraction>=0&&ev.opening_per_slot_fraction<=sourceSizing.nominal_per_slot_fraction+1e-9&&near(ev.opening_budget_fraction,ev.opening_per_slot_fraction*watch.slots,1e-9)){
+    sourceSizing.opening_inputs=ev;
+   }
+  }
+ }
  const t=cp?.guard_topup_source,f=t?.pending_flag_evidence,pre=t?.compiled_prefix_observations;
  const topup=sharedOK&&readOnly(t)&&t.signal_date===date&&t.trade_date===trade&&readOnly(f)&&f.status==='flags_captured'&&f.signal_date===date&&f.trade_date===trade&&readOnly(pre)&&pre.status==='observations_captured'&&pre.signal_date===date&&pre.trade_date===trade&&Array.isArray(f.held_codes)&&Array.isArray(pre.held)&&finite(f.target_fraction)&&f.target_fraction>=0&&f.target_fraction<=1&&positive(f.stock_cap)&&f.stock_cap<=1?{flags:f,holdings:pre.held}:null;
  const paths=plan.paths.map(p=>{
@@ -68,6 +85,6 @@ export function buildOriginalSourceView(source,coverage,recovery,shared){
  });
  return {schema:1,scope:'original_guard_b_source_view',status:'original_source_current',signal_date:date,trade_date:trade,source_sha256:plan.source_sha256,
   execution_ready:false,orders_published:false,quantity_kind:'fractional_equivalent_model',core_gate:plan.core_gate,recovery_signal:plan.recovery_signal,
-  reversal_watch:plan.original_reversal_watch,core_candidates:plan.core_source_candidates,watchlist:watch,topup,paths,
+  reversal_watch:plan.original_reversal_watch,core_candidates:plan.core_source_candidates,watchlist:watch,source_sizing:sourceSizing,topup,paths,
   requires_session_market_data:true,integer_execution_verified:false};
 }
