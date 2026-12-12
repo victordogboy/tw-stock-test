@@ -117,6 +117,12 @@ def original_reversal_watchlist(frame):
                     opening_fraction=fraction,buy_fee=fee,opening_budget_fraction=open_budget,
                     opening_per_slot_fraction=open_budget/slots,nominal_intraday_per_slot_fraction=nominal,
                     minimum_ticket_fraction=float(g['A63_SIDE']),a65_risk_exponent=float(cfg[6]),
+                    prior_crisis_active=bool(f['z79_on']),prior_crisis_cap=float(g['Z80_CAP']),
+                    prior_crisis_old=float(f['z80_old']),prior_crisis_new=float(f['z80_new']),
+                    prior_standing_blocked=bool(g['Z87_BLOCK'][t]),
+                    intraday_liquidity_rule=dict(window_completed_bars=3,missing_bar_volume_lots=0,
+                        volume_unit='lots',shares_per_lot=1000,B_fraction=.025,C_fraction=.05,
+                        execution_price='next_minute_open',same_day_actual_state_required=True),
                     source_capital_basis_twd=nav*3e6,requires_session_market_data=True,
                     execution_ready=False,orders_published=False,original_outer_quantity_verified=False)
         except (KeyError,TypeError,ValueError,AttributeError,IndexError,OverflowError,ZeroDivisionError):
