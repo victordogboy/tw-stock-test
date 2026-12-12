@@ -11,6 +11,12 @@ const run=async()=>{
  assert.ok(asset,'Guard B asset absent');
  assert.equal(asset[1],'20261212-original-watchlist-1','old cached Guard B dashboard');
  const dashboard=await get('guard-b/dashboard.mjs?v='+asset[1]).then(r=>r.text());
+ // Deployment acceptance must fetch the changed assets, not merely the old
+ // read-only dashboard contract. No future session or simulated fill is used.
+ assert.ok(dashboard.includes('original-minute-observation.mjs?v=20261212-2')&&dashboard.includes('同根K先後不明')&&dashboard.includes('次根已完成K開盤'),'new threshold dashboard not deployed');
+ const minuteModule=await get('guard-b/original-minute-observation.mjs?v=20261212-2').then(r=>r.text());
+ assert.ok(minuteModule.includes('function thresholdEvidence')&&minuteModule.includes('same_bar_order_unknown')&&minuteModule.includes('next_completed_open'),'new threshold observation module not deployed');
+ console.log(JSON.stringify({threshold_dashboard_deployed:true,threshold_observation_module_deployed:true,orders_published:false}));
  assert.ok(dashboard.includes('paperIntegrity(c,paper,history,continuation).ok')&&dashboard.includes('每日整數股帳本：')&&dashboard.includes('Guard B primary paper account unavailable')&&dashboard.includes('data-guard="guardLedger"')&&dashboard.includes('read(\'./paper-history.json\')'),'primary paper pages not deployed');
  const [c,plan,history,continuation]=await Promise.all(['c26/data/forward-status.json','guard-b/paper-plan.json','guard-b/paper-history.json','guard-b/paper-continuation.json'].map(read));
  const daily=paperIntegrity(c,plan,history,continuation);
