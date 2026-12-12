@@ -29,3 +29,26 @@ export function referenceReversalSizing(view,route,capital){
  }
  return {scope:'prior_close_reference_sizing_only',signal_date:view.signal_date,trade_date:view.trade_date,route,capital,scaled_cash:cash,prior_inner_risk_twd:innerRisk,ticket_fraction:.125,ticket_budget:budget,maximum_concurrent_candidates:slots,shared_pool_ceiling:pool,rows,execution_ready:false,orders_published:false,reservations_created:false,original_quantity_verified:false,limitations:['12.5% historical overlay reference; prospective original sizing not established.','All candidate rows are alternatives, not simultaneous orders.','Opening eligibility, minute liquidity, actual original resizing, core topups and exits are not decided by this calculator.','No sale proceeds used; not an actual cash reservation.']};
 }
+
+// Unmodified original-quantity projection, using the archive's actual source
+// unit scale and previous risk factor. NOT a prospective Guard B allocation.
+export function originalOpeningReference(view,route,capital){
+ if(view?.scope!=='original_guard_b_source_view'||view.status!=='original_source_current'||view.execution_ready!==false||view.orders_published!==false||!pos(capital)||!['OHLC','OLHC'].includes(route))throw Error('original sizing source');
+ const s=view.source_sizing,ev=s?.opening_inputs,m=view.paths.find(x=>x.route===route),d=m?.daily.at(-1),factor=d?.outer_allocation?.post_transfer_equivalent_factor;
+ if(!ev||!pos(s.raw_quantity_scale)||!pos(m?.nav)||!pos(factor)||d.date!==view.signal_date||ev.signal_date!==view.signal_date||ev.trade_date!==view.trade_date||!pos(ev.source_capital_basis_twd)||!Number.isFinite(m.cash)||m.cash<0||ev.a65_risk_exponent!==0)return [];
+ if(!Number.isFinite(ev.opening_per_slot_fraction)||ev.opening_per_slot_fraction<0||ev.buy_fee!==.0014275)return [];
+ const rows=[];
+ for(const h of view.watchlist?.candidates??[]){
+  if(h.already_held||m.holdings.some(x=>x.code===h.code)||m.holdings.length>=8)continue;
+  for(const x of h.original_price_observations??[]){
+   if(x.route!=='A_open'||!pos(x.price_cap)||!pos(x.previous_volume)||x.previous_volume_date!==view.signal_date||!Number.isSafeInteger(x.original_inner_pre_resize_share_cap)||x.original_inner_pre_resize_share_cap<0||x.original_previous_volume_share_cap!==Math.floor(.001*x.previous_volume)||Math.abs(x.source_capital_basis_twd-ev.source_capital_basis_twd)>.02)continue;
+   const raw=Math.min(Math.floor(ev.opening_per_slot_fraction*ev.source_capital_basis_twd/x.price_cap),x.original_previous_volume_share_cap);
+   if(raw!==x.original_inner_pre_resize_share_cap)continue;
+   const equivalent=raw/3e6*s.raw_quantity_scale*factor*capital/m.nav;
+   const unit=x.price_cap*(1+ev.buy_fee),cash=m.cash*capital/m.nav;
+   const shares=Math.max(0,Math.min(Math.floor(equivalent),Math.floor(cash/unit),Math.floor(.30*capital/unit)));
+   rows.push({code:h.code,route:x.route,price_cap:x.price_cap,raw_source_share_cap:raw,reference_equivalent_shares:equivalent,reference_shares:shares,worst_case_cost:shares*unit,scope:'unmodified_original_quantity_prior_factor_reference',execution_ready:false,orders_published:false,original_outer_quantity_verified:false});
+  }
+ }
+ return rows;
+}
