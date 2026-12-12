@@ -41,3 +41,18 @@ test('reference sizing uses prior risk pool, fee, independent capital and altern
  assert.throws(()=>referenceReversalSizing(v,'OLHC',0));
  if(v.signal_date==='2026-12-11'){assert.equal(r.rows.length,8);assert.equal(r.maximum_concurrent_candidates,3);assert.ok(Math.abs(r.ticket_budget-187169.64680687673)<.01);assert.deepEqual(r.rows.map(x=>[x.code,x.reference_shares]),[["2355",2962],["3691",1618],["3105",347],["3714",2724],["2357",261],["5904",2911],["1101",8362],["2890",5433]]);}
 });
+
+test('original tranche budget is not historical overlay 12.5 percent',()=>{
+ const v=view();
+ if(v.signal_date==='2026-12-11'){
+  assert.equal(v.source_sizing.original_tranche_fraction,.55);
+  assert.equal(v.source_sizing.original_tranche_slots,4);
+  assert.equal(v.source_sizing.nominal_per_slot_fraction,.1375);
+  assert.equal(v.source_sizing.exact_outer_quantity_verified,false);
+  const reference=referenceReversalSizing(v,'OLHC',3000000);
+  assert.equal(reference.ticket_fraction,.125);
+  assert.equal(reference.original_quantity_verified,false);
+ }
+ const stale=buildOriginalSourceView(source,coverage,recovery,{...shared,signal_date:'1900-01-01'});
+ assert.equal(stale.source_sizing,null);
+});
