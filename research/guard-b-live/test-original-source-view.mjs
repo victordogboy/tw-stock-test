@@ -29,3 +29,15 @@ test('known 12/14 original source: 12/10 addition and current conditions retaine
  assert.equal(v.topup?.flags.enabled,true);
  for(const p of v.paths){const tx=p.transactions.find(x=>x.date==='2026-12-10'&&x.code==='1476'&&x.action==='BUY');assert.ok(tx&&Math.abs(tx.model_quantity-792.9061)<.001);assert.equal(tx.price,387.5);assert.equal(tx.model_time,0);assert.ok(Math.abs(p.holdings.find(h=>h.code==='1476').model_quantity-947.561)<.001);assert.equal(p.holdings.filter(h=>h.action==='SELL_OPEN_IF_TRADABLE').length,3);}
 });
+
+import {referenceReversalSizing} from '../../public/r1494a/guard-b/reference-sizing.mjs';
+test('reference sizing uses prior risk pool, fee, independent capital and alternative candidate limits',()=>{
+ const v=view(),r=referenceReversalSizing(v,'OLHC',3000000);
+ assert.equal(r.execution_ready,false);assert.equal(r.reservations_created,false);assert.equal(r.original_quantity_verified,false);
+ assert.ok(r.shared_pool_ceiling<=r.scaled_cash+1e-8);
+ assert.ok(r.maximum_concurrent_candidates<=8-v.paths.find(x=>x.route==='OLHC').holdings.length);
+ for(const x of r.rows){assert.ok(Number.isSafeInteger(x.reference_shares));assert.ok(x.worst_case_cost<=x.reservation_ceiling+1e-7);assert.ok(x.routes.every(o=>o.worst_case_cost<=x.reservation_ceiling+1e-7));}
+ const double=referenceReversalSizing(v,'OLHC',6000000);assert.ok(Math.abs(double.ticket_budget-r.ticket_budget*2)<1e-7);
+ assert.throws(()=>referenceReversalSizing(v,'OLHC',0));
+ if(v.signal_date==='2026-12-11'){assert.equal(r.rows.length,8);assert.equal(r.maximum_concurrent_candidates,3);assert.ok(Math.abs(r.ticket_budget-187169.64680687673)<.01);assert.deepEqual(r.rows.map(x=>[x.code,x.reference_shares]),[["2355",2962],["3691",1618],["3105",347],["3714",2724],["2357",261],["5904",2911],["1101",8362],["2890",5433]]);}
+});
