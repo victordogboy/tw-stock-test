@@ -72,3 +72,19 @@ test('original opening raw quantity is converted without treating it as an execu
   const stale=structuredClone(v);stale.source_sizing.opening_inputs.signal_date='1900-01-01';assert.deepEqual(originalOpeningReference(stale,'OLHC',3000000),[]);
  }
 });
+
+import {originalIntradayTicket} from '../../public/r1494a/guard-b/original-intraday-sizing.mjs';
+const ticketState={previous_nav:20, cash:14,tranche_fraction:.55,tranche_slots:4,opening_fill_count:0,occupied_slots:2,buy_fee:.0014275,minimum_ticket_fraction:0,standing_blocked:false,crisis_active:true,crisis_cap:.04,crisis_old:0,crisis_new:0,source_branch_allowed:true,risk_exponent:0};
+test('original B/C sizing follows A55 median completed volume and crisis caps',()=>{
+ const B=originalIntradayTicket({state:ticketState,condition:{route:'A55_B',price_cap:100},completedMinuteVolumesLots:[12,20,18]});
+ const C=originalIntradayTicket({state:ticketState,condition:{route:'A61_C',price_cap:100},completedMinuteVolumesLots:[12,20,18]});
+ assert.equal(B.median_volume_lots,18);assert.equal(B.raw_pre_fill_shares,450);assert.equal(C.raw_pre_fill_shares,900);assert.equal(C.source_cash_share_cap,6000);
+ assert.equal(C.per_slot_fraction,.01);assert.equal(C.outer_quantity_verified,false);
+ const cap=originalIntradayTicket({state:ticketState,condition:{route:'A55_C',price_cap:100},completedMinuteVolumesLots:[200,250,300]});
+ assert.equal(cap.raw_pre_fill_shares,6000);
+ const missing=originalIntradayTicket({state:ticketState,condition:{route:'A55_C',price_cap:100},completedMinuteVolumesLots:[null,20,null]});assert.equal(missing.raw_pre_fill_shares,0);
+ const after=originalIntradayTicket({state:{...ticketState,opening_fill_count:1,opening_rank_slots:4,occupied_slots:3,crisis_new:.2},condition:{route:'A55_C',price_cap:100},completedMinuteVolumesLots:[200,250,300]});assert.equal(after.slots,3);assert.equal(after.rank_slots,4);assert.ok(Math.abs(after.per_slot_fraction-.01)<1e-9);assert.equal(after.raw_pre_fill_shares,6000);
+ for(const patch of [{standing_blocked:true},{source_branch_allowed:false},{occupied_slots:8}])assert.equal(originalIntradayTicket({state:{...ticketState,...patch},condition:{route:'A55_C',price_cap:100},completedMinuteVolumesLots:[200]}).raw_pre_fill_shares,0);
+ assert.throws(()=>originalIntradayTicket({state:{...ticketState,risk_exponent:1},condition:{route:'A55_C',price_cap:100},completedMinuteVolumesLots:[200]}));
+ assert.throws(()=>originalIntradayTicket({state:ticketState,condition:{route:'A55_C',price_cap:100},completedMinuteVolumesLots:[-1]}));
+});
