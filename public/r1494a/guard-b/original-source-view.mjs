@@ -41,6 +41,13 @@ export function buildOriginalSourceView(source,coverage,recovery,shared){
    const ev=watch.original_sizing_inputs;
    if(ev?.status==='prior_open_budget_captured'&&ev.signal_date===date&&ev.trade_date===trade&&readOnly(ev)&&ev.original_outer_quantity_verified===false&&ev.tranche_slots===h&&ev.opening_slots===watch.slots&&near(ev.tranche_fraction,ss.side_budget,1e-9)&&near(ev.prior_nav,ss.previous_nav,1e-7)&&near(ev.prior_cash,ss.cash,1e-7)&&finite(ev.opening_fraction)&&ev.opening_fraction>=0&&ev.opening_fraction<=1&&finite(ev.opening_per_slot_fraction)&&ev.opening_per_slot_fraction>=0&&ev.opening_per_slot_fraction<=sourceSizing.nominal_per_slot_fraction+1e-9&&near(ev.opening_budget_fraction,ev.opening_per_slot_fraction*watch.slots,1e-9)){
     sourceSizing.opening_inputs=ev;
+    // The archived original-quantity projection converts raw source shares
+    // to source units, then multiplies by the verified prior risk factor.
+    // This does NOT select the prospective historical overlay policy.
+    const state=cp.guard_b_source_state;
+    if(state?.status==='shadow_state_reconciled'&&state.signal_date===date&&state.trade_date===trade&&readOnly(state)&&state.source==='Ratio175_2021_rebased_kernel'&&positive(state.quantity_scale)&&near(state.quantity_scale, state.reversal_cash_contract?.source_unit_scale,1e-9)&&positive(ev.prior_nav)&&near(ev.source_capital_basis_twd,ev.prior_nav*3e6,.02)&&ev.a65_risk_exponent===0){
+      sourceSizing.raw_quantity_scale=state.quantity_scale;
+    }
    }
   }
  }
