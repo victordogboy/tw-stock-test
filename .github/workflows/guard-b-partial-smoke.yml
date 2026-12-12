@@ -6,6 +6,8 @@ on:
     paths:
       - 'public/r1494a/guard-b/blocked-snapshot.mjs'
       - 'public/r1494a/guard-b/dashboard.mjs'
+      - 'public/r1494a/guard-b/original-source-view.mjs'
+      - 'research/guard-b-live/test-original-source-view.mjs'
       - 'public/r1494a/index.html'
       - 'research/guard-b-live/check-partial-production.mjs'
       - '.github/workflows/guard-b-partial-smoke.yml'
@@ -24,5 +26,7 @@ jobs:
         run: |
           node --check public/r1494a/guard-b/blocked-snapshot.mjs
           node --check public/r1494a/guard-b/dashboard.mjs
+      - name: Verify frozen original source and historical transaction continuity
+        run: node --test research/guard-b-live/test-original-source-view.mjs
       - name: Verify served read-only partial view
         run: node research/guard-b-live/check-partial-production.mjs
