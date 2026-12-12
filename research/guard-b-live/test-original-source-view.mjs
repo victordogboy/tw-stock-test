@@ -56,3 +56,19 @@ test('original tranche budget is not historical overlay 12.5 percent',()=>{
  const stale=buildOriginalSourceView(source,coverage,recovery,{...shared,signal_date:'1900-01-01'});
  assert.equal(stale.source_sizing,null);
 });
+
+import {originalOpeningReference} from '../../public/r1494a/guard-b/reference-sizing.mjs';
+test('original opening raw quantity is converted without treating it as an executable order',()=>{
+ const v=view();
+ if(v.signal_date==='2026-12-11'&&v.trade_date==='2026-12-14'){
+  for(const route of ['OHLC','OLHC']){
+   const r=originalOpeningReference(v,route,3000000);assert.equal(r.length,1);
+   assert.equal(r[0].code,'3691');assert.equal(r[0].raw_source_share_cap,2187);
+   assert.equal(r[0].reference_shares,48);assert.equal(r[0].original_outer_quantity_verified,false);
+   assert.equal(r[0].orders_published,false);assert.ok(Math.abs(r[0].worst_case_cost-5551.91406)<.00001);
+  }
+  const invalid=structuredClone(v);invalid.watchlist.candidates.find(x=>x.code==='3691').original_price_observations.find(x=>x.route==='A_open').original_inner_pre_resize_share_cap++;
+  assert.equal(originalOpeningReference(invalid,'OLHC',3000000).length,0);
+  const stale=structuredClone(v);stale.source_sizing.opening_inputs.signal_date='1900-01-01';assert.deepEqual(originalOpeningReference(stale,'OLHC',3000000),[]);
+ }
+});
