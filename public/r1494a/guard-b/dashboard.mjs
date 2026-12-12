@@ -4,6 +4,7 @@ import {yahooBars,summarizeSession,officialClose} from '../c30/plan-live.mjs?v=2
 import {evaluatePreopen} from './preopen.mjs';
 import {buildNextSession} from './next-session.mjs';
 import {buildOriginalSourceView} from './original-source-view.mjs?v=20261212-1';
+import {referenceReversalSizing} from './reference-sizing.mjs?v=20261212-1';
 import {currentIntegrity} from './current-integrity.mjs';
 import {paperIntegrity} from './paper-integrity.mjs?v=20261209';
 import {observeBlockedPaper} from './paper-daily.mjs?v=20261211-partial';
@@ -189,7 +190,7 @@ const names={'2355':'敬鵬','1476':'儒鴻','5457':'宣德','3532':'台勝科',
 const namesReady=fetch(new URL('../c30/stock-names.json',import.meta.url)).then(r=>r.ok?r.json():{}).then(n=>Object.assign(names,n)).catch(()=>{});
 const stockLabel=code=>names[code]?names[code]+' ('+code+')':String(code);
 const baseStops={'2355':63.5,'1476':335.5,'5457':25.9,'3532':164,'2492':194,'6173':136,'3189':475.5};
-auditPanel('guardPlan','<h2 id="guardVerifiedPlanTitle">下一交易日條件計畫</h2><p id="guardVerifiedPlanStatus">讀取中…</p><a id="guardVerifiedPlanDownload" download>下載當日模型計畫 JSON</a><div class="scroll"><table id="guardVerifiedPlanTable"></table></div><p>基礎停損不等於完整盤中指令；等效股數不應直接作為券商委託股數。</p>');
+auditPanel('guardPlan','<h2 id="guardVerifiedPlanTitle">下一交易日條件計畫</h2><p id="guardVerifiedPlanStatus">讀取中…</p><div class="row" style="margin:8px 0"><label>本次帳戶資產（元） <input id="guardSizingCapital" type="number" min="1" step="10000" value="3000000"></label></div><p id="guardSizingStatus" aria-live="polite"></p><a id="guardVerifiedPlanDownload" download>下載當日模型計畫 JSON</a><div class="scroll"><table id="guardVerifiedPlanTable"></table></div><p>基礎停損不等於完整盤中指令；等效股數不應直接作為券商委託股數。</p>');
 auditPanel('guardPlan','<h2>Guard B 原封存規則｜接續帳本</h2><p id="guardFrozenStatus">讀取帳本中</p><p id="guardOriginalNext"></p><div class="scroll"><table id="guardFrozenHoldings"></table></div><p>基礎停損是封存模型參考；核心另有提前風控，復甦另有市場失敗或15交易日退出。此帳本為條件式模型，非正式委託。</p>');
 auditPanel('guardOrders','<h2>Guard B 原規則逐筆模型交易</h2><p id="guardFrozenOrdersStatus"></p><div class="scroll"><table id="guardFrozenOrders"></table></div>');
 auditPanel('guardPerformance','<h2>Guard B 原規則接續每日帳本</h2><p id="guardFrozenDailyStatus"></p><div class="scroll"><table id="guardFrozenDaily"></table></div>');
@@ -220,7 +221,18 @@ async function guardOriginalForward(gen){
  for(const h of v.watchlist?.candidates??[])rows.push([stockLabel(h.code)+'｜原反彈','候選','—',fmt(h.prior_mark),priceObs(h)||'原始價格尚未回傳','待成交','原始進場及資金條件待成立']);
  el('guardVerifiedPlanTitle').textContent=v.trade_date+'｜原始 Guard B 盤前條件'+(stale?'（已過期）':'');
  el('guardVerifiedPlanStatus').textContent='資料截至 '+v.signal_date+'｜核心 '+(v.core_gate?'開':'關')+'｜反彈 '+(v.watchlist?v.watchlist.candidates.length+' 檔條件候選':v.reversal_watch?'名單尚待來源驗證':'無來源候選')+'｜恢復新訊號 '+(v.recovery_signal.accepted?'成立':'不成立')+'｜原始模型等效資產 '+cashfmt(m.nav)+' 元、估計現金 '+cashfmt(m.cash)+' 元。'+(stale?'不可沿用過期計畫。':'完整實際股數需開盤及成交條件；下方整數股執行模型另列，不代表原始策略。');
- auditTable('guardVerifiedPlanTable',['標的／策略','持有等效股數','原版成本／買入價','昨收','原始下一日條件','基礎停損','買賣股數狀態'],stale?[]:rows);
+ const renderSizing=()=>{
+  const capital=Number(el('guardSizingCapital').value);
+  try{
+   if(stale)throw Error('計畫已過期');
+   const sizes=referenceReversalSizing(v,'OLHC',capital),byCode=new Map(sizes.rows.map(x=>[x.code,x]));
+   const fixed=rows.map(row=>{const found=[...byCode].find(([code])=>row[0]===stockLabel(code)+'｜原反彈');return found?[...row.slice(0,6),cashfmt(found[1].reference_shares)+' 股（試算）\n單檔額度 '+cashfmt(found[1].reservation_ceiling)+' 元\n最高買價 '+fmt(found[1].sizing_price)]:row;});
+   el('guardSizingStatus').textContent='盤前股數試算（歷史12.5%配置參考，非原版未來委託）｜每檔額度 '+cashfmt(sizes.ticket_budget)+' 元｜共同資金上限 '+cashfmt(sizes.shared_pool_ceiling)+' 元｜最多 '+sizes.maximum_concurrent_candidates+' 檔同時新進場；各候選為替代方案，未實際預留資金。';
+   auditTable('guardVerifiedPlanTable',['標的／策略','持有等效股數','原版成本／買入價','昨收','原始下一日條件','基礎停損','買賣股數／參考額度'],fixed);
+  }catch(e){el('guardSizingStatus').textContent='股數試算不可用：'+String(e.message);auditTable('guardVerifiedPlanTable',['標的／策略','持有等效股數','原版成本／買入價','昨收','原始下一日條件','基礎停損','買賣股數狀態'],stale?[]:rows);}
+ };
+ el('guardSizingCapital').oninput=renderSizing;
+ renderSizing();
  const dl=el('guardVerifiedPlanDownload');dl.href=new URL('./original-forward.json',import.meta.url);dl.textContent='下載原始接續帳本 JSON（非委託）';
  el('guardFrozenStatus').textContent=txt+'｜'+last.holdings.length+'檔｜估計現金 '+cashfmt(m.cash)+' 元｜總資產 '+cashfmt(m.nav)+' 元';
  el('guardOriginalNext').textContent='原始模型與網頁整數股執行模型各自保留。虛擬資金調整非實際交易。';
@@ -237,6 +249,7 @@ async function guardFrozenBook(){
   el('guardVerifiedPlanStatus').textContent=String(e.message)+'；不可推定為無交易，亦不使用整數帳本冒充原版。';
   for(const id of ['guardVerifiedPlanTable','guardFrozenHoldings','guardFrozenOrders','guardFrozenDaily'])el(id).replaceChildren();
   el('guardVerifiedPlanDownload').removeAttribute('href');
+  el('guardSizingCapital').oninput=null;el('guardSizingStatus').textContent='';
   for(const id of ['guardFrozenStatus','guardFrozenOrdersStatus','guardFrozenDailyStatus'])el(id).textContent='原始接續來源未通過日期或帳本校驗';
   el('guardOriginalNext').textContent='';
  }
