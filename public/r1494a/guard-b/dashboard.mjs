@@ -202,6 +202,101 @@ el('guardPlan').prepend(el('guardVerifiedPlanTitle').closest('.panel'));
 el('guardOrders').prepend(el('guardFrozenOrdersStatus').closest('.panel'));
 el('guardLedger').prepend(el('guardFrozenDailyStatus').closest('.panel'));
 el('guardLedger').prepend(el('guardFrozenStatus').closest('.panel'));
+
+// Presentation only: preserve source row order and existing quote/risk writers.
+function stockCardKey(label){
+ const first=String(label).split('\n')[0].split('｜')[0].trim();
+ const match=first.match(/\((\d{4,6})\)$/)||first.match(/^(\d{4,6})(?:\s|$)/);
+ return {key:match?match[1]:first,title:first};
+}
+function routeBucket(line){
+ if(/^\s*B\/C(?:[｜：:\s]|$)/.test(line))return 'shared';
+ if(/^\s*(?:原開盤\s+A|A61\s*日線開盤|A61_daily|A_open|A)(?:[｜：:\s]|$)/.test(line))return 'A';
+ const m=line.match(/^\s*(?:(?:A55|A61)_)?([BC])(?:[｜：:\s]|$)/);
+ return m?m[1]:'common';
+}
+function installStockCards(){
+ const sources=[{id:'guardVerifiedPlanTable',title:'原始 Guard B｜等效模型'},{id:'guardQuickTable',title:'獨立整數股執行模型'}];
+ const tables=sources.map(s=>({...s,table:el(s.id)}));
+ if(tables.some(s=>!s.table))return;
+ const root=document.createElement('div');root.id='guardStockCards';
+ const intro=document.createElement('p');intro.className='muted';
+ intro.textContent='同一股票只顯示一區；原始等效模型與獨立整數股模型分開列示。A／B／C 為原反彈進場路徑，非三筆同時委託。觸價不等於成交。';
+ el('guardQuickTable').parentElement.before(intro,root);
+ const style=document.createElement('style');
+ style.textContent='#guardVerifiedPlanTable[hidden],#guardQuickTable[hidden]{display:none!important}#guardStockCards{display:grid;gap:14px;margin:12px 0}#guardStockCards .stock-card{border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}#guardStockCards h3{margin:0 0 10px;font-size:18px}#guardStockCards h4{margin:10px 0 6px;font-size:13px;color:var(--green)}#guardStockCards .stock-source+ .stock-source{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}#guardStockCards .stock-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin:0}#guardStockCards .stock-field{min-width:0}#guardStockCards .stock-field.wide{grid-column:1/-1}#guardStockCards dt{font-size:11px;color:var(--muted)}#guardStockCards dd{margin:2px 0 0;white-space:pre-line;overflow-wrap:anywhere}#guardStockCards .stock-route{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;white-space:pre-line;overflow-wrap:anywhere}#guardStockCards .stock-route strong{display:block;margin-bottom:4px}#guardStockCards .guardGain{color:#b42318}#guardStockCards .guardLoss{color:#067647}@media(max-width:640px){#guardStockCards .stock-card{padding:10px}#guardStockCards .stock-fields{gap:6px 10px}}';
+ document.head.append(style);
+ const node=(tag,value,cls)=>{const e=document.createElement(tag);if(value!=null)e.textContent=value;if(cls)e.className=cls;return e};
+ const render=()=>{
+  const groups=new Map();
+  for(const s of tables){
+   const heads=Array.from(s.table.tHead?.rows[0]?.cells??[],x=>x.textContent);
+   for(const [i,tr] of Array.from(s.table.tBodies[0]?.rows??[]).entries()){
+    const cells=Array.from(tr.cells);if(!cells.length)continue;
+    const label=cells[0].textContent,info=stockCardKey(label);
+    const key=info.key||s.id+':'+i;
+    if(!groups.has(key))groups.set(key,{title:info.title||'標的待核對',sources:new Map()});
+    const group=groups.get(key);
+    if(!group.sources.has(s.id))group.sources.set(s.id,{title:s.title,rows:[]});
+    group.sources.get(s.id).rows.push({heads,cells,label});
+   }
+  }
+  const fragment=document.createDocumentFragment();
+  if(!groups.size)fragment.append(node('p','尚無已取得的標的；請以盤前資料與帳本核對狀態為準。','muted'));
+  for(const group of groups.values()){
+   const card=node('article',null,'stock-card');card.append(node('h3',group.title));
+   for(const source of group.sources.values()){
+    const block=node('section',null,'stock-source');block.append(node('h4',source.title));
+    for(const {heads,cells,label} of source.rows){
+     const fields=node('dl',null,'stock-fields'),routes={A:[],B:[],C:[],shared:[]};
+     const reversal=/原反彈/.test(label);
+     for(const [j,cell] of cells.entries()){
+      let value=cell.textContent;
+      if(j===0){
+       const first=value.split('\n')[0],suffix=first.includes('｜')?first.slice(first.indexOf('｜')+1):'';
+       value=[suffix,...value.split('\n').slice(1)].filter(Boolean).join('\n');
+       if(!value)continue;
+      }
+      if(reversal&&j>0){
+       const common=[];
+       for(const line of value.split('\n')){
+        const bucket=routeBucket(line);
+        if(bucket==='common')common.push(line);
+        else routes[bucket].push((heads[j]||'來源資料')+'：'+line);
+       }
+       value=common.join('\n');
+       if(!value.trim())continue;
+      }
+      const wide=j===0||/條件|觸發|風控|狀態|動作/.test(heads[j]||'');
+      const field=node('div',null,'stock-field'+(wide?' wide':''));
+      field.append(node('dt',heads[j]||'來源資料'),node('dd',value,cell.classList.contains('guardGain')?'guardGain':cell.classList.contains('guardLoss')?'guardLoss':''));
+      fields.append(field);
+     }
+     block.append(fields);
+     if(reversal){
+      for(const route of ['A','B','C']){
+       const box=node('div',null,'stock-route');
+       box.append(node('strong',route+({A:'｜開盤',B:'｜回升',C:'｜跌深回升'})[route]),node('div',routes[route].join('\n')||'此來源未提供獨立條件；不推定成交或委託。'));
+       block.append(box);
+      }
+      if(routes.shared.length){
+       const box=node('div',null,'stock-route');box.append(node('strong','B／C 共用參考（非各自配置）'),node('div',routes.shared.join('\n')));block.append(box);
+      }
+     }
+    }
+    card.append(block);
+   }
+   fragment.append(card);
+  }
+  root.replaceChildren(fragment);
+ };
+ // Observe both full renders and the existing minute quote / risk text updates.
+ const observer=new MutationObserver(render);
+ render();
+ for(const s of tables){s.table.hidden=true;observer.observe(s.table,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});}
+}
+
+installStockCards();
 let originalViewGeneration=0,originalMinuteTimer;
 async function guardOriginalForward(gen){
  await namesReady;
@@ -222,7 +317,7 @@ async function guardOriginalForward(gen){
  for(const h of v.watchlist?.candidates??[])rows.push([stockLabel(h.code)+'｜原反彈','候選','—',fmt(h.prior_mark),priceObs(h)||'原始價格尚未回傳','待成交','原始進場及資金條件待成立']);
  el('guardVerifiedPlanTitle').textContent=v.trade_date+'｜原始 Guard B 盤前條件'+(stale?'（已過期）':'');
  el('guardVerifiedPlanStatus').textContent='資料截至 '+v.signal_date+'｜核心 '+(v.core_gate?'開':'關')+'｜反彈 '+(v.watchlist?v.watchlist.candidates.length+' 檔條件候選':v.reversal_watch?'名單尚待來源驗證':'無來源候選')+'｜恢復新訊號 '+(v.recovery_signal.accepted?'成立':'不成立')+'｜原始模型等效資產 '+cashfmt(m.nav)+' 元、估計現金 '+cashfmt(m.cash)+' 元。'+(stale?'不可沿用過期計畫。':'完整實際股數需開盤及成交條件；下方整數股執行模型另列，不代表原始策略。');
- const liveLimits=new Map();
+ const liveLimits=new Map(),liveCandidateQuotes=new Map();
  const renderSizing=()=>{
   const capital=Number(el('guardSizingCapital').value);
   try{
@@ -251,7 +346,10 @@ async function guardOriginalForward(gen){
       labels.push('原始整戶當下資金／成交順序未核對');
      }else if(live)labels.push('B/C 當日分K限制：'+({not_open:'尚未開盤',expired:'過期',stale_provider:'行情快取過期',missing_completed_bar:'已完成分K不足',duplicate_bar:'分K重複',invalid_bar:'分K格式異常',invalid_input:'資料異常',provider_unavailable:'行情未取得'}[live.status]||'待核對'));
     }
-    return [...row.slice(0,6),labels.join('\n')||'原股數待核對'];
+    const projected=[...row.slice(0,6),labels.join('\n')||'原股數待核對'];
+     const quote=liveCandidateQuotes.get(found[0]);
+     if(quote)projected[3]+='\n現價 '+fmt(quote.price)+'｜'+quote.minute.slice(0,5)+'（當日已完成分K）';
+     return projected;
    });
    el('guardSizingStatus').textContent='盤前股數試算（歷史12.5%配置參考，非原版未來委託）｜每檔額度 '+cashfmt(sizes.ticket_budget)+' 元｜共同資金上限 '+cashfmt(sizes.shared_pool_ceiling)+' 元｜最多 '+sizes.maximum_concurrent_candidates+' 檔同時新進場；各候選為替代方案，未實際預留資金。'+(v.source_sizing?' 原始來源本輪額度 '+pct(v.source_sizing.original_tranche_fraction)+'／'+v.source_sizing.original_tranche_slots+' 個內層名額；每名額名目上限 '+pct(v.source_sizing.nominal_per_slot_fraction)+'（非12.5%歷史試算比例）。'+(v.source_sizing.opening_inputs?' 開盤現金限制後每名額上限 '+pct(v.source_sizing.opening_inputs.opening_per_slot_fraction)+'。':' 原始開盤實際資金上限待來源擷取。'):'');
    auditTable('guardVerifiedPlanTable',['標的／策略','持有等效股數','原版成本／買入價','昨收','原始下一日條件','基礎停損','買賣股數／參考額度'],fixed);
@@ -266,18 +364,18 @@ async function guardOriginalForward(gen){
   clearTimeout(originalMinuteTimer);
   const now=Date.now(),clock=new Date(now+28800000).toISOString();
   if(clock.slice(0,10)!==v.trade_date||clock.slice(11,16)<='09:00'){
-   liveLimits.clear();renderSizing();minuteStatus.textContent=clock.slice(0,10)>v.trade_date?'計畫已過期':'交易日尚未開盤；不使用其他日期分K';
+   liveLimits.clear();liveCandidateQuotes.clear();renderSizing();minuteStatus.textContent=clock.slice(0,10)>v.trade_date?'計畫已過期':'交易日尚未開盤；不使用其他日期分K';
    minuteButton.disabled=clock.slice(0,10)>v.trade_date||!candidateRows.length;
    if(clock.slice(0,10)===v.trade_date&&candidateRows.length)originalMinuteTimer=setTimeout(refreshMinutes,60000);
    return;
   }
   minuteButton.disabled=true;minuteStatus.textContent='核對當日已完成分K…';
   const results=await Promise.all(candidateRows.map(async h=>{
-   try{const data=await yahooBars(h.code,{force:true,date:v.trade_date});return [h.code,observeOriginalMinute({tradeDate:v.trade_date,code:h.code,conditions:h.original_price_observations,bars:data.bars,stale:data.stale,now})];}
+   try{const data=await yahooBars(h.code,{force:true,date:v.trade_date});const quote=summarizeSession(data.bars,v.trade_date,h.code,'QUOTE',null,now).quote;return [h.code,observeOriginalMinute({tradeDate:v.trade_date,code:h.code,conditions:h.original_price_observations,bars:data.bars,stale:data.stale,now}),!data.stale&&quote?.date===v.trade_date?quote:null];}
    catch{return [h.code,{status:'provider_unavailable'}];}
   }));
   if(gen!==originalViewGeneration)return;
-  liveLimits.clear();for(const [code,r] of results)liveLimits.set(code,r);
+  liveLimits.clear();liveCandidateQuotes.clear();for(const [code,r,quote] of results){liveLimits.set(code,r);if(quote)liveCandidateQuotes.set(code,quote);}
   renderSizing();
   minuteStatus.textContent='已核對 '+results.filter(([,r])=>r.status==='completed_bars_observed').length+'/'+candidateRows.length+' 檔完整分K窗口｜成交量限制僅為原內層觀察，未確認觸價、整戶資金或成交。';
   minuteButton.disabled=!candidateRows.length;
