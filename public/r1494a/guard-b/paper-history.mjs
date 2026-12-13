@@ -1,8 +1,16 @@
 // Verified combined paper account history, without changing the ten-year archive.
-export function buildPaperHistory(base,seedPlan,journals,coverage){
+export function buildPaperHistory(base,seedPlan,journals,coverage,revalidations=[],verifyRevalidation){
  const fail=m=>{throw Error('paper history: '+m)},finite=x=>typeof x==='number'&&Number.isFinite(x),near=(x,y,t=.011)=>finite(x)&&finite(y)&&Math.abs(x-y)<=t;
  const calendar=coverage.days.filter(d=>['cached','available'].includes(d.state)&&d.date<=coverage.full_market_last_verified).map(d=>d.date);
  if(base.status!=='conditional_integer_ledger_ready'||base.execution_ready!==false||base.orders_published!==false||seedPlan.status!=='paper_plan_ready'||seedPlan.execution_ready!==false||seedPlan.orders_published!==false||base.trade_date!==seedPlan.signal_date||calendar.indexOf(seedPlan.signal_date)!==calendar.indexOf(base.as_of)+1)fail('seed checkpoint');
+ const links=new Map();
+ for(const record of revalidations){
+  const prior=journals.find(j=>j.as_of===record?.as_of);
+  if(!prior||typeof verifyRevalidation!=='function')fail('unverified journal source link');
+  const hash=verifyRevalidation(prior,record),key=prior.as_of+':'+hash;
+  if(links.has(key))fail('duplicate journal source link');
+  links.set(key,true);
+ }
  const models=['OHLC','OLHC'].map(route=>{
   const m=base.models.find(x=>x.route===route),p=seedPlan.paths.find(x=>x.route===route);
   if(!m||!p||m.daily.at(-1)?.date!==base.as_of||m.seed!==3000000)fail('seed account');
@@ -34,12 +42,12 @@ export function buildPaperHistory(base,seedPlan,journals,coverage){
   for(const d of m.daily){for(const [i,e] of m.orders.filter(e=>e.date===d.date).entries())event(e,d.date,'legacy:'+d.date+':'+i);day(d.date,d.holdings,d.cash,d.nav);}
   for(const [i,e] of p.previous_events.entries())event(e,seedPlan.signal_date,'seed:'+seedPlan.signal_date+':'+i);
   day(seedPlan.signal_date,p.positions,p.opening_cash,p.opening_nav);
-  let lastPlanHash=seedPlan.source_sha256;
+  let lastPlanHash=seedPlan.source_sha256,lastJournalDate=null;
   for(const j of journals){
    const b=j.books?.find(x=>x.route===route);
-   if(j.status!=='paper_day_reconciled'||j.execution_ready!==false||j.orders_published!==false||j.plan_source_sha256!==lastPlanHash||!b||b.status!=='paper_day_reconciled'||b.as_of!==j.as_of||b.plan_source_sha256!==j.plan_source_sha256||b.market_source_sha256!==j.source_sha256||b.execution_ready!==false||b.orders_published!==false)fail('journal provenance');
+   if(j.status!=='paper_day_reconciled'||j.execution_ready!==false||j.orders_published!==false||(j.plan_source_sha256!==lastPlanHash&&!(lastJournalDate&&links.has(lastJournalDate+':'+j.plan_source_sha256)))||!b||b.status!=='paper_day_reconciled'||b.as_of!==j.as_of||b.plan_source_sha256!==j.plan_source_sha256||b.market_source_sha256!==j.source_sha256||b.execution_ready!==false||b.orders_published!==false)fail('journal provenance');
    for(const e of b.events)event({...e,date:b.as_of},b.as_of,e.id);
-   day(b.as_of,b.holdings,b.cash,b.nav);lastPlanHash=j.source_sha256;
+   day(b.as_of,b.holdings,b.cash,b.nav);lastPlanHash=j.source_sha256;lastJournalDate=j.as_of;
   }
   return {route,seed:m.seed,as_of:daily.at(-1).date,daily,orders};
  });
