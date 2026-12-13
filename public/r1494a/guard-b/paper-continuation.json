@@ -7,5 +7,5 @@
   "execution_ready": false,
   "orders_published": false,
   "status": "blocked",
-  "reason": "immutable checkpoint changed public/r1494a/guard-b/paper-journal/2026-12-11.json; source_hash_only; differences: /books/0/market_source_sha256, /books/1/market_source_sha256, /source_sha256"
+  "reason": "paper next: new-entry or source branch not covered"
 }
