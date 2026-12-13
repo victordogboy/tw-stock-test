@@ -145,11 +145,23 @@ function updateSizing() {
         card.append(el('div','C　先跌至 '+number(C.arm)+'，後續分鐘收復 '+number(C.floor)+'，上限 '+number(C.cap)));
         if(B)card.append(el('div','B　延續前期訊號，收復 '+number(B.floor)+'，上限 '+number(B.cap)));
       }
-      card.append(el('div','停損參考 '+number(r.stop_loss)+' 元 · 成交後重算'));
+      const tick=(v,up)=>{
+        const step=v<10?.01:v<50?.05:v<100?.1:v<500?.5:v<1000?1:5;
+        return Number(((up?Math.ceil(v/step-1e-9):Math.floor(v/step+1e-9))*step).toFixed(4));
+      };
+      const stop=v=>Math.max(tick(v*1.0014275*.90/.9955725,true),crisis?tick(v*.97,false):0);
+      const quote=el('input','');quote.type='number';quote.min='0.01';quote.step='any';quote.inputMode='decimal';
+      quote.value=String(r.max_order_price);quote.style.cssText='max-width:105px;padding:5px';
+      const label=el('label','假設成交價 ');label.append(quote);
+      const stopText=el('div','');
+      const change=()=>{const v=Number(quote.value);stopText.textContent=positive(v)&&v<=r.max_order_price?'依成交價試算停損 '+number(stop(v))+' 元':'請輸入未超過買價上限的正數';};
+      quote.oninput=change;change();
+      card.append(label,stopText);
+      if(r.routes.C&&r.routes.B)card.append(el('div','若以 C 上限成交，停損 '+number(stop(r.routes.C.cap))+' 元。'));
       list.append(card);
     }
     list.style.cssText='display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))';
-    output.append(el('p','B、C 須等完整分鐘確認，只在下一分鐘有效，兩條件共用同一筆額度。股數仍受成交量限制。未觸發不遞補。'),el('p',(crisis?'危機停損啟用。':'')+'無固定停利價，依策略出場。若除權息、停牌或正式限價與假設不符，停止沿用此試算。'));
+    output.append(el('p','B、C 須等完整分鐘確認，只在下一分鐘有效，兩條件共用同一筆額度。股數仍受成交量限制。未觸發不遞補。'),el('p',(crisis?'危機停損啟用，依成交價下跌 3% 後向下取至有效跳動單位，與成本停損取較高者。':'')+'無固定停利價，依策略出場。若除權息、停牌或正式限價與假設不符，停止沿用此試算。'));
     return;
   }
   const orders = sizingPlan.buy_orders;
