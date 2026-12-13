@@ -24,7 +24,7 @@
     "recovery": false
   },
   "reasons": [
-    "原 Guard B 來源尚未提供 R1 完整盤前候選排名、逐檔資金需求與當日風控授權。"
+    "等待共用收盤資料重算"
   ],
   "execution_ready": false,
   "orders_published": false
