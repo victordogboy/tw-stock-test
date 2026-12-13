@@ -1,8 +1,86 @@
 {
-  "preopen": null,
+  "preopen": {
+    "scope": "prior_close_conditional_preview",
+    "signal_date": "2026-12-11",
+    "trade_date": "2026-12-14",
+    "cash": 3000000,
+    "cash_reserved": 2100000.0,
+    "buy_orders": [],
+    "sell_orders": [],
+    "paper_fills_before_open": [],
+    "execution_ready": false,
+    "candidates": [
+      {
+        "code": "2355",
+        "rank": 1,
+        "method": "BUY_REVERSAL_BC",
+        "max_shares": 8334,
+        "max_order_price": 62.9,
+        "routes": {
+          "C": {
+            "arm": 54.6,
+            "floor": 55.6,
+            "cap": 57.0
+          },
+          "B": {
+            "arm": 60.3,
+            "floor": 61.4,
+            "cap": 62.9
+          }
+        },
+        "budget": 525000.0
+      },
+      {
+        "code": "3691",
+        "rank": 2,
+        "method": "BUY_REVERSAL_A",
+        "max_shares": 2187,
+        "max_order_price": 115.5,
+        "routes": {},
+        "budget": 525000.0
+      },
+      {
+        "code": "3105",
+        "rank": 3,
+        "method": "BUY_REVERSAL_BC",
+        "max_shares": 978,
+        "max_order_price": 536,
+        "routes": {
+          "C": {
+            "arm": 463.0,
+            "floor": 471.0,
+            "cap": 483.5
+          },
+          "B": {
+            "arm": 514,
+            "floor": 523,
+            "cap": 536
+          }
+        },
+        "budget": 525000.0
+      },
+      {
+        "code": "3714",
+        "rank": 4,
+        "method": "BUY_REVERSAL_BC",
+        "max_shares": 7766,
+        "max_order_price": 67.5,
+        "routes": {
+          "C": {
+            "arm": 64.7,
+            "floor": 65.8,
+            "cap": 67.5
+          }
+        },
+        "budget": 525000.0
+      }
+    ],
+    "stop_basis": "confirmed_fill_net_cost_with_crisis_floor",
+    "fixed_take_profit": null
+  },
   "strategy": "GuardB-FixedReserve-R1",
   "mode": "paper",
-  "status": "BLOCKED",
+  "status": "PAPER_CONDITIONAL",
   "signal_date": "2026-12-11",
   "sell_shares": 0,
   "buy_shares": null,
@@ -133,5 +211,6 @@
     "price_basis": "prior_close_standard_band_unconfirmed",
     "execution_ready": false,
     "orders_published": false
-  }
+  },
+  "execution_status": "BLOCKED_PENDING_OFFICIAL_LIMITS_AND_INTRADAY"
 }
