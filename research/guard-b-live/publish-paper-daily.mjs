@@ -1,6 +1,6 @@
 // The paper journal is independent of the original fractional account.
 import fs from 'node:fs';
-import {checkpointDifference} from './checkpoint-difference.mjs';
+import {checkpointDifference,makeCheckpointRevalidation} from './checkpoint-difference.mjs';
 import {settlePaperDay,rollPaperPlan} from '../../public/r1494a/guard-b/paper-daily.mjs';
 import {buildNextSession} from '../../public/r1494a/guard-b/next-session.mjs';
 const dir='public/r1494a/guard-b/',read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
@@ -20,8 +20,20 @@ try{
   const next=buildNextSession(source,c,recovery);
   const books=['OHLC','OLHC'].map(route=>settlePaperDay(prior,route,source.paths.find(x=>x.route===route)?.paper_sessions?.find(x=>x.date===date),source,c));
   const checkpoint={...status,status:'paper_day_reconciled',as_of:date,plan_source_sha256:prior.source_sha256,books};
-  immutable(journal+date+'.json',checkpoint);
-  write(dir+'paper-ledger.json',checkpoint);
+  const journalPath=journal+date+'.json';
+  let ledger=checkpoint;
+  if(fs.existsSync(journalPath)){
+   const priorCheckpoint=read(journalPath);
+   const difference=checkpointDifference(priorCheckpoint,checkpoint);
+   if(difference.classification==='source_hash_only'){
+    const evidence=makeCheckpointRevalidation(priorCheckpoint,checkpoint);
+    const filename=date+'.'+checkpoint.source_sha256+'.revalidation.json';
+    immutable(journal+filename,evidence);
+    ledger={...checkpoint,source_revalidation:{previous_source_sha256:evidence.previous_source_sha256,evidence_file:'paper-journal/'+filename}};
+    console.log('GUARD_B_JOURNAL_SOURCE_REVALIDATED',JSON.stringify({date,filename,...difference}));
+   }else immutable(journalPath,checkpoint);
+  }else immutable(journalPath,checkpoint);
+  write(dir+'paper-ledger.json',ledger);
   const plan=rollPaperPlan(prior,books,source,c,next,shared,recovery);
   immutable(archived+trade+'.json',plan);write(dir+'paper-plan.json',plan);
   result={...status,status:'paper_next_plan_ready',as_of:date};
