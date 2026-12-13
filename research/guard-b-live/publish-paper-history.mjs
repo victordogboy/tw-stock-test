@@ -1,11 +1,13 @@
 import fs from 'node:fs';
+import {verifyCheckpointRevalidation} from './checkpoint-difference.mjs';
 import {buildPaperHistory} from '../../public/r1494a/guard-b/paper-history.mjs';
 const dir='public/r1494a/guard-b/',read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const c=read('public/r1494a/c26/data/forward-status.json');
 const base=read(dir+'paper-seed-integer.json'),seed=read(dir+'paper-plans/2026-12-09.json');
 const journal=dir+'paper-journal/';
 const files=fs.existsSync(journal)?fs.readdirSync(journal).filter(x=>/^\d{4}-\d{2}-\d{2}\.json$/.test(x)).sort():[];
-const out=buildPaperHistory(base,seed,files.map(x=>read(journal+x)),c);
+const links=fs.existsSync(journal)?fs.readdirSync(journal).filter(x=>/^\d{4}-\d{2}-\d{2}\.[0-9a-f]{64}\.revalidation\.json$/.test(x)).sort().map(x=>{const o=read(journal+x);if(x!==o.as_of+'.'+o.current_source_sha256+'.revalidation.json')throw Error('journal source link filename mismatch');return o;}):[];
+const out=buildPaperHistory(base,seed,files.map(x=>read(journal+x)),c,links,verifyCheckpointRevalidation);
 fs.writeFileSync(dir+'paper-history.json.tmp',JSON.stringify(out,null,2)+'\n');
 fs.renameSync(dir+'paper-history.json.tmp',dir+'paper-history.json');
 console.log('Guard B paper history',out.as_of,'market',out.market_as_of,out.models.map(x=>[x.route,x.daily.length,x.orders.length]));
