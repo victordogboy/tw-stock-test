@@ -31,7 +31,7 @@ document.title = 'Guard B 固定預留 R1｜策略監控台';
 document.querySelector('.brand b').textContent = 'Guard B 固定預留 R1';
 hero.querySelector('.eyebrow').textContent = '獨立模擬帳戶';
 hero.querySelector('h1').textContent = 'Guard B 固定預留 R1';
-$('heroDescription').textContent = '盤前確定候選與排名，開盤賣出核對後鎖定各股額度。';
+$('heroDescription').textContent = '以收盤後帳本固定隔日預算與股數上限，當日賣款不回補買單。';
 $('strategy').value = 'GuardB-FixedReserve-R1';
 $('strategy').onchange = event => {
   const url = new URL(location.href);
@@ -40,7 +40,7 @@ $('strategy').onchange = event => {
   location.assign(url);
 };
 section.innerHTML = `<nav aria-label="R1 策略頁面"><button class="active" data-page="plan">盤前策略</button><button data-page="orders">逐筆交易</button><button data-page="ledger">每日帳本</button></nav>
-<section id="plan" class="tab active"><div class="panel"><h2 id="session">盤前策略</h2><p id="readiness" role="status">正在核對資料…</p><label>盤前試算本金（元） <input id="r1Capital" type="number" min="1" step="1" inputmode="numeric" value="3000000"></label><p id="r1Sizing" aria-live="polite"></p><ul id="blockers"></ul><p id="coverage"></p><p id="signal"></p></div><div class="panel"><h2>模擬帳戶</h2><p id="account"></p></div></section>
+<section id="plan" class="tab active"><div class="panel"><h2 id="session">盤前策略</h2><p id="readiness" role="status">正在核對資料…</p><label>盤前試算本金（元） <input id="r1Capital" type="number" min="1" step="1" inputmode="numeric" value="3000000"></label><div id="r1Sizing" aria-live="polite"></div><ul id="blockers"></ul><p id="coverage"></p><p id="signal"></p></div><div class="panel"><h2>模擬帳戶</h2><p id="account"></p></div></section>
 <section id="orders" class="tab"><div class="panel"><h2>R1 模擬逐筆紀錄</h2><p id="paperTrades"></p></div></section>
 <section id="ledger" class="tab"><div class="panel"><h2>R1 模擬帳本</h2><div class="scroll" id="balances"></div></div></section>
 <div class="panel" id="archive" hidden><h2 id="historyTitle"></h2><p>2016/11/21 至 2026/11/20 封存回放。部分成交採用分鐘價格代理與事後凍結事件。</p>
@@ -119,6 +119,39 @@ function updateSizing() {
   }
   localStorage.setItem(capitalKey, String(capital));
   if (!sizingPlan) { output.textContent = '等待已核對的盤前委託。'; return; }
+  if (sizingPlan.scope==='R1_FLAT_REVERSAL_PRIOR_PREVIEW') {
+    const {rows,crisis}=sizingPlan;
+    const positive=v=>Number.isFinite(v)&&v>0;
+    if (!Array.isArray(rows)||!rows.length||rows.length>4||new Set(rows.map(r=>r.code)).size!==rows.length||
+        rows.some((r,i)=>r.rank!==i+1||!positive(r.max_order_price)||!positive(r.stop_loss)||
+        !positive(r.position_limit_per_twd)||!Number.isFinite(r.reserved_weight)||r.reserved_weight<0||r.reserved_weight>.30||
+        !Number.isSafeInteger(r.max_shares)||r.max_shares<0||!['BUY_REVERSAL_A','BUY_REVERSAL_BC'].includes(r.method))||
+        rows.reduce((v,r)=>v+r.reserved_weight,0)>1.000000001) {
+      output.textContent='條件清單驗證失敗，請重新讀取。';return;
+    }
+    const budget=rows.reduce((v,r)=>v+capital*r.reserved_weight,0);
+    output.replaceChildren(el('h3','反彈條件試算 · 依前收推估'),el('p','本金 '+number(capital)+' 元　預留 '+number(budget)+' 元　剩餘 '+number(capital-budget)+' 元'));
+    const list=el('div','');
+    list.className='r1rows'; output.append(list);
+    for(const r of rows) {
+      const n=Math.min(Math.floor(capital*r.position_limit_per_twd+1e-9),Math.floor(capital*r.reserved_weight/(r.max_order_price*1.0014275)),r.liquidity_cap??Infinity);
+      if(capital===sizingPlan.initial_capital&&n!==r.max_shares){output.textContent='股數上限不符，暫停顯示。';return;}
+      const card=el('article','');
+      card.style.cssText='border:1px solid #aacbc1;border-radius:12px;padding:14px;min-width:0;background:#f5faf8;color:#123e33;line-height:1.65';
+      card.append(el('strong',r.rank+'　'+symbol(r.code)+'　最多 '+number(n)+' 股'),el('div','預留 '+number(capital*r.reserved_weight)+' 元'));
+      if(r.method==='BUY_REVERSAL_A')card.append(el('div','開盤與 09:01 觀察價均須 ≤ '+number(r.max_order_price)+' 元，僅下一分鐘有效。'));
+      else {
+        const {B,C}=r.routes;
+        card.append(el('div','C　先跌至 '+number(C.arm)+'，後續分鐘收復 '+number(C.floor)+'，上限 '+number(C.cap)));
+        if(B)card.append(el('div','B　延續前期訊號，收復 '+number(B.floor)+'，上限 '+number(B.cap)));
+      }
+      card.append(el('div','停損參考 '+number(r.stop_loss)+' 元 · 成交後重算'));
+      list.append(card);
+    }
+    list.style.cssText='display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))';
+    output.append(el('p','B、C 須等完整分鐘確認，只在下一分鐘有效，兩條件共用同一筆額度。股數仍受成交量限制。未觸發不遞補。'),el('p',(crisis?'危機停損啟用。':'')+'無固定停利價，依策略出場。若除權息、停牌或正式限價與假設不符，停止沿用此試算。'));
+    return;
+  }
   const orders = sizingPlan.buy_orders;
   if (!Array.isArray(orders)) { output.textContent = '缺少已核對的買入清單。'; return; }
   if (!orders.length) {
@@ -163,16 +196,22 @@ async function refresh() {
       $('paperTrades').textContent = report.trade_date+' 盤前模擬委託 0 筆，盤前成交 0 筆。';
     }
     sizingPlan = report.preopen ?? (report.status === 'PAPER_FLAT' ? {buy_orders:[]} : null);
+    if(report.conditional) {
+      const p=report.conditional;
+      if(!report.coverage_verified||!report.source_matched||p.scope!=='R1_FLAT_REVERSAL_PRIOR_PREVIEW'||p.rank_checked!==true||p.signal_date!==report.signal_date||p.trade_date!==report.trade_date||p.execution_ready!==false||p.orders_published!==false||p.initial_capital!==opening.cash||closed?.date!==report.signal_date||closed.positions.length||closed.cash!==opening.cash)throw Error('條件試算與行情或帳本不同步');
+      sizingPlan=p;
+      $('readiness').textContent='R1 空手，賣出 0 股。核心與恢復未啟動，反彈排名已核對。下列為盤前條件試算，尚未發單。';
+    }
     updateSizing();
     $('blockers').replaceChildren(...report.reasons.map(r=>el('li',r)));
     $('coverage').textContent = '共用 FinMind 行情日期 '+report.signal_date+'，有效 '+(report.price_valid??'待核對')+'／'+report.universe_count+' 檔。';
     const obs = report.source_observations;
-    if (obs) $('signal').textContent = '原 Guard B 訊號：核心新買 '+obs.core_buy.length+' 檔，核心續抱 '+(obs.core_hold.map(symbol).join('、')||'0 檔')+'。反彈篩選'+(obs.reversal_screen===null?'待核對':obs.reversal_screen?'已觸發':'未觸發')+'，恢復訊號'+(obs.recovery?'已觸發':'未觸發')+'。';
+    if (obs && !report.conditional) $('signal').textContent = '原 Guard B 訊號（非 R1 持股）　核心新買 '+obs.core_buy.length+' 檔，核心續抱 '+(obs.core_hold.map(symbol).join('、')||'0 檔')+'。反彈篩選'+(obs.reversal_screen===null?'待核對':obs.reversal_screen?'已觸發':'未觸發')+'，恢復訊號'+(obs.recovery?'已觸發':'未觸發')+'。';
     const executions = await json('execution-journal.json');
     for (const day of executions) $('paperTrades').append(el('p',day.date+' 全日已發模擬委託 '+(day.buy_orders.length+day.sell_orders.length)+' 筆，成交 '+day.fills.length+' 筆。'+day.reason));
     drawHistory();
   } catch (err) {
-    $('readiness').textContent = '暫停產生模擬委託。'+err.message;
+    sizingPlan=null;updateSizing(); $('readiness').textContent = '暫停產生模擬委託。'+err.message;
   } finally { $('refresh').disabled = false; }
 }
 $('refresh').onclick = refresh;
