@@ -1,6 +1,6 @@
 {
-  "checked_at": "2026-12-13T04:44:12.410Z",
-  "commit": "ba383b784af5d25b7c9b8d722e8858a807467f93",
+  "checked_at": "2026-12-13T12:16:33.153Z",
+  "commit": "b1f12b7f2ca448a7ccf98b117eae1044737d415e",
   "production_url": "https://tw-stock-api.victordogboy.workers.dev/r1494a/",
   "deployed": true,
   "rules_http": 200,
@@ -108,7 +108,7 @@
   "after_http": 200,
   "after_date": "2026-12-11",
   "after_market_date": "2026-12-11",
-  "after_checked_through": "2026-12-12",
+  "after_checked_through": "2026-12-13",
   "after_sync_status": "current",
   "after_progress": "FC23 已更新至最新完整交易日",
   "after_error": null
