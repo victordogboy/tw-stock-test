@@ -212,6 +212,22 @@ function stockCardKey(label){
 
 // Compact display uses structured price observations, never treats a touch as a fill.
 const compactRoutes=new Map();
+function compactActionParts(trigger,held,buy,sell){
+ const exit=[],entry=[];
+ const noBuy=/^(?:0(?:\s*股)?$|—$|無已發布)/.test(buy);
+ for(const raw of String(trigger).split(/[\n；]/)){
+  const t=raw.trim();if(!t)continue;
+  if(/^(?:原始加碼：|原始加碼分支)/.test(t)){
+   if(/未啟用/.test(t))continue;
+   entry.push('加碼：開盤後計算');continue;
+  }
+  if(/^(?:復倉未成立|無待復倉|復倉不成立|目前無待復倉|無配置加碼|無固定停利|先核對|須依|內層|原始內層|非已發布|實際股數)/.test(t))continue;
+  if(/^(?:復倉|突破|回踩|開盤買入|收盤買入|尾盤買入|條件買入|開盤條件加碼|加碼|BUY_)/.test(t)){entry.push(t);continue;}
+  if(/^(?:來源續抱|核心來源續抱|基礎停損|基礎觀察價|≤|開盤可成交則|收盤可成交則|限價|到期|開盤條件減碼|警戒減碼|核心完整風控|恢復策略風控)/.test(t)){exit.push(t);continue;}
+  if(!held&&!noBuy&&/候選|觸發/.test(t))entry.push(t);
+ }
+ return {exit,buy:entry};
+}
 function compactRouteState(condition,live,opening){
  if(condition.prior_filter_passed===false)return ['off','不合格'];
  if(condition.route==='A_open'||condition.route==='A61_daily'){
@@ -330,13 +346,14 @@ function installStockCards(){
      card.append(node('div','持 '+(holding||'—')+'股｜成本 '+clean(a[1]).replace(/\n/g,'／')+'｜損益 '+(pnl||'—'),'stock-meta'));
     }
     const actions=node('div',null,'stock-actions'),trigger=clean(a[4]),sell=clean(a[5]),buy=clean(a[3]);
-    const exitLines=lines(trigger).filter(l=>/停損|退出|賣|減碼|風控|觀察價|續抱/.test(l));
-    const buyLines=lines(trigger).filter(l=>/買入|復倉|加碼|突破|回踩|額度/.test(l));
+    const parts=compactActionParts(a[4],hasHolding,buy,sell);
+    const exitLines=x.tr.dataset.compactExit!==undefined?lines(x.tr.dataset.compactExit):parts.exit;
+    const buyLines=x.tr.dataset.compactBuy!==undefined?lines(x.tr.dataset.compactBuy):parts.buy;
     const observed=!expired&&x.tr.dataset.compactHit==='1';
     const sellObserved=observed&&x.tr.dataset.compactSide==='SELL',buyObserved=observed&&x.tr.dataset.compactSide==='BUY';
     const noSell=/^(?:0|—|未發布|無已發布)/.test(sell),noBuy=/^(?:0|—|無已發布)/.test(buy);
-    actions.append(actionBox('退出',([...(exitLines.length?exitLines:hasHolding?[trigger]:[]),!noSell?sell:''].filter(Boolean).join('\n')||'—'),sellObserved?['hit','價位符合']:expired?['off','過期']:noSell&&!exitLines.length?['off','無']:['unknown','待核']));
-    actions.append(actionBox('買入',([...(buyLines.length?buyLines:!hasHolding?[trigger]:[]),!noBuy?buy:''].filter(Boolean).join('\n')||'—'),buyObserved?['hit','價位符合']:expired?['off','過期']:noBuy&&!buyLines.length?['off','無']:['unknown','待核']));
+    actions.append(actionBox('退出',([...exitLines,!noSell?sell:''].filter(Boolean).join('\n')||'—'),sellObserved?['hit','價位符合']:expired?['off','過期']:noSell&&!exitLines.length?['off','無']:['unknown','待核']));
+    actions.append(actionBox('買入',([...buyLines,!noBuy?buy:''].filter(Boolean).join('\n')||'—'),buyObserved?['hit','價位符合']:expired?['off','過期']:noBuy&&!buyLines.length?['off','無']:['unknown','待核']));
     card.append(actions);
    }
    if(!ordinary.length)for(const x of originals){
@@ -365,7 +382,7 @@ function installStockCards(){
   root.replaceChildren(fragment);
  };
  const observer=new MutationObserver(render);
- for(const s of tables)observer.observe(s.table,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-compact-hit','data-compact-side']});
+ for(const s of tables)observer.observe(s.table,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-compact-hit','data-compact-side','data-compact-exit','data-compact-buy']});
  for(const id of ['guardActionTitle','guardActionStatus','guardVerifiedPlanTitle'])observer.observe(el(id),{subtree:true,childList:true,characterData:true});
  render();
 }
@@ -815,7 +832,18 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
  auditTable('guardActionTable',detailHeaders,detailRows);
  for(const [i,row] of [...el('guardQuickTable').tBodies[0].rows].entries()){
   for(const [j,cell] of [...row.cells].entries())cell.dataset.label=headers[j];
-  if(s.rows[i])row.cells[2].classList.add(s.rows[i].net_pnl>=0?'guardGain':'guardLoss');
+  if(s.rows[i]){
+   const h=s.rows[i],a=allocation(h),r=restore(h),top=topupText(h),cr=confirmedCore(h),rec=confirmedRecovery(h),exit=scheduledExit(h);
+   const out=exit?[exitText(h)]:rec?[rec.action==='SELL_OPEN_IF_TRADABLE'?'開盤退出（'+(rec.open_reason==='market_failure'?'市場失敗':rec.open_reason||'風控')+'）':'≤ '+fmt(h.base_stop_reference)+' 停損',rec.close_exit_due?'到期收盤退出':'']:cr?['續抱','基礎停損 '+fmt(h.base_stop_reference)+'（觀察）','進階風控待開盤']:['基礎觀察價 '+fmt(h.base_stop_reference),'退出待核'];
+   if(a?.action==='SELL')out.push(allocationText(h));
+   const ins=[];
+   if(a?.action==='BUY')ins.push(allocationText(h));
+   if(r)ins.push(entryCondition(r));
+   if(!a&&!r&&top.startsWith('原始加碼：'))ins.push('開盤後計算加碼','價位／股數待核');
+   row.dataset.compactExit=out.filter(Boolean).join('\n');
+   row.dataset.compactBuy=ins.join('\n');
+   row.cells[2].classList.add(h.net_pnl>=0?'guardGain':'guardLoss');
+  }
  }
  el('guardActionTitle').textContent=s.trade+(accountOK?'｜整數股條件模型計畫（開盤待撮合）':'｜盤前持股已核對・交易計畫受阻');
  el('guardActionStatus').textContent=accountOK?'獨立整數股模型｜依最近帳本持股及明確來源訊號；虛擬風險池調整不產生加碼。非券商委託；完整盤中接續尚未驗收。':partialOnly?'最新帳本已核對｜原反彈／加碼分支未完整驗證；下表僅為持股及條件風控觀察，非完整交易計畫。':'部分資料可用｜外層配置與成交帳本尚未一致，正式買賣股數未發布。';
@@ -868,6 +896,7 @@ function renderBlockedSnapshot(s,p,gen,risk=null,paper=null){
     const i=s.rows.findIndex(h=>h.code===x.code),row=el('guardQuickTable').tBodies[0]?.rows[i],detail=el('guardActionTable').tBodies[0]?.rows[i];
     if(!row||!detail)continue;
     const b=bars.get(x.code),hit=b&&!b.stale?summarizeSession(b.bars,s.trade,x.code,'SELL_STOP',x.level):null;row.dataset.compactHit=String(Number(hit?.state==='hit'&&!hit.incomplete&&!x.opening_locked&&!x.level_at_or_below_limit));row.dataset.compactSide='SELL';
+    row.dataset.compactExit=[allocation(s.rows[i])?.action==='SELL'?allocationText(s.rows[i]):'',exitText(s.rows[i]),'≤ '+fmt(x.level)+' '+names[x.kind]+'（初始觀察）'].filter(Boolean).join('\n');
     row.cells[4].textContent=[allocationText(s.rows[i]),exitText(s.rows[i]),'≤ '+fmt(x.level)+' '+names[x.kind]+'（初始觀察）',topupText(s.rows[i])].filter(Boolean).join('\n');
     row.cells[5].textContent=scheduledExit(s.rows[i])?sell(s.rows[i])+'；初始風控約 '+cashfmt(x.illustrative_shares)+' 股':'約 '+cashfmt(x.illustrative_shares)+' 股（條件試算，非委託）';
     row.cells[6].textContent=state(s.rows[i])+(x.opening_locked?'｜開盤跌停，成交不能確認':'｜後續風控須依成交重算');
@@ -1107,7 +1136,7 @@ async function guardActionBook(){
     const tr=el('guardActionTable').tBodies[0]?.rows[i];if(!tr)continue;
     const hit=summarizeSession(barsByCode.get(x.code).bars,p.trade_date,x.code,'SELL_STOP',x.level);
     const quick=el('guardQuickTable').tBodies[0]?.rows[i];
-     if(quick){quick.dataset.compactHit=String(Number(hit.state==='hit'&&!hit.incomplete&&!x.opening_locked&&!x.level_at_or_below_limit&&barsByCode.get(x.code)?.stale===false));quick.dataset.compactSide='SELL';quick.cells[4].textContent='≤ '+fmt(x.level)+' '+names[x.kind]+'（初始）'+(x.fraction<1?'\n後續停損須重算':'');quick.cells[5].textContent='約 '+cashfmt(x.illustrative_shares)+' 股';quick.cells[6].textContent=(hit.state==='hit'?'已觀察觸價，成交待核':hit.state==='not_seen'?'尚未觀察觸價':'等待有效分K')+(x.opening_locked?'\n開盤跌停，不能確認賣出':x.level_at_or_below_limit?'\n門檻不高於跌停價':'')+'\n非正式委託';}
+     if(quick){quick.dataset.compactExit='≤ '+fmt(x.level)+' '+names[x.kind]+'（初始）'+(x.fraction<1?'\n後續停損須重算':'');quick.dataset.compactHit=String(Number(hit.state==='hit'&&!hit.incomplete&&!x.opening_locked&&!x.level_at_or_below_limit&&barsByCode.get(x.code)?.stale===false));quick.dataset.compactSide='SELL';quick.cells[4].textContent='≤ '+fmt(x.level)+' '+names[x.kind]+'（初始）'+(x.fraction<1?'\n後續停損須重算':'');quick.cells[5].textContent='約 '+cashfmt(x.illustrative_shares)+' 股';quick.cells[6].textContent=(hit.state==='hit'?'已觀察觸價，成交待核':hit.state==='not_seen'?'尚未觀察觸價':'等待有效分K')+(x.opening_locked?'\n開盤跌停，不能確認賣出':x.level_at_or_below_limit?'\n門檻不高於跌停價':'')+'\n非正式委託';}
      tr.cells[6].textContent=views[i].row[6]+'\n開盤初始 '+names[x.kind]+' '+fmt(x.level)+' 元｜'+Math.round(x.fraction*100)+'%（約 '+x.illustrative_shares+' 股）'+(x.opening_locked?'｜開盤跌停，不能確認賣出':'')+(x.level_at_or_below_limit?'｜門檻不高於跌停價':'');
     tr.cells[1].textContent=views[i].row[1]+'\n初始風控觀察：'+(hit.state==='hit'?(hit.incomplete?'分K不完整，曾觀察到觸價':'於 '+hit.minute.slice(0,5)+' 觀察觸價')+'；後續股數與成交須重播':hit.state==='not_seen'?'已取得開盤門檻，尚未觀察到觸價':'等待有效分K')+'。非目前委託、非成交。';
    }
