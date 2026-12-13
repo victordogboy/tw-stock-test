@@ -83,7 +83,7 @@ def status(coverage, source, opening, account_current, before_open):
             "recovery": source["recovery_signal"]["accepted"],
         }
     preopen = None
-    if (before_open and complete and matches and flat and opening["effective_trade_date"] <= trade
+    if (idle and before_open and complete and matches and flat and opening["effective_trade_date"] <= trade
             and source.get("no_new_entry_signal") is True
             and source.get("original_reversal_watch") is False and observed
             and not observed["core_buy"] and observed["reversal_screen"] is False
@@ -136,6 +136,10 @@ def record_closed_sessions(coverage, opening, out):
 def publish():
     opening = read(OUT / "opening.json")
     coverage = read(ROOT / "c26/data/forward-status.json")
+    if (OUT / 'ledger.json').exists():
+        old=read(OUT / 'ledger.json')
+        if old['opening']!=opening or old['strategy']!=VERSION or old['mode']!='paper':
+            raise ValueError('R1 ledger identity changed')
     record_closed_sessions(coverage, opening, OUT)
     signal, trade = coverage["full_market_last_verified"], coverage["next_exchange_trade_date"]
     closed = read(OUT / "ledger.json")["daily"]
@@ -147,8 +151,25 @@ def publish():
     if previous and previous["trade_date"] == trade and previous["status"] == "PAPER_FLAT" and not before_open:
         return
     report = status(coverage, read(ROOT / "guard-b/next-session.json"), opening, bool(current), before_open)
-    if previous and previous["trade_date"] == trade and not before_open and previous.get("preopen"):
-        report["preopen"] = previous["preopen"]
+    if previous and previous["trade_date"] == trade and not before_open:
+        return
+    if (before_open and report["coverage_verified"] and report["source_matched"] and current
+            and not opening['positions'] and not opening['pending_exits'] and report['status']=='BLOCKED'
+            and report['source_observations']['reversal_screen'] is True):
+        from prior import prior_report
+        try:
+            report['conditional']=prior_report(coverage,read(ROOT/'guard-b/next-session.json'),opening,closed,
+                read(ROOT/'c31/forward.json'),read(ROOT/'c30/verified-forward.json'),previous,
+                ROOT.parents[1]/'.c26-private/forward-eod.json.gz')
+            report['reasons']=['已按前收試算。次日正式參考價、可交易性與盤中條件仍須核對，未發出模擬委託。']
+        except Exception as exc:
+            msg=str(exc) if isinstance(exc,ValueError) and str(exc) in {
+                '來源日期不一致','交易日曆缺漏','帳本並非連續空手','基準未核對','缺少廣度','核心閘門開啟，需獨立核心帳本',
+                '恢復訊號需另行分配','反彈條件不齊','加權日期缺漏','無大盤警訊','等待共用收盤資料重算',
+                '行情版本不同','獨立排名或交易日不一致','重跑不一致'} else '前收計算未通過 '+type(exc).__name__
+            report['reasons']=[msg]
+            print('R1 prior plan blocked',msg)
+
     journal = OUT / "sessions"
     journal.mkdir(exist_ok=True)
     payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
