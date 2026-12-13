@@ -1,5 +1,6 @@
 // The paper journal is independent of the original fractional account.
 import fs from 'node:fs';
+import {checkpointDifference} from './checkpoint-difference.mjs';
 import {settlePaperDay,rollPaperPlan} from '../../public/r1494a/guard-b/paper-daily.mjs';
 import {buildNextSession} from '../../public/r1494a/guard-b/next-session.mjs';
 const dir='public/r1494a/guard-b/',read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
@@ -7,7 +8,7 @@ const c=read('public/r1494a/c26/data/forward-status.json'),date=c.full_market_la
 const archived=dir+'paper-plans/',journal=dir+'paper-journal/';
 fs.mkdirSync(archived,{recursive:true});fs.mkdirSync(journal,{recursive:true});
 const write=(p,o)=>{fs.writeFileSync(p+'.tmp',JSON.stringify(o,null,2)+'\n');fs.renameSync(p+'.tmp',p);};
-const immutable=(p,o)=>{const bytes=JSON.stringify(o,null,2)+'\n';if(fs.existsSync(p)){if(fs.readFileSync(p,'utf8')!==bytes)throw Error('immutable checkpoint changed '+p);return;}fs.writeFileSync(p,bytes,{flag:'wx'});};
+const immutable=(p,o)=>{const bytes=JSON.stringify(o,null,2)+'\n';if(fs.existsSync(p)){if(fs.readFileSync(p,'utf8')!==bytes){const previous=read(p);const evidence=checkpointDifference(previous,o);console.error('GUARD_B_IMMUTABLE_CONFLICT',JSON.stringify({path:p,...evidence}));throw Error('immutable checkpoint changed '+p+'; '+evidence.classification+'; differences: '+evidence.paths.join(', '));}return;}fs.writeFileSync(p,bytes,{flag:'wx'});};
 const status={schema:1,scope:'independent_integer_paper_continuation',signal_date:date,trade_date:trade,source_sha256:c.sha256_gzip,execution_ready:false,orders_published:false};
 let result;
 try{
