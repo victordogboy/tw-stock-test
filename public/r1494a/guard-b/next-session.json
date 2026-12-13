@@ -5,7 +5,7 @@
   "status": "conditional_plan_ready",
   "signal_date": "2026-12-11",
   "trade_date": "2026-12-14",
-  "source_sha256": "03c4219b633b37d7f1e9481b8114b487e3134f4bddc499eb03733eb2202b2f8a",
+  "source_sha256": "bd782535197c50cb903f8a05326cb0211a23061936109e9d0c51d16601307323",
   "original_checkpoint_parity": true,
   "minute_stock_days": 69,
   "price_limit_pairs": 195,
@@ -76,8 +76,8 @@
       "side_first": -1,
       "session_index": 1440,
       "occupied_slots": 2,
-      "cash": 14.815940033869776,
-      "previous_nav": 20.749626267153186,
+      "cash": 14.815940033869806,
+      "previous_nav": 20.74962626715323,
       "side_budget": 0.55,
       "standing_blocked": false
     },
@@ -86,7 +86,584 @@
     "intraday_screen": true,
     "exact_entry_verified": false,
     "requires_session_market_data": true,
-    "reason": "diagnostic_only_not_a_fill"
+    "reason": "diagnostic_only_not_a_fill",
+    "original_runtime_watchlist": {
+      "schema": 1,
+      "scope": "original_runtime_watchlist",
+      "execution_ready": false,
+      "orders_published": false,
+      "requires_session_market_data": true,
+      "status": "source_watchlist_captured",
+      "signal_date": "2026-12-11",
+      "trade_date": "2026-12-14",
+      "prior_price_verified": true,
+      "slots": 4,
+      "prior_held_codes": [
+        "1476",
+        "2412"
+      ],
+      "daily_model": "A_atr",
+      "daily_mode": "hybrid",
+      "daily_open_cap": 0.03,
+      "intraday_model": "mix",
+      "intraday_mode": "merge",
+      "a65_model": "liquidity_quality",
+      "a65_path": "daily",
+      "minimum_episode_age": 0,
+      "current_episode_age": 0,
+      "old_open_preselected": true,
+      "original_rank": [
+        "2355",
+        "3691",
+        "3105",
+        "3714"
+      ],
+      "daily_rank": [
+        "2357"
+      ],
+      "intraday_rank": [
+        "5904",
+        "1101",
+        "2890",
+        "2357"
+      ],
+      "candidates": [
+        {
+          "code": "2355",
+          "prior_mark": 60.099998474121094,
+          "already_held": false,
+          "original_rank": 1,
+          "daily_rank": null,
+          "intraday_rank": null,
+          "original_price_observations": [
+            {
+              "route": "A55_C",
+              "arm_price": 55.5,
+              "reclaim_price": 56.5,
+              "price_cap": 57.9
+            },
+            {
+              "route": "A55_B",
+              "reclaim_price": 61.2,
+              "price_cap": 63.1
+            }
+          ]
+        },
+        {
+          "code": "3691",
+          "prior_mark": 112.5,
+          "already_held": false,
+          "original_rank": 2,
+          "daily_rank": null,
+          "intraday_rank": null,
+          "original_price_observations": [
+            {
+              "route": "A_open",
+              "price_cap": 115.5,
+              "eligibility": "prior_rebound_ge_1pct; source_first_eligible_order_only",
+              "previous_volume_date": "2026-12-11",
+              "previous_volume": 2187103,
+              "original_previous_volume_share_cap": 2187,
+              "original_inner_pre_resize_share_cap": 2187,
+              "source_capital_basis_twd": 62248878.801459685
+            },
+            {
+              "route": "A55_C",
+              "arm_price": 104,
+              "reclaim_price": 106,
+              "price_cap": 108.5
+            }
+          ]
+        },
+        {
+          "code": "3105",
+          "prior_mark": 509,
+          "already_held": false,
+          "original_rank": 3,
+          "daily_rank": null,
+          "intraday_rank": null,
+          "original_price_observations": [
+            {
+              "route": "A55_C",
+              "arm_price": 470.5,
+              "reclaim_price": 478.5,
+              "price_cap": 491
+            },
+            {
+              "route": "A55_B",
+              "reclaim_price": 522,
+              "price_cap": 538
+            }
+          ]
+        },
+        {
+          "code": "3714",
+          "prior_mark": 71.0999984741211,
+          "already_held": false,
+          "original_rank": 4,
+          "daily_rank": null,
+          "intraday_rank": null,
+          "original_price_observations": [
+            {
+              "route": "A55_C",
+              "arm_price": 65.7,
+              "reclaim_price": 66.9,
+              "price_cap": 68.6
+            }
+          ]
+        },
+        {
+          "code": "2357",
+          "prior_mark": 750,
+          "already_held": false,
+          "original_rank": null,
+          "daily_rank": 1,
+          "intraday_rank": 4,
+          "original_price_observations": [
+            {
+              "route": "A61_C",
+              "arm_price": 684,
+              "reclaim_price": 692,
+              "price_cap": 714
+            }
+          ]
+        },
+        {
+          "code": "5904",
+          "prior_mark": 67.5,
+          "already_held": false,
+          "original_rank": null,
+          "daily_rank": null,
+          "intraday_rank": 1,
+          "original_price_observations": [
+            {
+              "route": "A61_C",
+              "arm_price": 61.5,
+              "reclaim_price": 62.3,
+              "price_cap": 64.2
+            }
+          ]
+        },
+        {
+          "code": "1101",
+          "prior_mark": 23.5,
+          "already_held": false,
+          "original_rank": null,
+          "daily_rank": null,
+          "intraday_rank": 2,
+          "original_price_observations": [
+            {
+              "route": "A61_C",
+              "arm_price": 21.4,
+              "reclaim_price": 21.7,
+              "price_cap": 22.35
+            }
+          ]
+        },
+        {
+          "code": "2890",
+          "prior_mark": 36.150001525878906,
+          "already_held": false,
+          "original_rank": null,
+          "daily_rank": null,
+          "intraday_rank": 3,
+          "original_price_observations": [
+            {
+              "route": "A61_C",
+              "arm_price": 32.95,
+              "reclaim_price": 33.35,
+              "price_cap": 34.4
+            }
+          ]
+        }
+      ],
+      "original_sizing_inputs": {
+        "status": "prior_open_budget_captured",
+        "signal_date": "2026-12-11",
+        "trade_date": "2026-12-14",
+        "prior_nav": 20.74962626715323,
+        "prior_cash": 14.815940033869806,
+        "tranche_fraction": 0.55,
+        "tranche_slots": 4,
+        "opening_slots": 4,
+        "opening_fraction": 1,
+        "buy_fee": 0.0014275,
+        "opening_budget_fraction": 0.04,
+        "opening_per_slot_fraction": 0.01,
+        "nominal_intraday_per_slot_fraction": 0.1375,
+        "minimum_ticket_fraction": 0,
+        "a65_risk_exponent": 0,
+        "prior_crisis_active": true,
+        "prior_crisis_cap": 0.04,
+        "prior_crisis_old": 0,
+        "prior_crisis_new": 0,
+        "prior_standing_blocked": false,
+        "intraday_liquidity_rule": {
+          "window_completed_bars": 3,
+          "missing_bar_volume_lots": 0,
+          "volume_unit": "lots",
+          "shares_per_lot": 1000,
+          "B_fraction": 0.025,
+          "C_fraction": 0.05,
+          "execution_price": "next_minute_open",
+          "same_day_actual_state_required": true
+        },
+        "source_capital_basis_twd": 62248878.801459685,
+        "requires_session_market_data": true,
+        "execution_ready": false,
+        "orders_published": false,
+        "original_outer_quantity_verified": false
+      },
+      "exact_entry_verified": false,
+      "quantity_verified": false
+    },
+    "compiled_runtime_contract": {
+      "schema": 1,
+      "scope": "actual_compiled_kernel_diagnostic",
+      "execution_ready": false,
+      "orders_published": false,
+      "rule_verified": false,
+      "functions": {
+        "A32_PICK": {
+          "global_names": [
+            "CFG",
+            "ages",
+            "get",
+            "orig_intra",
+            "resize"
+          ],
+          "local_names": [
+            "blocked",
+            "budget",
+            "d",
+            "gate",
+            "hold",
+            "model",
+            "nav_twd"
+          ],
+          "referenced_fields": [
+            "t"
+          ],
+          "comparisons": [
+            "<"
+          ]
+        },
+        "A51_PICK": {
+          "global_names": [
+            "CFG",
+            "ages",
+            "get",
+            "orig_open",
+            "resize"
+          ],
+          "local_names": [
+            "blocked",
+            "budget",
+            "d",
+            "hold",
+            "nav_twd"
+          ],
+          "referenced_fields": [
+            "t"
+          ],
+          "comparisons": [
+            "<"
+          ]
+        },
+        "A68_LIMIT": {
+          "global_names": [
+            "CFG",
+            "clip",
+            "corr",
+            "flatnonzero",
+            "float",
+            "h",
+            "isfinite",
+            "max",
+            "min",
+            "nan",
+            "np",
+            "orig_limit"
+          ],
+          "local_names": [
+            "_",
+            "blend",
+            "cap",
+            "cluster",
+            "co",
+            "co2",
+            "exposure",
+            "inc",
+            "j",
+            "k",
+            "mode",
+            "nav",
+            "px",
+            "qty",
+            "side",
+            "sig",
+            "soft",
+            "spend",
+            "thr",
+            "unknown",
+            "values",
+            "vol",
+            "w",
+            "weights",
+            "win"
+          ],
+          "referenced_fields": [],
+          "comparisons": [
+            "==",
+            ">",
+            ">="
+          ]
+        },
+        "EV_CORR_ALLOW": {
+          "global_names": [
+            "_C26_PRICES",
+            "_C26_RET",
+            "append",
+            "astype",
+            "dot",
+            "float",
+            "int",
+            "isfinite",
+            "len",
+            "linalg",
+            "list",
+            "max",
+            "mean",
+            "norm",
+            "np",
+            "sc",
+            "sum"
+          ],
+          "local_names": [
+            ".0",
+            "a",
+            "b",
+            "co",
+            "den",
+            "entrants",
+            "good",
+            "j",
+            "k",
+            "kept",
+            "period",
+            "prev_nav",
+            "qty",
+            "sig",
+            "sim",
+            "stay",
+            "w",
+            "weight",
+            "x",
+            "y"
+          ],
+          "referenced_fields": [],
+          "comparisons": [
+            "!=",
+            "<",
+            "<=",
+            ">",
+            ">="
+          ]
+        }
+      },
+      "kernel_has_reversal_calls": {
+        "A32_PICK": true,
+        "A51_PICK": true,
+        "A32_DATA": true
+      },
+      "status": "compiled_helpers_captured",
+      "topup_prefix": {
+        "status": "observations_captured",
+        "signal_date": "2026-12-11",
+        "trade_date": "2026-12-14",
+        "a64_order": "size",
+        "held": [
+          {
+            "code": "1476",
+            "rank": 4,
+            "held_sessions": 8,
+            "prior_weight": 0.16225282593195017,
+            "source_exit_pending": false,
+            "finite_candidate_score": true
+          },
+          {
+            "code": "2412",
+            "rank": 5,
+            "held_sessions": 1,
+            "prior_weight": 0.12371310699072996,
+            "source_exit_pending": false,
+            "finite_candidate_score": true
+          }
+        ],
+        "fc09_enabled": true,
+        "a64_scope": "off",
+        "a64_rank": 12,
+        "a64_small": 0.02,
+        "a64_corr": false,
+        "a67_enabled": true,
+        "minimum_topup_nav": 0.016,
+        "exact_preorder_capture": false,
+        "execution_ready": false,
+        "orders_published": false
+      }
+    },
+    "pending_rank_evidence": {
+      "schema": 1,
+      "signal_date": "2026-12-11",
+      "trade_date": "2026-12-14",
+      "execution_ready": false,
+      "orders_published": false,
+      "rule_verified": false,
+      "scope": "pending_reversal_rank_object",
+      "rank_shape": {
+        "type": "dict",
+        "length": 3,
+        "key_types": [
+          "str"
+        ],
+        "value_samples": [
+          {
+            "type": "int64"
+          },
+          {
+            "type": "str"
+          },
+          {
+            "type": "ndarray",
+            "length": 233,
+            "samples": [
+              {
+                "type": "float64"
+              },
+              {
+                "type": "float64"
+              },
+              {
+                "type": "float64"
+              }
+            ]
+          }
+        ]
+      },
+      "candidate_codes": [],
+      "status": "rank_schema_unverified",
+      "mapping_fields": [
+        {
+          "field": "t",
+          "shape": {
+            "type": "int64"
+          },
+          "integer_value": 1440
+        },
+        {
+          "field": "date",
+          "shape": {
+            "type": "str"
+          },
+          "date_value": "2026-12-14",
+          "matches_signal_date": false
+        },
+        {
+          "field": "prev",
+          "shape": {
+            "type": "ndarray",
+            "length": 233,
+            "samples": [
+              {
+                "type": "float64"
+              },
+              {
+                "type": "float64"
+              },
+              {
+                "type": "float64"
+              }
+            ]
+          },
+          "universe_aligned": true,
+          "finite_count": 233
+        }
+      ],
+      "symbol_count": 233,
+      "prev_comparison": {
+        "signal_index": 2175,
+        "pending_index": 1440,
+        "signal_date": "2026-12-11",
+        "pending_date": "2026-12-14",
+        "comparisons": {
+          "signal_mark": {
+            "compared": 233,
+            "total": 233,
+            "identical_finite_mask": true,
+            "max_abs_error": 0,
+            "all_close": true
+          },
+          "signal_close": {
+            "compared": 233,
+            "total": 233,
+            "identical_finite_mask": true,
+            "max_abs_error": 0.000003051757815342171,
+            "all_close": false
+          },
+          "previous_mark": {
+            "compared": 233,
+            "total": 233,
+            "identical_finite_mask": true,
+            "max_abs_error": 0,
+            "all_close": true
+          }
+        }
+      },
+      "prev_matches_prior_row": true,
+      "ranking_semantics_verified": false,
+      "prior_day_feature_provenance_verified": false,
+      "runtime_rank_comparison": {
+        "signal_date": "2026-12-11",
+        "trade_date": "2026-12-14",
+        "status": "runtime_rank_not_verified",
+        "candidate_codes": [],
+        "derived_count": 4,
+        "runtime_rank_contexts": 0,
+        "runtime_rank_exact_match": false,
+        "execution_ready": false,
+        "orders_published": false
+      }
+    },
+    "locked_rank_contract": {
+      "schema": 1,
+      "source_sha256": "741862f102438f8f10fcf40cf2f9b47edb8fece004e0175ae3f1be7e94bd4ad5",
+      "execution_ready": false,
+      "orders_published": false,
+      "rule_verified": false,
+      "status": "rank_consumers_not_found",
+      "source_sha_verified": true,
+      "scopes": [],
+      "topup_loops": [
+        {
+          "line": 378,
+          "iterator_names": [
+            "j",
+            "np",
+            "price_open",
+            "qty",
+            "sorted"
+          ],
+          "iterator_calls": [
+            "flatnonzero",
+            "sorted"
+          ],
+          "keyword_names": [
+            "key"
+          ],
+          "reverse_constants": []
+        }
+      ]
+    }
   },
   "recovery_signal": {
     "date": "2026-12-11",
@@ -104,16 +681,16 @@
     {
       "route": "OHLC",
       "model_nav": 2901300.107316025,
-      "model_cash": 1045854.3356152461,
+      "model_cash": 1045854.3356152413,
       "holdings": [
         {
           "code": "1476",
           "sleeve": "core",
-          "model_quantity": 947.5610112832258,
+          "model_quantity": 947.5610112832377,
           "entry_date": "2026-12-10",
           "entry_price": 387.5,
           "mark": 394,
-          "weight": 0.12867991060427203,
+          "weight": 0.12867991060427367,
           "base_stop": 332,
           "holding_sessions": null,
           "exit_rule": "CORE_FROZEN_RISK_RULES_AND_SOURCE_EXIT",
@@ -122,11 +699,11 @@
         {
           "code": "2412",
           "sleeve": "core",
-          "model_quantity": 1061.9091858139072,
+          "model_quantity": 1061.9091858139068,
           "entry_date": "2026-12-11",
           "entry_price": 169.5,
           "mark": 168.5,
-          "weight": 0.06167293668050493,
+          "weight": 0.06167293668050489,
           "base_stop": 145,
           "holding_sessions": null,
           "exit_rule": "CORE_FROZEN_RISK_RULES_AND_SOURCE_EXIT",
@@ -181,16 +758,16 @@
     {
       "route": "OLHC",
       "model_nav": 2901300.132329192,
-      "model_cash": 1045854.3515423266,
+      "model_cash": 1045854.3515423214,
       "holdings": [
         {
           "code": "1476",
           "sleeve": "core",
-          "model_quantity": 947.5610268727185,
+          "model_quantity": 947.5610268727307,
           "entry_date": "2026-12-10",
           "entry_price": 387.5,
           "mark": 394,
-          "weight": 0.12867991161194717,
+          "weight": 0.12867991161194886,
           "base_stop": 332,
           "holding_sessions": null,
           "exit_rule": "CORE_FROZEN_RISK_RULES_AND_SOURCE_EXIT",
@@ -203,7 +780,7 @@
           "entry_date": "2026-12-11",
           "entry_price": 169.5,
           "mark": 168.5,
-          "weight": 0.06167293716345743,
+          "weight": 0.061672937163457446,
           "base_stop": 145,
           "holding_sessions": null,
           "exit_rule": "CORE_FROZEN_RISK_RULES_AND_SOURCE_EXIT",
