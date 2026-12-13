@@ -201,13 +201,13 @@ async function refresh() {
     if (closed && Array.isArray(closed.journal)) $('paperTrades').textContent = closed.date+' 收盤已登錄模擬成交 '+closed.journal.length+' 筆。';
     $('session').textContent = coverage.next_exchange_trade_date+' 盤前策略';
     if (coverage.next_exchange_trade_date !== report.trade_date || coverage.full_market_last_verified !== report.signal_date || coverage.sha256_gzip !== report.source_sha256) throw Error('共用資料已更新，等待同日期的 R1 計畫。');
-    if (!['BLOCKED','PAPER_FLAT'].includes(report.status) || report.orders_published !== false) throw Error('無法識別此版本的計畫');
+    if (!['BLOCKED','PAPER_FLAT','PAPER_CONDITIONAL'].includes(report.status) || report.orders_published !== false || report.execution_ready !== false || (report.status==='PAPER_CONDITIONAL'&&!report.conditional)) throw Error('無法識別此版本的計畫');
     $('readiness').textContent = report.status === 'PAPER_FLAT' ? '三路訊號已核對。維持空手，買入 0 股、賣出 0 股。' : (report.sell_shares === 0 ? '賣出 0 股（模擬帳戶空手）。買入股數待核對，暫停產生模擬委託。' : '暫停產生模擬委託。');
     if (report.preopen?.scope === 'confirmed_standing_orders_at_open') {
       $('readiness').textContent = '盤前操作：買入 0 股、賣出 0 股，開盤無掛單。盤中新增委託仍待風控核對。';
       $('paperTrades').textContent = report.trade_date+' 盤前模擬委託 0 筆，盤前成交 0 筆。';
     }
-    sizingPlan = report.preopen ?? (report.status === 'PAPER_FLAT' ? {buy_orders:[]} : null);
+    sizingPlan = report.preopen?.scope==='confirmed_standing_orders_at_open' ? report.preopen : (report.status === 'PAPER_FLAT' ? {buy_orders:[]} : null);
     if(report.conditional) {
       const p=report.conditional;
       if(!report.coverage_verified||!report.source_matched||p.scope!=='R1_FLAT_REVERSAL_PRIOR_PREVIEW'||p.rank_checked!==true||p.signal_date!==report.signal_date||p.trade_date!==report.trade_date||p.execution_ready!==false||p.orders_published!==false||p.initial_capital!==opening.cash||closed?.date!==report.signal_date||closed.positions.length||closed.cash!==opening.cash)throw Error('條件試算與行情或帳本不同步');

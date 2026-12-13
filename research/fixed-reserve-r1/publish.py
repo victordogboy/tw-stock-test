@@ -114,7 +114,8 @@ def record_closed_sessions(coverage, opening, out):
         if (not records or day.get("state") not in ("cached", "available")
                 or any(r.get("trade_date") != d or r.get("strategy") != VERSION
                        or r.get("opening_sha256") != digest(opening)
-                       or r.get("mode") != "paper" or r.get("status") not in ("BLOCKED", "PAPER_FLAT")
+                       or r.get("mode") != "paper" or r.get("status") not in ("BLOCKED", "PAPER_FLAT", "PAPER_CONDITIONAL")
+                       or r.get("execution_ready") is not False
                        or r.get("orders_published") is not False for r in records)):
             break
         kind = "verified_flat" if all(r["status"] == "PAPER_FLAT" for r in records) else "blocked_no_orders"
@@ -161,6 +162,16 @@ def publish():
             report['conditional']=prior_report(coverage,read(ROOT/'guard-b/next-session.json'),opening,closed,
                 read(ROOT/'c31/forward.json'),read(ROOT/'c30/verified-forward.json'),previous,
                 ROOT.parents[1]/'.c26-private/forward-eod.json.gz')
+            c=report['conditional']
+            report['status']='PAPER_CONDITIONAL'
+            report['execution_status']='BLOCKED_PENDING_OFFICIAL_LIMITS_AND_INTRADAY'
+            report['preopen']=dict(scope='prior_close_conditional_preview',signal_date=signal,trade_date=trade,
+                cash=opening['cash'],cash_reserved=sum(r['budget'] for r in c['rows']),
+                buy_orders=[],sell_orders=[],paper_fills_before_open=[],execution_ready=False,
+                candidates=[dict(code=r['code'],rank=r['rank'],method=r['method'],max_shares=r['max_shares'],
+                    max_order_price=r['max_order_price'],routes=r['routes'],budget=r['budget']) for r in c['rows']],
+                stop_basis='confirmed_fill_net_cost_with_crisis_floor' if c['crisis'] else 'confirmed_fill_net_cost',
+                fixed_take_profit=None)
             report['reasons']=['已按前收試算。次日正式參考價、可交易性與盤中條件仍須核對，未發出模擬委託。']
         except Exception as exc:
             msg=str(exc) if isinstance(exc,ValueError) and str(exc) in {
