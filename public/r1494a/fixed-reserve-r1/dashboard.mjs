@@ -185,6 +185,21 @@ function updateSizing() {
 capitalInput.oninput = updateSizing;
 const taipeiTime = () => new Date(Date.now()+8*3600000).toISOString().slice(0,16);
 let displayedDate = '';
+async function showSourceStatus(report) {
+  const [action,recovery] = await Promise.all([
+    json('../guard-b/action-plan.json').catch(()=>null),
+    json('../guard-b/recovery-forward.json').catch(()=>null)
+  ]);
+  const matches = x => x?.signal_date===report.signal_date && x.trade_date===report.trade_date &&
+    x.source_sha256===report.source_sha256 && x.execution_ready===false && x.orders_published===false;
+  if (matches(action) && action.model==='Guard10-B' && action.status==='blocked' &&
+      action.blocker?.code==='original_reversal_policy_undefined') {
+    $('blockers').replaceChildren(el('li','原 Guard B 在 '+action.blocker.first_event_date+' 出現反彈部位事件，部位接續尚未核對。R1 暫停買入試算。'));
+  }
+  if (matches(recovery) && recovery.original_checkpoint_parity===true &&
+      recovery.latest?.date===report.signal_date && typeof recovery.latest.accepted==='boolean')
+    $('signal').textContent='原 Guard B 恢復訊號'+(recovery.latest.accepted?'已觸發':'未觸發')+'。僅供核對，未發出 R1 委託。';
+}
 async function refresh() {
   if ($('refresh').disabled) return;
   displayedDate = '';
@@ -242,6 +257,10 @@ async function refresh() {
     $('coverage').textContent = '共用 FinMind 行情日期 '+report.signal_date+'，有效 '+(report.price_valid??'待核對')+'／'+report.universe_count+' 檔。';
     const obs = report.source_observations;
     if (obs && !report.conditional) $('signal').textContent = '原 Guard B 訊號（非 R1 持股）　核心新買 '+obs.core_buy.length+' 檔，核心續抱 '+(obs.core_hold.map(symbol).join('、')||'0 檔')+'。反彈篩選'+(obs.reversal_screen===null?'待核對':obs.reversal_screen?'已觸發':'未觸發')+'，恢復訊號'+(obs.recovery?'已觸發':'未觸發')+'。';
+    if (report.status==='BLOCKED' && report.coverage_verified && !report.source_matched && !sizingPlan) {
+      $('r1Sizing').replaceChildren();
+      await showSourceStatus(report);
+    }
     drawHistory();
   } catch (err) {
     sizingPlan=null;updateSizing(); $('readiness').textContent = '暫停產生模擬委託。'+err.message;
