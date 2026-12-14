@@ -3,17 +3,24 @@
   "model": "Guard10-B",
   "scope": "conditional_action_plan",
   "status": "blocked",
-  "signal_date": "2026-12-11",
-  "trade_date": "2026-12-14",
-  "source_sha256": "60a8b726b198a5eef9252ffb4ccd817703bb6cdd68d3165a2caa336b7bb44fec",
+  "signal_date": "2026-12-14",
+  "trade_date": "2026-12-15",
+  "source_sha256": "1760a85e1b97afe398c31e0761be6094984c1f6502fb3eb26eab25a93182d188",
   "execution_ready": false,
   "orders_published": false,
-  "reason": "Guard B action plan: data not current",
+  "reason": "Guard B action plan: original_reversal_policy_undefined",
   "integer_blocker": {
-    "reason": "integer continuation 2026-12-08: unexplained portfolio transfer or share adjustment",
-    "trade_date": "2026-12-14"
+    "reason": "integer continuation 2026-12-11: unverified source",
+    "trade_date": "2026-12-15"
   },
-  "blocker": null,
+  "blocker": {
+    "code": "original_reversal_policy_undefined",
+    "first_event_date": "2026-12-14",
+    "event_dates": [
+      "2026-12-14"
+    ],
+    "source_cash_reconciled": true
+  },
   "last_verified_replay": {
     "signal_date": "2026-12-11",
     "trade_date": "2026-12-14"

@@ -1,8 +1,8 @@
 {
   "lock_id": "A89_C30_RISK23_buffer250_partial_2019",
   "anchor": "2026-11-20",
-  "signal_date": "2026-12-11",
-  "trade_date": "2026-12-14",
+  "signal_date": "2026-12-14",
+  "trade_date": "2026-12-15",
   "replayed_dates": [
     "2026-11-23",
     "2026-11-24",
@@ -18,22 +18,23 @@
     "2026-12-08",
     "2026-12-09",
     "2026-12-10",
-    "2026-12-11"
+    "2026-12-11",
+    "2026-12-14"
   ],
   "readiness": "verified_replay",
   "no_execution_prices": true,
   "anchor_days": 1425,
-  "target": 0.19845,
+  "target": 0.029767499999999995,
   "risk": {
     "risk": true,
     "block": false,
     "active": false
   },
   "position_count": 2,
-  "nav": 23.973547998341797,
-  "cash": 17.117929979529332,
+  "nav": 23.957573282020284,
+  "cash": 19.217950114676032,
   "reversal": {
-    "warning": true,
+    "warning": false,
     "used": false,
     "pending": false,
     "active_position": false
@@ -67,14 +68,14 @@
       "atr_stop_active": false
     }
   ],
-  "reversal_watch": true,
+  "reversal_watch": false,
   "engine_plan": [
     {
       "code": "1476",
       "sleeve": "core",
       "category": "SELL_OR_HOLD",
       "method": "HOLD",
-      "prior": 394.0,
+      "prior": 393.5,
       "level": null,
       "stop": 361.0,
       "take": null,
@@ -92,9 +93,9 @@
       "sleeve": "core",
       "category": "SELL_OR_HOLD",
       "method": "HOLD",
-      "prior": 168.5,
+      "prior": 169.0,
       "level": null,
-      "stop": 155.5,
+      "stop": 157.0,
       "take": null,
       "fallback": "CONTINUE_HOLDING",
       "reason": "",
@@ -465,6 +466,37 @@
         }
       ],
       "benchmark": 2.457056035688137
+    },
+    {
+      "date": "2026-12-14",
+      "nav": 23.957573282020284,
+      "cash": 19.217950114676032,
+      "core": 4.739623167344251,
+      "side": 0.0,
+      "coreCount": 2,
+      "sideCount": 0,
+      "target": 0.19845,
+      "holdings": [
+        {
+          "code": "1476",
+          "sleeve": "core",
+          "q": 0.005976819899355813,
+          "entry": 389.2259757451149,
+          "p": 393.5,
+          "start": "2026-12-02",
+          "last": "2026-12-10"
+        },
+        {
+          "code": "2412",
+          "sleeve": "core",
+          "q": 0.014128665899099047,
+          "entry": 169.74196124999997,
+          "p": 169.0,
+          "start": "2026-12-11",
+          "last": "2026-12-11"
+        }
+      ],
+      "benchmark": 2.471324082484768
     }
   ],
   "orders": [
@@ -722,29 +754,137 @@
       "realized": null,
       "reason": "no_touch_no_buy",
       "filled": false
+    },
+    {
+      "date": "2026-12-14",
+      "signal": "2026-12-11",
+      "code": "1476",
+      "side": "SELL",
+      "sleeve": "core",
+      "type": "MARKET_OPEN",
+      "level": null,
+      "price": 395.5,
+      "quantity": 0.0038957077918782,
+      "notional": 1.5407524316878325,
+      "realized": 1.6119233159797242,
+      "reason": "portfolio_reduce",
+      "filled": true
+    },
+    {
+      "date": "2026-12-14",
+      "signal": "2026-12-11",
+      "code": "2412",
+      "side": "SELL",
+      "sleeve": "core",
+      "type": "MARKET_OPEN",
+      "level": null,
+      "price": 170.0,
+      "quantity": 0.003472770946398,
+      "notional": 0.5903710608876663,
+      "realized": 0.152018244693175,
+      "reason": "portfolio_reduce",
+      "filled": true
+    },
+    {
+      "date": "2026-12-14",
+      "signal": "2026-12-11",
+      "code": "3691",
+      "side": "BUY",
+      "sleeve": "reversal",
+      "type": "OPEN",
+      "price": 113.5,
+      "quantity": 0.0007289999999999999,
+      "notional": 0.0827415,
+      "reason": "reversal",
+      "filled": true
+    },
+    {
+      "date": "2026-12-14",
+      "signal": "2026-12-11",
+      "code": "2355",
+      "side": "BUY",
+      "sleeve": "reversal",
+      "type": "INTRADAY",
+      "price": 61.4,
+      "quantity": 0.004628333333333333,
+      "notional": 0.28417966666666666,
+      "reason": "reversal",
+      "filled": true
+    },
+    {
+      "date": "2026-12-14",
+      "signal": "2026-12-11",
+      "code": "3105",
+      "side": "BUY",
+      "sleeve": "reversal",
+      "type": "INTRADAY",
+      "price": 523.0,
+      "quantity": 0.0005426666666666666,
+      "notional": 0.2838146666666666,
+      "reason": "reversal",
+      "filled": true
+    },
+    {
+      "date": "2026-12-14",
+      "signal": "2026-12-11",
+      "code": "2355",
+      "side": "SELL",
+      "sleeve": "reversal",
+      "type": "INTRADAY",
+      "price": 59.6,
+      "quantity": 0.004628333333333333,
+      "notional": 0.2758486666666667,
+      "reason": "reversal",
+      "filled": true
+    },
+    {
+      "date": "2026-12-14",
+      "signal": "2026-12-11",
+      "code": "3105",
+      "side": "SELL",
+      "sleeve": "reversal",
+      "type": "INTRADAY",
+      "price": 510.0,
+      "quantity": 0.0005426666666666666,
+      "notional": 0.27675999999999995,
+      "reason": "reversal",
+      "filled": true
+    },
+    {
+      "date": "2026-12-14",
+      "signal": "2026-12-11",
+      "code": "3691",
+      "side": "SELL",
+      "sleeve": "reversal",
+      "type": "INTRADAY",
+      "price": 110.0,
+      "quantity": 0.0007289999999999999,
+      "notional": 0.08019,
+      "reason": "reversal",
+      "filled": true
     }
   ],
   "holdings": [
     {
       "variant": "[[[\"liquidity\",0.0,5,5,0.015,\"full\",0.034375,24,0.125,false,1.15,0.75],\"market_down\",20,0.35,0.35,0.0,0.0],\"original\",0.55,0.9,0.5,0.1,0.0,0.0]",
-      "date": "2026-12-11",
+      "date": "2026-12-14",
       "code": "1476",
-      "core_value": 3.8897759103462053,
+      "core_value": 2.3518786303965125,
       "side_value": 0.0,
-      "nav": 23.973547998341797,
-      "cash": 17.117929979529332,
-      "price": 394.0
+      "nav": 23.957573282020284,
+      "cash": 19.217950114676032,
+      "price": 393.5
     },
     {
       "variant": "[[[\"liquidity\",0.0,5,5,0.015,\"full\",0.034375,24,0.125,false,1.15,0.75],\"market_down\",20,0.35,0.35,0.0,0.0],\"original\",0.55,0.9,0.5,0.1,0.0,0.0]",
-      "date": "2026-12-11",
+      "date": "2026-12-14",
       "code": "2412",
-      "core_value": 2.9658421084662585,
+      "core_value": 2.387744536947739,
       "side_value": 0.0,
-      "nav": 23.973547998341797,
-      "cash": 17.117929979529332,
-      "price": 168.5
+      "nav": 23.957573282020284,
+      "cash": 19.217950114676032,
+      "price": 169.0
     }
   ],
-  "recorded_at": "2026-12-11T12:19:13.223621+00:00"
+  "recorded_at": "2026-12-14T21:14:34.362717+00:00"
 }
