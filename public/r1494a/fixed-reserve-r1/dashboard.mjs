@@ -183,7 +183,13 @@ function updateSizing() {
   }));
 }
 capitalInput.oninput = updateSizing;
+const taipeiTime = () => new Date(Date.now()+8*3600000).toISOString().slice(0,16);
+let displayedDate = '';
 async function refresh() {
+  if ($('refresh').disabled) return;
+  displayedDate = '';
+  $('session').textContent = '盤前策略';
+  capitalInput.closest('label').hidden = true;
   sizingPlan = null; updateSizing();
   $('refresh').disabled = true;
   $('readiness').textContent = '正在核對資料…';
@@ -199,6 +205,21 @@ async function refresh() {
     $('paperTrades').textContent = '尚無已登錄的 R1 模擬成交。';
     const closed = ledger.daily.at(-1);
     if (closed && Array.isArray(closed.journal)) $('paperTrades').textContent = closed.date+' 收盤已登錄模擬成交 '+closed.journal.length+' 筆。';
+    if (closed) $('account').textContent = closed.date+' 收盤｜現金 '+number(closed.cash)+' 元｜持股 '+closed.positions.length+' 檔｜淨值 '+number(closed.nav)+' 元';
+    $('coverage').textContent = '已核對行情至 '+coverage.full_market_last_verified+'｜最近計畫 '+report.trade_date;
+    const executions = await json('execution-journal.json').catch(()=>{
+      $('paperTrades').append(el('p','歷史委託紀錄讀取失敗。'));
+      return [];
+    });
+    for (const day of executions) $('paperTrades').append(el('p',day.date+' 全日已發模擬委託 '+(day.buy_orders.length+day.sell_orders.length)+' 筆，成交 '+day.fills.length+' 筆。'+day.reason));
+    const now = taipeiTime();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(report.trade_date) || !(report.signal_date < report.trade_date)) throw Error('計畫日期異常');
+    if (now >= report.trade_date+'T13:30') {
+      $('session').textContent = '等待下一交易日計畫';
+      $('readiness').textContent = report.trade_date+' 已收盤，舊試算已失效。'+(coverage.next_exchange_trade_date===report.trade_date?'等待收盤行情更新。':'等待 R1 與新行情同步。');
+      $('r1Sizing').replaceChildren();
+      return;
+    }
     $('session').textContent = coverage.next_exchange_trade_date+' 盤前策略';
     if (coverage.next_exchange_trade_date !== report.trade_date || coverage.full_market_last_verified !== report.signal_date || coverage.sha256_gzip !== report.source_sha256) throw Error('共用資料已更新，等待同日期的 R1 計畫。');
     if (!['BLOCKED','PAPER_FLAT','PAPER_CONDITIONAL'].includes(report.status) || report.orders_published !== false || report.execution_ready !== false || (report.status==='PAPER_CONDITIONAL'&&!report.conditional)) throw Error('無法識別此版本的計畫');
@@ -214,17 +235,23 @@ async function refresh() {
       sizingPlan=p;
       $('readiness').textContent='R1 空手，賣出 0 股。核心與恢復未啟動，反彈排名已核對。下列為盤前條件試算，尚未發單。';
     }
+    displayedDate = report.status==='BLOCKED' ? '' : report.trade_date;
+    capitalInput.closest('label').hidden = !sizingPlan;
     updateSizing();
     $('blockers').replaceChildren(...report.reasons.map(r=>el('li',r)));
     $('coverage').textContent = '共用 FinMind 行情日期 '+report.signal_date+'，有效 '+(report.price_valid??'待核對')+'／'+report.universe_count+' 檔。';
     const obs = report.source_observations;
     if (obs && !report.conditional) $('signal').textContent = '原 Guard B 訊號（非 R1 持股）　核心新買 '+obs.core_buy.length+' 檔，核心續抱 '+(obs.core_hold.map(symbol).join('、')||'0 檔')+'。反彈篩選'+(obs.reversal_screen===null?'待核對':obs.reversal_screen?'已觸發':'未觸發')+'，恢復訊號'+(obs.recovery?'已觸發':'未觸發')+'。';
-    const executions = await json('execution-journal.json');
-    for (const day of executions) $('paperTrades').append(el('p',day.date+' 全日已發模擬委託 '+(day.buy_orders.length+day.sell_orders.length)+' 筆，成交 '+day.fills.length+' 筆。'+day.reason));
     drawHistory();
   } catch (err) {
     sizingPlan=null;updateSizing(); $('readiness').textContent = '暫停產生模擬委託。'+err.message;
   } finally { $('refresh').disabled = false; }
 }
 $('refresh').onclick = refresh;
+function checkSession() {
+  if (!document.hidden && (!displayedDate || taipeiTime() >= displayedDate+'T13:30')) refresh();
+}
+document.addEventListener('visibilitychange',checkSession);
+window.addEventListener('pageshow',checkSession);
+setInterval(checkSession,60000);
 await refresh();
