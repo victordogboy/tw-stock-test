@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - 'research/c26-lock/forward/**'
+      - 'research/fixed-reserve-r1/**'
       - 'research/a56-live/**'
       - 'research/c30-live/**'
       - 'research/c31-live/**'
@@ -71,6 +72,12 @@ jobs:
           if(!decision.proceed&&(!coverage.full_market_last_verified||!coverage.next_exchange_trade_date||coverage.private_storage_verified!==true||coverage.private_storage_as_of!==coverage.full_market_last_verified||coverage.next_exchange_trade_date<=decision.requested_through))
             decision={...decision,proceed:true,reason:'published_shared_source_behind_or_unverified'};
           // Guard B has its own retry requirement even when the other accounts are current.
+          // A completed shared refresh can still leave a previous R1 publication behind.
+          let r1=null;
+          try { r1=readJson('public/r1494a/fixed-reserve-r1/latest.json'); } catch {}
+          if(!decision.proceed && (r1?.trade_date!==coverage.next_exchange_trade_date ||
+              r1?.signal_date!==coverage.full_market_last_verified || r1?.source_sha256!==coverage.sha256_gzip))
+            decision={...decision,proceed:true,reason:'r1_publication_outdated'};
           // Retry the expensive conditional replay once per scheduled hour, not every 15 minutes.
           const guardSourceCurrent=c31Plan.checkpoint_plan?.guard_b_source_state?.status==='shadow_state_reconciled'&&c31Plan.checkpoint_plan.guard_b_source_state.signal_date===coverage.full_market_last_verified&&c31Plan.checkpoint_plan.guard_reversal_source?.status==='screen_available'&&c31Plan.checkpoint_plan.guard_b_source_state.reversal_cash_contract?.status==='daily_source_cash_reconciled';
           if(!decision.proceed&&(!guardCurrent||!guardSourceCurrent)&&process.env.CRON==='7,22,37,52 * * * *'&&new Date().getUTCMinutes()<15&&coverage.full_market_last_verified>='2026-12-04')
