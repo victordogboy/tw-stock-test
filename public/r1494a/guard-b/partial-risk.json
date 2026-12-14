@@ -2,13 +2,13 @@
   "schema": 1,
   "model": "Guard10-B",
   "scope": "partial_holding_risk_observation",
-  "signal_date": "2026-12-11",
-  "trade_date": "2026-12-14",
-  "source_sha256": "60a8b726b198a5eef9252ffb4ccd817703bb6cdd68d3165a2caa336b7bb44fec",
+  "signal_date": "2026-12-14",
+  "trade_date": "2026-12-15",
+  "source_sha256": "1760a85e1b97afe398c31e0761be6094984c1f6502fb3eb26eab25a93182d188",
   "execution_ready": false,
   "orders_published": false,
   "production_policy_changed": false,
   "allocation_orders_published": false,
   "status": "blocked",
-  "reason": "candidate allocation audit: only verified single-session allocation gap without new reversal fills supported"
+  "reason": "candidate allocation audit: source not verified"
 }
