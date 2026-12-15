@@ -1,0 +1,14 @@
+name: B33 historical transaction reconciliation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/b33-audit.yml','research/b33/audit.py','research/b33/control/**','public/r1494a/b33/backtest.csv']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 research/b33/audit.py
