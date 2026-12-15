@@ -1,0 +1,12 @@
+{
+  "scope": "flat_veto",
+  "signal_date": "2026-12-15",
+  "trade_date": "2026-12-16",
+  "initial": 3000000,
+  "close": 36102.06,
+  "previous": 37028.17,
+  "ma60": 43710.791667,
+  "change_pct": -2.501096,
+  "orders": [],
+  "market_on": false
+}
