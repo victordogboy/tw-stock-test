@@ -1,0 +1,4 @@
+date,symbol,type,shares_delta,cash
+2018-08-09,4123,stock_entitlement,680,0.0
+2018-09-11,4123,stock_delivered,680,0.0
+2019-10-01,2323,reduction,-41523,0.0
