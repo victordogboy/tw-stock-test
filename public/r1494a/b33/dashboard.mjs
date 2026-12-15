@@ -91,7 +91,7 @@ export async function dashboard(main,sel){
  .b33 .bar33{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;margin:10px 0}
  .b33 .bar33 :is(input,select,button){width:auto;max-width:145px;font-size:13px;padding:8px}
  .b33 .bar33 input{max-width:120px}
- @media(max-width:620px){.b33 .metrics33{grid-template-columns:1fr 1fr;gap:6px}.b33 .metrics33 .panel{margin:0}.b33 table :is(td,th){font-size:11px;padding:8px 5px}.b33 .tabs33{justify-content:space-between;gap:2px}}
+ @media(max-width:620px){body:has(.b33) header{padding:10px 12px;gap:10px}body:has(.b33) header .brand{white-space:nowrap;font-size:13px}body:has(.b33) header>div:last-child{min-width:0;overflow-x:auto;flex-wrap:nowrap!important;white-space:nowrap;font-size:11px}.b33.wrap{padding-top:14px}.b33 .controls{flex-wrap:nowrap;gap:5px}.b33 .controls select{width:135px;min-width:0}.b33 .controls button{padding:9px;font-size:12px}.b33 .metrics33{grid-template-columns:1fr 1fr;gap:6px}.b33 .metrics33 .panel{margin:0}.b33 table :is(td,th){font-size:11px;padding:8px 5px}.b33 .tabs33{justify-content:space-between;gap:2px}}
  `)
  const notice=el(main,'div','載入帳本…','notice'),info=el(main,'p','','muted'),tabs=el(main,'div','','tabs33'),body=el(main,'section')
  const panel=(title,parent=body)=>{const p=el(parent,'div','','panel');el(p,'h2',title);return p}
