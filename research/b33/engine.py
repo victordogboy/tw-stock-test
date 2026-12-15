@@ -581,7 +581,7 @@ def downside_limits(daily_returns, c):
     return np.where(indicator.to_numpy() > c.threshold, c.multiplier, 1.0)
 
 
-def run(m, c, write=None, *, preopen=False):
+def run(m, c, write=None, *, preopen=False, execute=fill):
     sy = m.symbols
     n = len(sy)
     qty = np.zeros(n, dtype=np.int64)
@@ -776,7 +776,13 @@ def run(m, c, write=None, *, preopen=False):
         if preopen and date == c.end:
             if flags:
                 raise ValueError("unresolved corporate action")
-            return dict(signal_date=prior, trade_date=date, cash=float(cash), equity=float(nav), market_on=bool(market_on), orders=[asdict(o) for o in olist])
+            return dict(
+                signal_date=prior, trade_date=date, cash=float(cash), equity=float(nav),
+                market_on=bool(market_on), orders=[asdict(o) for o in olist],
+                positions=";".join(f"{sy[j]}:{qty[j]}" for j in np.flatnonzero(qty)),
+                fills=[x for x in orders_log if x["fill_shares"] > 0],
+                ledger=ledger, history=orders_log,
+            )
         reserved = sum(o.reserved for o in olist)
         start_cash = cash
         cash -= reserved
@@ -786,7 +792,7 @@ def run(m, c, write=None, *, preopen=False):
             bar = [
                 a[k][i, j] for k in ["open", "high", "low", "close", "volume_shares"]
             ]
-            q, px, status = fill(
+            q, px, status = execute(
                 o, bar, a["limit_up"][i, j], a["limit_down"][i, j], c.volume_fraction
             )
             value = q * px
