@@ -110,45 +110,8 @@ async function poll(refresh=false){
 $('#strategy').onchange=()=>{const chosen=$('#strategy').value;if(['B33','C31','GuardB','GuardB-FixedReserve-R1'].includes(chosen)){const url=new URL(location.href);url.searchParams.set('strategy',chosen);localStorage.setItem('r1494a-strategy',chosen);location.assign(url);return}$('#capital').value=chosen==='C30'?(localStorage.getItem('r1494a-c30-capital')||'3000000'):(localStorage.getItem('r1494a-capital')||'1000000');localStorage.setItem('r1494a-strategy',chosen);if(typeof history!=='undefined'&&history.replaceState&&new URLSearchParams(location.search).has('strategy')){const u=new URL(location.href);u.searchParams.set('strategy',$('#strategy').value);history.replaceState(null,'',u)}limit=120;$('#search').value='';$('#fill').value='';poll()};$('#monthYear').onchange=renderMonthly;$('#refresh').onclick=()=>poll(true);$('#date').onchange=()=>{I=Number($('#date').value);render();decorateStrategy()};$('#capital').onchange=()=>{localStorage.setItem(D?.model_version==='C30'?'r1494a-c30-capital':'r1494a-capital',String(capital()));render();decorateStrategy()};$('#search').oninput=()=>D?.model_version==='C30'?window.__c30Monitor.renderC30Orders(D,I,limit):renderOrders();$('#fill').onchange=()=>D?.model_version==='C30'?window.__c30Monitor.renderC30Orders(D,I,limit):renderOrders();$('#more').onclick=()=>{limit+=200;D?.model_version==='C30'?window.__c30Monitor.renderC30Orders(D,I,limit):renderOrders()};document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('#'+b.dataset.tab).classList.add('active')});$('#export').onclick=()=>{if(D?.model_version==='C30')return window.__c30Monitor.exportC30Orders(D,I);if(D?.model_version==='A56')return window.__a56Monitor.exportA56Orders(D,I);if(D?.model_version==='C26')return window.__c26Monitor.exportC26Orders(D,I);const a=filtered(),csv='\ufeff'+[['帳本','成交日','訊號日','股票','動作','紙上成交','觸發價','成交價','數量','模型金額','已實現報酬','原因'],...a.map(o=>[o.ledger,o.date,o.signal,o.code,o.side,o.filled,o.level,o.price,o.quantity,o.notional,o.realizedPct,o.reason])].map(r=>r.map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(',')).join('\r\n'),link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));link.download=D.ledger+'_trades.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)};
 (async()=>{try{
 if((new URLSearchParams(location.search).get('strategy')||localStorage.getItem('r1494a-strategy'))==='B33'){
- const main=document.querySelector('main.wrap'),sel=document.getElementById('strategy');
- document.title='B33｜盤前策略';
- document.querySelector('.brand b').textContent='B33';
- main.replaceChildren();
- sel.value='B33';
- sel.onchange=()=>{const u=new URL(location.href);u.searchParams.set('strategy',sel.value);localStorage.setItem('r1494a-strategy',sel.value);location.assign(u)};
- main.append(sel);
- function add(tag,text,cls=''){const e=document.createElement(tag);e.textContent=text;e.className=cls;main.append(e);return e}
- add('h1','12/16 盤前策略');
- add('p','B33 · 無 BTC · 2026/12/16 起始空手 300 萬 · 模擬帳本','muted');
- const state=add('h2','核對 12/15 收盤資料中…','panel');
- const read=async path=>{const r=await fetch(path,{cache:'no-store'});if(!r.ok)throw Error();return r.json()};
- const [p,c]=await Promise.all([read('./b33/2026-12-16.json').catch(()=>null),read('./c26/data/forward-status.json').catch(()=>null)]);
- if(c)add('p','共用行情最後驗證日 '+c.full_market_last_verified);
- const flat=await read('./b33/flat-2026-12-16.json').catch(()=>({
-  "scope": "flat_veto",
-  "signal_date": "2026-12-15",
-  "trade_date": "2026-12-16",
-  "initial": 3000000,
-  "close": 36102.06,
-  "previous": 37028.17,
-  "ma60": 43710.791667,
-  "change_pct": -2.501096,
-  "orders": [],
-  "market_on": false
-}));
- if(flat?.scope==='flat_veto'&&flat.trade_date==='2026-12-16'&&flat.signal_date==='2026-12-15'&&flat.close<=flat.ma60&&flat.close<=flat.previous){
- state.textContent='不買進 · 空手帳本無賣單';
- add('p','12/15 加權指數 '+flat.close.toFixed(2)+'（'+flat.change_pct.toFixed(2)+'%）低於 60 日均線 '+flat.ma60.toFixed(2)+'。一般進場、反彈及融資恢復均未開啟。');
- add('p','僅適用新帳本。既有持股賣出未評估。','muted');
- add('p','FinMind 指數已獨立核對 · 個股全量資料'+(p?.ready?'已核對':'尚未驗證'),'muted');
- }else if(p?.trade_date!=='2026-12-16'||p.signal_date!=='2026-12-15'||p.ready!==true||p.missing?.length!==0||!Array.isArray(p.orders)){
- state.textContent='資料未驗證，暫無可用委託';
- add('p',p?.missing?.length?'待補資料 '+p.missing.join('、'):'等待 B33 收集結果、動態基準與盤前參考價。');
- }else{
- state.textContent=p.orders.length?'模擬委託 '+p.orders.length+' 筆':'已驗證，本日無委託';
- for(const o of p.orders)add('h3',o.symbol+' ｜ '+(o.side==='BUY'?'買入':'賣出')+' '+o.shares+' 股 ｜ 限價 '+o.limit+' 元','panel');
- }
- const b=add('button','重新讀取');b.onclick=()=>location.reload();return;
+ const {dashboard}=await import('./b33/dashboard.mjs?v=1');
+ await dashboard(document.querySelector('main.wrap'),document.getElementById('strategy'));return;
 }
 if(((typeof location!=='undefined'?new URLSearchParams(location.search).get('strategy'):null)||localStorage.getItem('r1494a-strategy'))==='GuardB-FixedReserve-R1'){
  await import('./fixed-reserve-r1/dashboard.mjs?v=20261215-session-2');
