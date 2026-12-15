@@ -1,0 +1,27 @@
+{
+  "signal_date": "2026-12-15",
+  "trade_date": "2026-12-16",
+  "checked_at": "2026-12-15T16:55:02.937448+00:00",
+  "coverage": {
+    "price": 233,
+    "institutional": 233,
+    "margin": 233,
+    "limits": 233,
+    "taiex": 1
+  },
+  "missing": [
+    "calendar.csv",
+    "market.csv.gz",
+    "chip.csv.gz",
+    "margin.csv.gz",
+    "limits.csv.gz",
+    "taiex.csv",
+    "dynamic_benchmark.csv",
+    "corporate_terms.csv",
+    "TaiwanStockDividend.csv",
+    "TaiwanStockSplitPrice.csv",
+    "TaiwanStockCapitalReductionReferencePrice.csv",
+    "universe.txt"
+  ],
+  "ready": false
+}
