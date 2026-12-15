@@ -10,8 +10,8 @@ out=Path('public/r1494a/b33')
 out.mkdir(exist_ok=True)
 private=Path('.c26-private')
 private.mkdir(exist_ok=True)
-def fetch(dataset,date,code=None):
-    params=dict(dataset=dataset,start_date=date,end_date=date)
+def fetch(dataset,date,code=None,start=None):
+    params=dict(dataset=dataset,start_date=start or date,end_date=date)
     if code:params['data_id']=code
     req=urllib.request.Request('https://api.finmindtrade.com/api/v4/data?'+urllib.parse.urlencode(params),
         headers={'Authorization':'Bearer '+os.environ['FINMIND_TOKEN']})
@@ -20,12 +20,21 @@ def fetch(dataset,date,code=None):
             with urllib.request.urlopen(req,timeout=25) as f:
                 body=json.load(f)
             if body['status']==200:
-                return [x for x in body['data'] if x.get('date')==date]
+                return [x for x in body['data'] if (start or date)<=x.get('date','')<=date]
         except (OSError,ValueError,KeyError):pass
         time.sleep(2)
     return []
 def collect(signal,trade):
     report=dict(signal_date=signal,trade_date=trade,checked_at=dt.datetime.now(dt.timezone.utc).isoformat(),coverage={},missing=[],ready=False)
+    from gate import flat_plan
+    cfg=Config(**json.loads((root/'config.json').read_text()))
+    history=fetch('TaiwanStockPrice',signal,'TAIEX','2026-09-01')
+    if len(history)==71:
+        decision=flat_plan(history,cfg,signal,trade)
+        saved=json.loads((out/('flat-'+trade+'.json')).read_text())
+        if not decision or decision!=saved:
+            raise ValueError('TAIEX decision mismatch')
+        report['flat_verified']=True
     rows={}
     for name,dataset,date in [('price','TaiwanStockPrice',signal),('institutional','TaiwanStockInstitutionalInvestorsBuySell',signal),('margin','TaiwanStockMarginPurchaseShortSale',signal),('limits','TaiwanStockPriceLimit',trade),('taiex','TaiwanStockPrice',signal)]:
         data=fetch(dataset,date,'TAIEX' if name=='taiex' else None)
