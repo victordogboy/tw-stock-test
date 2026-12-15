@@ -21,7 +21,11 @@ try{
  const page=await browser.newPage({viewport:{width:390,height:844}})
  const base='http://127.0.0.1:'+server.address().port
  await page.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort())
+ page.on('pageerror',e=>console.log('B33 error',e.message))
+ page.on('response',r=>console.log('B33 HTTP',r.url(),r.status()))
  await page.goto(base+'/r1494a/?strategy=B33')
+ await page.waitForLoadState('networkidle')
+ console.log('B33 rendered', (await page.locator('main').innerText()).slice(0,550))
  await page.getByText('模擬帳本成交紀錄').waitFor()
  await page.getByRole('button',{name:'歷史模擬績效'}).click()
  await page.getByText('累積淨值',{exact:true}).waitFor()
