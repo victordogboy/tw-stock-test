@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/b33-audit.yml','research/b33/audit.py','research/b33/control/**','public/r1494a/b33/backtest.csv']
+    paths: ['tests/b33-history.mjs','public/r1494a/b33/dashboard.mjs','.github/workflows/b33-audit.yml','research/b33/audit.py','research/b33/control/**','public/r1494a/b33/backtest.csv']
 permissions:
   contents: read
 jobs:
@@ -12,3 +12,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 research/b33/audit.py
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/b33-history.mjs
