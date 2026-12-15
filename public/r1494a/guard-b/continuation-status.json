@@ -3,8 +3,8 @@
   "model": "Guard10-B",
   "status": "stale_checkpoint_blocked",
   "anchor": "2026-11-20",
-  "market_as_of": "2026-12-14",
-  "market_next_session": "2026-12-15",
+  "market_as_of": "2026-12-15",
+  "market_next_session": "2026-12-16",
   "guard_checkpoint_as_of": "2026-12-04",
   "guard_checkpoint_trade_date": "2026-12-07",
   "missing_replay_sessions": [
@@ -13,7 +13,8 @@
     "2026-12-09",
     "2026-12-10",
     "2026-12-11",
-    "2026-12-14"
+    "2026-12-14",
+    "2026-12-15"
   ],
   "missing_calendar_dates": [],
   "minute_audit": {
@@ -209,6 +210,8 @@
   },
   "issues": [
     "guard_checkpoint_not_current",
+    "shared_source_not_current",
+    "shared_source_replay_not_verified",
     "candidate_priority_not_reconciled",
     "dynamic_universe_not_revalidated",
     "independent_guard_engine_missing",
