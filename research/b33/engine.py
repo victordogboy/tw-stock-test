@@ -138,7 +138,8 @@ def fill(order, bar, up, down, volume_fraction):
 
 
 class Market:
-    def __init__(self, root=ROOT):
+    def __init__(self, root=ROOT, credit_seed=None):
+        self.credit_seed = credit_seed
         self.root = Path(root)
         self.symbols = sorted((self.root / "universe.txt").read_text().split())
         assert len(self.symbols) == len(set(self.symbols)) == 233
@@ -296,6 +297,11 @@ class Market:
             )
             marketvalue = b[use] * raw[k, use]
             debt = marketvalue * 0.6 * cost[use] / lastindex[use]
+            if self.credit_seed and self.dates[k] == self.credit_seed["date"]:
+                cost = np.array(self.credit_seed["relative_cost"], float) * lastindex
+                if not np.isfinite(cost[use]).all():
+                    raise ValueError("invalid financing seed")
+                debt = marketvalue * 0.6 * cost[use] / lastindex[use]
             ratios.append(
                 100 * marketvalue.sum() / debt.sum()
                 if use.sum() >= 150 and debt.sum() > 0
@@ -303,6 +309,7 @@ class Market:
             )
             counts.append(int(use.sum()))
             outstanding.append(float(b[ok].sum()) if ok.sum() >= 180 else np.nan)
+        self.relative_cost = cost / lastindex
         ratio = pd.Series(ratios)
         balance = pd.Series(outstanding)
         self.credit_ratio = ratio.shift(1).to_numpy()
