@@ -210,8 +210,6 @@
   },
   "issues": [
     "guard_checkpoint_not_current",
-    "shared_source_not_current",
-    "shared_source_replay_not_verified",
     "candidate_priority_not_reconciled",
     "dynamic_universe_not_revalidated",
     "independent_guard_engine_missing",
