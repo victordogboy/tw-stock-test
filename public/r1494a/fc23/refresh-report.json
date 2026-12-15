@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-14T05:10:24.747Z",
+  "generated_at": "2026-12-15T08:54:09.652Z",
   "verified": true,
   "partial_verified": false,
-  "fc23_date": "2026-12-11",
-  "market_date": "2026-12-11",
-  "checked_through": "2026-12-13",
+  "fc23_date": "2026-12-14",
+  "market_date": "2026-12-14",
+  "checked_through": "2026-12-14",
   "sync_status": "current",
   "last_error": null,
-  "snapshot_count": 33,
-  "order_count": 53
+  "snapshot_count": 34,
+  "order_count": 62
 }
