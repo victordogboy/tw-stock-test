@@ -124,7 +124,13 @@ if((new URLSearchParams(location.search).get('strategy')||localStorage.getItem('
  const read=async path=>{const r=await fetch(path,{cache:'no-store'});if(!r.ok)throw Error();return r.json()};
  const [p,c]=await Promise.all([read('./b33/2026-12-16.json').catch(()=>null),read('./c26/data/forward-status.json').catch(()=>null)]);
  if(c)add('p','共用行情最後驗證日 '+c.full_market_last_verified);
- if(p?.trade_date!=='2026-12-16'||p.signal_date!=='2026-12-15'||p.ready!==true||p.missing?.length!==0||!Array.isArray(p.orders)){
+ const flat=await read('./b33/flat-2026-12-16.json').catch(()=>null);
+ if(flat?.scope==='flat_veto'&&flat.trade_date==='2026-12-16'&&flat.signal_date==='2026-12-15'&&flat.close<=flat.ma60&&flat.close<=flat.previous){
+ state.textContent='不買進 · 空手帳本無賣單';
+ add('p','12/15 加權指數 '+flat.close.toFixed(2)+'（'+flat.change_pct.toFixed(2)+'%）低於 60 日均線 '+flat.ma60.toFixed(2)+'。一般進場、反彈及融資恢復均未開啟。');
+ add('p','僅適用新帳本。既有持股賣出未評估。','muted');
+ add('p','FinMind 指數已獨立核對 · 個股全量資料'+(p?.ready?'已核對':'尚未驗證'),'muted');
+ }else if(p?.trade_date!=='2026-12-16'||p.signal_date!=='2026-12-15'||p.ready!==true||p.missing?.length!==0||!Array.isArray(p.orders)){
  state.textContent='資料未驗證，暫無可用委託';
  add('p',p?.missing?.length?'待補資料 '+p.missing.join('、'):'等待 B33 收集結果、動態基準與盤前參考價。');
  }else{
