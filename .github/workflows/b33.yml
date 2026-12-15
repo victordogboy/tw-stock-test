@@ -1,29 +1,37 @@
-name: B33 preopen coverage 20261216
+name: B33 daily minute replay
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '42 23 * * 0-4'
+    - cron: '19 0 * * 1-5'
   push:
     branches: [main]
     paths: ['research/b33/**', '.github/workflows/b33.yml']
 permissions:
   contents: write
+concurrency:
+  group: b33-daily
+  cancel-in-progress: false
 jobs:
-  collect:
+  replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install numpy==2.3.5 pandas==2.2.3
-      - run: python research/b33/collect.py
+      - run: python research/b33/daily.py
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
       - run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add public/r1494a/b33/2026-12-16.json
+          git add public/r1494a/b33/account.json public/r1494a/b33/coverage.json
           git diff --cached --quiet && exit 0
-          git commit -m 'Publish B33 coverage for Dec 16'
+          git commit -m 'B33 verified next-session account'
           git pull --rebase origin main
           git push origin HEAD:main
