@@ -17,61 +17,171 @@ function el(parent,tag,text='',cls=''){
 async function get(path){
  const r=await fetch('./b33/'+path,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r
 }
-export async function dashboard(main,sel){
- document.title='B33｜策略監控台';document.querySelector('.brand b').textContent='B33';
- main.replaceChildren(sel);sel.value='B33';
- sel.onchange=()=>{const u=new URL(location.href);u.searchParams.set('strategy',sel.value);localStorage.setItem('r1494a-strategy',sel.value);location.assign(u)};
- el(main,'h1','B33 · 模擬帳本');
- el(main,'p','2026/12/16 起算 · 300 萬元 · 無 BTC','muted');
- const now=el(main,'section','讀取中…','panel');
- const log=el(main,'section','','panel');
- el(main,'h2','十年回測委託');
- el(main,'p','2016/11/21 – 2026/11/20 · 日 K 模擬 · 獨立於上方帳本','muted');
- const archive=el(main,'section');
- async function live(){
-  const p=await (await get('account.json')).json();
-  now.replaceChildren();log.replaceChildren();
-  const taipei=new Date(Date.now()+8*3600000).toISOString().slice(0,10)
-  if(p.trade_date<taipei)el(now,'strong','歷史計畫，請勿作為今日委託')
-  el(now,'b',p.trade_date+' ｜ '+p.state);
-  el(now,'p','現金 '+fmt(p.cash)+' 元 · 持股 '+(p.positions||'空手'));
-  el(now,'p',p.note,'muted');
-  if(p.full_replay)el(now,'small','已從起算日重播 · 動態基準已接續 '+p.benchmark_days+' 日')
-  else el(now,'small','僅核對空手進場條件 · 完整帳本待驗證')
-  for(const o of p.orders)el(now,'h3',o.symbol+' '+(o.side==='BUY'?'買':'賣')+' '+fmt(o.shares)+' 股 ｜ 限價 '+fmt(o.limit));
-  el(log,'b','模擬帳本成交紀錄');
-  if(!p.fills.length)el(log,'p','尚無成交');
-  for(const o of p.fills.slice().reverse())el(log,'p',[o.date,o.symbol,o.side==='BUY'?'買':'賣',fmt(o.fill_shares)+' 股',fmt(o.fill_price)+' 元'].join(' · '));
+const pct=x=>(100*x).toFixed(2)+'%',money=x=>Math.round(x).toLocaleString('zh-TW')
+function select(parent,labels){
+ const s=el(parent,'select');for(const l of labels)el(s,'option',l);return s
+}
+function table(parent,headers,rows){
+ const box=el(parent,'div','','scroll33'),t=el(box,'table'),h=el(el(t,'thead'),'tr'),b=el(t,'tbody')
+ for(const x of headers)el(h,'th',x)
+ for(const row of rows){
+  const tr=el(b,'tr')
+  for(const x of row)el(tr,'td',x)
  }
- const update=()=>live().catch(()=>now.textContent='模擬帳本讀取失敗，請勿依此下單');
- update();setInterval(()=>{if(!document.hidden)update()},60000);
- try{
-  const all=parse(await (await get('backtest.csv')).text());
-  if(all.length!==1130)throw Error('筆數不符');
-  const inspect=el(archive,'details')
-  el(inspect,'summary','分 K 抽查 · 30 筆中 7 筆股數及均價一致')
-  el(inspect,'p','31 筆有分 K，1 筆成交量未通過檢查。模擬帳本只計一般交易時段，逐分鐘最多參與 1% 成交量，與日 K 模擬結果會有差異。','muted')
-  const exportCheck=el(inspect,'a','下載 31 筆對照 CSV');exportCheck.href='./b33/minute-check.csv'
-  const link=el(archive,'a','下載全部 CSV');link.href='./b33/backtest.csv';link.download='B33.csv';
-  const form=el(archive,'div');form.style='display:flex;gap:6px;flex-wrap:wrap;margin:12px 0';
-  const q=el(form,'input');q.placeholder='股票代號';q.style.width='105px';q.inputMode='numeric';
-  function select(options){const s=el(form,'select');s.style.width='auto';for(const label of options)el(s,'option',label);return s}
-  const year=select(['全部年份',...new Set(all.map(o=>o.date.slice(0,4)))]);
-  const side=select(['買賣','買入','賣出']),state=select(['全部狀態','有成交','部分成交','未成交']);
-  const count=el(archive,'p'),box=el(archive,'div'),more=el(archive,'button','再載入 30 筆');
-  let limit=30;
-  function render(){
-   const rows=all.filter(o=>o.symbol.includes(q.value.trim())&&(!year.selectedIndex||o.date.startsWith(year.value))&&(!side.selectedIndex||o.side===['','BUY','SELL'][side.selectedIndex])&&[true,+o.fill_shares>0,o.status==='partial',+o.fill_shares===0][state.selectedIndex]);
-   count.textContent=rows.length+' 筆委託 · '+rows.filter(o=>+o.fill_shares>0).length+' 筆有成交';
-   box.replaceChildren();more.hidden=rows.length<=limit;
-   for(const o of rows.slice(0,limit)){
-    const card=el(box,'article','','panel');
-    el(card,'b',o.date+'　'+o.symbol+' '+(o.side==='BUY'?'買入':'賣出')+' · '+status[o.status]);
-    el(card,'p','委託 '+fmt(o.shares)+' 股 × '+fmt(o.limit)+' 元');
-    el(card,'strong',+o.fill_shares?'成交 '+fmt(o.fill_shares)+' 股 × '+fmt(o.fill_price)+' 元 · 費稅 '+fmt(o.fee):'未成交');
-    el(card,'div',o.signal_date+' 訊號 · '+reasons[o.reason],'muted')
+ if(!rows.length)el(box,'p','此區間無紀錄','muted')
+ return b
+}
+function metric(box,items){
+ const grid=el(box,'div','','metrics33')
+ for(const [label,value] of items){const card=el(grid,'div','','panel');el(card,'small',label,'muted');el(card,'strong',value)}
+}
+function stats(rows,base){
+ let peak=base,dd=0
+ for(const r of rows){peak=Math.max(peak,r[1]);dd=Math.min(dd,r[1]/peak-1)}
+ return [rows.at(-1)[1]/base-1,dd]
+}
+function chart(box,rows){
+ const c=el(box,'canvas');c.width=1400;c.height=380;c.style='width:100%;height:clamp(155px,24vw,300px)'
+ const g=c.getContext('2d'),a=rows.map(r=>Math.log(r[1]/3000000)),b=rows.map(r=>Math.log(r[6]))
+ const lo=Math.min(0,...a,...b),hi=Math.max(.01,...a,...b)
+ for(const [line,color] of [[b,'#959f9a'],[a,'#126951']]){
+  g.beginPath();g.strokeStyle=color;g.lineWidth=3
+  line.forEach((v,i)=>g.lineTo(8+i*1384/Math.max(1,line.length-1),360-340*(v-lo)/(hi-lo)));g.stroke()
+ }
+ el(box,'small',rows[0][0]+' — '+rows.at(-1)[0]+'　綠線 B33 · 灰線 加權指數 · 對數刻度','muted')
+}
+function costBasis(orders,events){
+ const book={},byDate=[...events]
+ for(const o of [...orders].reverse()){
+  while(byDate.length&&byDate[0].date<=o.date){
+   const e=byDate.shift()
+   if(e.type!=='stock_entitlement'&&book[e.symbol])book[e.symbol].q+=e.shares_delta
+  }
+  const b=book[o.symbol]??={q:0,c:0},q=+o.fill_shares,v=q*o.fill_price
+  if(!q)continue
+  if(o.side==='BUY'){b.q+=q;b.c+=v+Number(o.fee)}
+  else{
+   const cost=b.c*q/b.q,profit=v-o.fee-cost
+   o.pnl=pct(profit/cost)+'\n'+money(profit)+' 元'
+   b.c-=cost;b.q-=q;if(!b.q)b.c=0
+  }
+ }
+}
+export async function dashboard(main,sel){
+ const hero=main.firstElementChild
+ main.replaceChildren(hero);main.classList.add('b33')
+ document.title='B33｜策略監控台';document.querySelector('.brand b').textContent='B33'
+ hero.querySelector('h1').textContent='B33 十年動能策略'
+ hero.querySelector('#heroDescription').textContent='233 檔 · 最多 4 檔 · 無 BTC · 往返成本 0.5855%'
+ sel.value='B33';sel.onchange=()=>{const u=new URL(location.href);u.searchParams.set('strategy',sel.value);localStorage.setItem('r1494a-strategy',sel.value);location.assign(u)}
+ el(main,'style',`
+ .b33 .tabs33{display:flex;gap:clamp(8px,2vw,25px);border-bottom:1px solid #dfe5dc;margin:10px 0 16px}
+ .b33 .tabs33 button{background:none;color:#65736d;box-shadow:none;padding:11px 0;border:0;border-radius:0;font-weight:500;white-space:nowrap;font-size:clamp(11px,3vw,15px)}
+ .b33 .tabs33 button.active{border-bottom:3px solid #176a51;color:#176a51;font-weight:bold}
+ .b33 .metrics33{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+ .b33 .metrics33 strong{display:block;font-size:clamp(16px,2vw,26px);margin-top:9px;overflow-wrap:anywhere}
+ .b33 .panel{margin:12px 0;padding:clamp(10px,2vw,24px);min-width:0}
+ .b33 .panel h2{font-size:17px;margin:0 0 14px}
+ .b33 .scroll33{overflow:auto;max-height:72vh}
+ .b33 table{width:100%;min-width:0;font-size:13px;border-collapse:collapse}
+ .b33 table :is(td,th){text-align:right;white-space:pre;line-height:1.65;padding:12px 9px;border-bottom:1px solid #edf0eb}
+ .b33 table :is(td,th):first-child{text-align:left;position:sticky;left:0;background:white}
+ .b33 table th{font-size:12px;position:sticky;top:0;background:#f8faf6;z-index:1}
+ .b33 table th:first-child{z-index:2}
+ .b33 .bar33{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;margin:10px 0}
+ .b33 .bar33 :is(input,select,button){width:auto;max-width:145px;font-size:13px;padding:8px}
+ .b33 .bar33 input{max-width:120px}
+ @media(max-width:620px){.b33 .metrics33{grid-template-columns:1fr 1fr;gap:6px}.b33 .metrics33 .panel{margin:0}.b33 table :is(td,th){font-size:11px;padding:8px 5px}.b33 .tabs33{justify-content:space-between;gap:2px}}
+ `)
+ const notice=el(main,'div','載入帳本…','notice'),info=el(main,'p','','muted'),tabs=el(main,'div','','tabs33'),body=el(main,'section')
+ const panel=(title,parent=body)=>{const p=el(parent,'div','','panel');el(p,'h2',title);return p}
+ const read=async f=>(await get(f)).json()
+ let p,h,orders,tab=0
+ const name=s=>(h.names[s]||'')+' ('+s+')'
+ const holding=s=>(s||'').split(';').filter(Boolean).map(x=>x.split(':'))
+ function plan(){
+  const b=panel('隔日盤前計畫')
+  el(b,'p',p.trade_date+' ｜ '+p.state+' · '+(p.market_on?'允許進場':'進場關閉'))
+  el(b,'p',p.note,'muted')
+  metric(b,[['帳戶淨值',money(p.equity??p.cash)],['可用現金',money(p.cash)],['持股',holding(p.positions).length+' 檔'],['盤前委託',p.orders.length+' 筆']])
+  el(b,'h3','今日持股與買賣計畫')
+  const pos=new Map(holding(p.positions)),codes=new Set([...pos.keys(),...p.orders.map(o=>o.symbol)])
+  if(!codes.size)el(b,'p','目前空手，今日無買賣委託。')
+  else table(b,['標的','今日動作','持有股數','委託價','委託股數','預留金額','原因'],[...codes].map(s=>{
+   const o=p.orders.find(x=>x.symbol===s)
+   return [name(s),!o?'續抱':o.side==='BUY'?'買入':'賣出',pos.get(s)||0,o?.limit??'—',o?.shares??'—',money(o?.reserved||0),reasons[o?.reason]||'—']
+  }))
+  const l=panel('模擬帳本成交紀錄')
+  table(l,['成交日','標的','動作','成交均價','股數','費稅'],[...p.fills].reverse().map(o=>[o.date,name(o.symbol),o.side==='BUY'?'買入':'賣出',fmt(o.fill_price),o.fill_shares,fmt(o.fee)]))
+  table(panel('交易開關逐日核對 · 歷史回測'),['交易日','進場開關','持股','股票曝險','淨值'],h.days.slice(-10).reverse().map(r=>[r[0],r[5]?'開':'關',holding(r[4]).length,pct(r[3]/r[1]),money(r[1])]))
+ }
+ function performance(){
+  const bar=el(body,'div','','bar33')
+  el(bar,'span','檢視日期');const date=select(bar,h.days.map(r=>r[0]).reverse())
+  el(bar,'span','試算初始本金（元）');const cap=el(bar,'input');cap.type='number';cap.value=3000000
+  const area=el(body,'div')
+  function draw(){
+   area.replaceChildren()
+   const rows=h.days.slice(0,h.days.length-date.selectedIndex),r=rows.at(-1),[ret,dd]=stats(rows,3000000)
+   if(!(cap.value>0)){el(area,'p','請輸入正數');return}
+   metric(area,[['股票曝險',pct(r[3]/r[1])],['持股',holding(r[4]).length+' 檔'],['當日委託',orders.filter(o=>o.date===r[0]).length+' 筆'],['當日進場開關',r[5]?'開':'關']])
+   const b=panel('歷史帳本持股與資金',area)
+   el(b,'p','現金 '+money(r[2])+' 元 · 應收 '+money(r[7])+' 元 · 股票市值 '+money(r[3])+' 元')
+   el(b,'p',holding(r[4]).map(([s,q])=>name(s)+' '+money(q)+' 股').join('　')||'空手')
+   const c=panel('累積淨值',area)
+   el(c,'p','累積報酬 '+pct(ret)+' · 最大回撤 '+pct(dd)+' · 加權指數 '+pct(r[6]-1))
+   el(c,'p','試算淨值 '+money(cap.value*(1+ret))+' 元 · 僅等比例換算，不改動原始持股','muted');chart(c,rows)
+   const block=panel('年度與逐月績效',area),years=[...new Set(rows.map(d=>d[0].slice(0,4)))].reverse(),year=select(block,years),out=el(block,'div')
+   function group(period){
+    const a=rows.filter(d=>d[0].startsWith(period)),prev=rows[rows.indexOf(a[0])-1],v=stats(a,prev?.[1]??3000000)
+    return [period,pct(v[0]),pct(v[1]),pct(a.at(-1)[6]/(prev?.[6]??1)-1),money(a.at(-1)[1])]
+   }
+   const show=()=>{out.replaceChildren();table(out,['期間','B33 報酬','期間最大回撤','加權指數','期末淨值'],[...years.map(group),...[...new Set(rows.filter(d=>d[0].startsWith(year.value)).map(d=>d[0].slice(0,7)))].map(group)])}
+   year.onchange=show;show()
+  }
+  cap.onchange=date.onchange=draw;draw()
+ }
+ function trades(){
+  const b=panel('交易與未成交')
+  el(b,'p','2016/11/21 – 2026/11/20 · 日 K 回測。賣出損益依平均成本扣除費稅，不含現金股利。','muted')
+  const bar=el(b,'div','','bar33'),q=el(bar,'input');q.placeholder='股票代號或名稱'
+  const month=select(bar,['全部月份',...new Set(orders.map(o=>o.date.slice(0,7)))]),side=select(bar,['全部委託','買入','賣出']),state=select(bar,['全部狀態','有成交','部分成交','未成交']),download=el(bar,'button','匯出目前篩選 CSV')
+  const count=el(b,'p','','muted'),box=el(b,'div'),more=el(b,'button','再載入 30 筆')
+  let n=30
+  function show(){
+   const rows=orders.filter(o=>name(o.symbol).includes(q.value.trim())&&(!month.selectedIndex||o.date.startsWith(month.value))&&(!side.selectedIndex||o.side===['','BUY','SELL'][side.selectedIndex])&&[true,+o.fill_shares>0,o.status==='partial',+o.fill_shares===0][state.selectedIndex])
+   count.textContent=rows.length+' 筆委託 · '+rows.filter(o=>+o.fill_shares).length+' 筆有成交'
+   box.replaceChildren();more.hidden=n>=rows.length
+   table(box,['成交或委託日／訊號日','標的／部位','動作／原因','委託價','成交均價','成交金額／股數','費稅','賣出損益'],rows.slice(0,n).map(o=>[o.date+'\n訊號 '+o.signal_date,name(o.symbol)+'\n'+status[o.status],(o.side==='BUY'?'買入':'賣出')+'\n'+reasons[o.reason],fmt(o.limit),+o.fill_shares?fmt(o.fill_price):'—',money(o.fill_shares*o.fill_price)+' 元\n'+money(o.fill_shares)+' / '+money(o.shares)+' 股',fmt(o.fee),o.pnl||'—']))
+   download.onclick=()=>{
+    const fields=Object.keys(orders[0]).filter(k=>k!=='pnl')
+    const csv=[fields.join(','),...rows.map(o=>fields.map(k=>o[k]).join(','))].join('\r\n')
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='B33.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)
    }
   }
-  form.oninput=()=>{limit=30;render()};more.onclick=()=>{limit+=30;render()};render()
- }catch(e){archive.textContent='回測紀錄讀取失敗 · '+e.message}
+  bar.oninput=()=>{n=30;show()};more.onclick=()=>{n+=30;show()};show()
+ }
+ function rules(){
+  const b=panel('策略規則與資料')
+  for(const t of ['新帳本自 2026/12/16 空手起算，初始資金 300 萬元。','最多 4 檔，單檔新買預算上限 24.8%。盤前固定委託，未成交不遞補。','動態基準依 20 日平均成交金額排序，保留前 400 名內既有成分，補足 200 檔。','回測以日 K 撮合。新帳本按已完成交易日的一般時段分 K 核對，每分鐘參與量上限 1%。','分 K 抽查 31 筆，30 筆通過行情檢查，其中 7 筆成交股數及均價皆與日 K 相同。'])el(b,'p',t)
+  for(const [label,path] of [['完整交易 CSV','backtest.csv'],['分 K 抽查 CSV','minute-check.csv'],['資料覆蓋報告','coverage.json']])el(el(b,'p'),'a',label).href='./b33/'+path
+ }
+ const views=[plan,performance,trades,rules]
+ function open(i){tab=i;body.replaceChildren();[...tabs.children].forEach((b,j)=>b.classList.toggle('active',i===j));views[i]()}
+ async function refresh(){
+  try{
+   const a=await read('account.json')
+   if(!h){
+    const [history,csv]=await Promise.all([read('history.json'),get('backtest.csv').then(r=>r.text())])
+    orders=parse(csv);costBasis(orders,history.actions);h=history
+    ;['持股與隔日計畫','歷史模擬績效','交易與未成交','規則與資料'].forEach((s,i)=>el(tabs,'button',s).onclick=()=>open(i))
+   }
+   p=a
+   notice.textContent='訊號日 '+p.signal_date+' ｜ 計畫交易日 '+p.trade_date+(p.trade_date<new Date(Date.now()+28800000).toISOString().slice(0,10)?' · 歷史計畫':'')
+   info.textContent='FinMind · '+(p.full_replay?'完整重播 · 動態基準已接續 '+p.benchmark_days+' 日':'完整重播待驗證')+' ｜ 歷史回測至 '+h.days.at(-1)[0]
+   if(tab===0)open(0)
+  }catch(e){notice.textContent='讀取失敗，請重新整理 · '+e.message}
+ }
+ hero.querySelector('#refresh').onclick=refresh
+ await refresh();setInterval(()=>{if(!document.hidden&&tab===0)refresh()},60000)
 }
