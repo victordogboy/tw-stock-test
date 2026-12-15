@@ -31,9 +31,13 @@ export async function dashboard(main,sel){
  async function live(){
   const p=await (await get('account.json')).json();
   now.replaceChildren();log.replaceChildren();
+  const taipei=new Date(Date.now()+8*3600000).toISOString().slice(0,10)
+  if(p.trade_date<taipei)el(now,'strong','歷史計畫，請勿作為今日委託')
   el(now,'b',p.trade_date+' ｜ '+p.state);
   el(now,'p','現金 '+fmt(p.cash)+' 元 · 持股 '+(p.positions||'空手'));
   el(now,'p',p.note,'muted');
+  if(p.full_replay)el(now,'small','已從起算日重播 · 動態基準已接續 '+p.benchmark_days+' 日')
+  else el(now,'small','僅核對空手進場條件 · 完整帳本待驗證')
   for(const o of p.orders)el(now,'h3',o.symbol+' '+(o.side==='BUY'?'買':'賣')+' '+fmt(o.shares)+' 股 ｜ 限價 '+fmt(o.limit));
   el(log,'b','模擬帳本成交紀錄');
   if(!p.fills.length)el(log,'p','尚無成交');
@@ -44,6 +48,10 @@ export async function dashboard(main,sel){
  try{
   const all=parse(await (await get('backtest.csv')).text());
   if(all.length!==1130)throw Error('筆數不符');
+  const inspect=el(archive,'details')
+  el(inspect,'summary','分 K 抽查 · 30 筆中 7 筆股數及均價一致')
+  el(inspect,'p','31 筆有分 K，1 筆成交量未通過檢查。模擬帳本只計一般交易時段，逐分鐘最多參與 1% 成交量，與日 K 模擬結果會有差異。','muted')
+  const exportCheck=el(inspect,'a','下載 31 筆對照 CSV');exportCheck.href='./b33/minute-check.csv'
   const link=el(archive,'a','下載全部 CSV');link.href='./b33/backtest.csv';link.download='B33.csv';
   const form=el(archive,'div');form.style='display:flex;gap:6px;flex-wrap:wrap;margin:12px 0';
   const q=el(form,'input');q.placeholder='股票代號';q.style.width='105px';q.inputMode='numeric';
