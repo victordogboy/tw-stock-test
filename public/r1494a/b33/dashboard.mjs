@@ -55,7 +55,7 @@ function costBasis(orders,events){
  for(const o of [...orders].reverse()){
   while(byDate.length&&byDate[0].date<=o.date){
    const e=byDate.shift()
-   if(e.type!=='stock_entitlement'&&book[e.symbol])book[e.symbol].q+=e.shares_delta
+   if(e.type!=='stock_delivered'&&book[e.symbol])book[e.symbol].q+=e.shares_delta
   }
   const b=book[o.symbol]??={q:0,c:0},q=+o.fill_shares,v=q*o.fill_price
   if(!q)continue
@@ -152,7 +152,7 @@ export async function dashboard(main,sel){
    const rows=orders.filter(o=>name(o.symbol).includes(q.value.trim())&&(!month.selectedIndex||o.date.startsWith(month.value))&&(!side.selectedIndex||o.side===['','BUY','SELL'][side.selectedIndex])&&[true,+o.fill_shares>0,o.status==='partial',+o.fill_shares===0][state.selectedIndex])
    count.textContent=rows.length+' 筆委託 · '+rows.filter(o=>+o.fill_shares).length+' 筆有成交'
    box.replaceChildren();more.hidden=n>=rows.length
-   table(box,['成交或委託日／訊號日','標的／部位','動作／原因','委託價','成交均價','成交金額／股數','費稅','賣出損益'],rows.slice(0,n).map(o=>[o.date+'\n訊號 '+o.signal_date,name(o.symbol)+'\n'+status[o.status],(o.side==='BUY'?'買入':'賣出')+'\n'+reasons[o.reason],fmt(o.limit),+o.fill_shares?fmt(o.fill_price):'—',money(o.fill_shares*o.fill_price)+' 元\n'+money(o.fill_shares)+' / '+money(o.shares)+' 股',fmt(o.fee),o.pnl||'—']))
+   table(box,['成交或委託日／訊號日','標的／狀態','動作／原因','委託價','成交均價','成交金額／股數','費稅','賣出損益'],rows.slice(0,n).map(o=>[o.date+'\n訊號 '+o.signal_date,name(o.symbol)+'\n'+status[o.status],(o.side==='BUY'?'買入':'賣出')+'\n'+reasons[o.reason],fmt(o.limit),+o.fill_shares?fmt(o.fill_price):'—',money(o.fill_shares*o.fill_price)+' 元\n'+money(o.fill_shares)+' / '+money(o.shares)+' 股',fmt(o.fee),o.pnl||'—']))
    download.onclick=()=>{
     const fields=Object.keys(orders[0]).filter(k=>k!=='pnl')
     const csv=[fields.join(','),...rows.map(o=>fields.map(k=>o[k]).join(','))].join('\r\n')
