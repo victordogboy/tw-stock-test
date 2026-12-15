@@ -68,7 +68,7 @@ function costBasis(orders,events){
  }
 }
 export async function dashboard(main,sel){
- const hero=main.firstElementChild
+ const hero=sel.closest('.row')
  main.replaceChildren(hero);main.classList.add('b33')
  document.title='B33｜策略監控台';document.querySelector('.brand b').textContent='B33'
  hero.querySelector('h1').textContent='B33 十年動能策略'
