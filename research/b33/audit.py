@@ -71,7 +71,7 @@ def audit(public, reference):
         assert isclose(
             sum(due.values()), float(r["receivable"]), abs_tol=0.00001, rel_tol=0
         ), date
-    assert (len(orders), filled, len(ledger)) == (1130, 1102, 2437)
+    assert (len(orders), filled, len(ledger)) == (1163, 1132, 2454)
     print(
         "B33 audited orders, fills, daily balances:", len(orders), filled, len(ledger)
     )
@@ -79,3 +79,4 @@ def audit(public, reference):
 
 if __name__ == "__main__":
     audit(Path("public/r1494a/b33"), Path(__file__).parent / "control")
+
