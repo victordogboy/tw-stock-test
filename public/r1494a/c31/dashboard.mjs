@@ -116,6 +116,7 @@ async function loadTradeDetails(){
  txt('reversalLoad', '');
 }
 function tradeRows(){
+ const rows=[];
  const day=el('date').value, query=el('stock').value.trim(), filter=el('filter').value, month=el('tradeMonth').value;
  const capital=Number(el('capital').value);
  const nav=referenceSnapshots.findLast(snapshot=>snapshot.date<=day)?.nav;
@@ -135,7 +136,6 @@ function tradeRows(){
    null,null,tradingGate.get(o.date)===1?'開':'關']);
  }
  const status=o=>o.filled?'模型成交':'未成交';
- const rows=[];
  if (filter!=='limit' && filter!=='reversal') {
   for (const o of data.orders.filter(matches)) {
    if (filter && (filter==='yes')!==o.filled) continue;
