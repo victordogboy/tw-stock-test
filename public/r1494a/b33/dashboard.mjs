@@ -96,18 +96,28 @@ export async function dashboard(main,sel){
  const notice=el(main,'div','載入帳本…','notice'),info=el(main,'p','','muted'),tabs=el(main,'div','','tabs33'),body=el(main,'section')
  const panel=(title,parent=body)=>{const p=el(parent,'div','','panel');el(p,'h2',title);return p}
  const read=async f=>(await get(f)).json()
- let p,h,orders,tab=0
+ let p,h,orders,tab=0,busy=false,stale=false
+ const button=hero.querySelector('#refresh')
+ button.textContent='重讀帳本'
+ function status(){
+  const now=new Date(Date.now()+28800000).toISOString()
+  stale=p.trade_date<now.slice(0,10)||(p.trade_date===now.slice(0,10)&&now.slice(11,16)>='13:30')
+  notice.textContent=(stale?'已收盤，下一交易日計畫待更新 ｜ ':'')+'訊號日 '+p.signal_date+' ｜ 計畫交易日 '+p.trade_date
+  notice.style.color=stale?'#952f14':''
+ }
  const name=s=>(h.names[s]||'')+' ('+s+')'
  const holding=s=>(s||'').split(';').filter(Boolean).map(x=>x.split(':'))
  function plan(){
-  const b=panel('隔日盤前計畫')
+  if(!p)return
+  status()
+  const b=panel(stale?'歷史計畫 · 請勿作為新委託依據':'隔日盤前計畫')
   el(b,'p',p.trade_date+' ｜ '+p.state+' · '+(p.market_on?'允許進場':'進場關閉'))
   el(b,'p',p.note,'muted')
   metric(b,[['帳戶淨值',money(p.equity??p.cash)],['可用現金',money(p.cash)],['持股',holding(p.positions).length+' 檔'],['盤前委託',p.orders.length+' 筆']])
-  el(b,'h3','今日持股與買賣計畫')
+  el(b,'h3',p.trade_date+' 持股與買賣計畫')
   const pos=new Map(holding(p.positions)),codes=new Set([...pos.keys(),...p.orders.map(o=>o.symbol)])
-  if(!codes.size)el(b,'p','目前空手，今日無買賣委託。')
-  else table(b,['標的','今日動作','持有股數','委託價','委託股數','預留金額','原因'],[...codes].map(s=>{
+  if(!codes.size)el(b,'p','該交易日盤前空手，無買賣委託。')
+  else table(b,['標的','計畫動作','持有股數','委託價','委託股數','預留金額','原因'],[...codes].map(s=>{
    const o=p.orders.find(x=>x.symbol===s)
    return [name(s),!o?'續抱':o.side==='BUY'?'買入':'賣出',pos.get(s)||0,o?.limit??'—',o?.shares??'—',money(o?.reserved||0),reasons[o?.reason]||'—']
   }))
@@ -180,20 +190,27 @@ export async function dashboard(main,sel){
  const views=[plan,performance,trades,rules]
  function open(i){tab=i;body.replaceChildren();[...tabs.children].forEach((b,j)=>b.classList.toggle('active',i===j));views[i]()}
  async function refresh(){
+  if(busy)return
+  busy=true;button.disabled=true
   try{
    const a=await read('account.json')
+   if(!a.full_replay||!/^\d{4}-\d{2}-\d{2}$/.test(a.trade_date)||!(a.signal_date<a.trade_date)||!Array.isArray(a.orders)||!Array.isArray(a.fills)||a.trade_date<p?.trade_date)throw Error('帳本日期或驗證狀態異常')
    if(!h){
     const [history,csv]=await Promise.all([read('history.json'),get('backtest.csv').then(r=>r.text())])
     orders=parse(csv);costBasis(orders,history.actions);h=history
     ;['持股與隔日計畫','歷史模擬績效','交易與未成交','規則與資料'].forEach((s,i)=>el(tabs,'button',s).onclick=()=>open(i))
    }
    p=a
-   notice.textContent='訊號日 '+p.signal_date+' ｜ 計畫交易日 '+p.trade_date+(p.trade_date<new Date(Date.now()+28800000).toISOString().slice(0,10)?' · 歷史計畫':'')
+   status()
    info.textContent='FinMind · '+(p.full_replay?'完整重播 · 動態基準已接續 '+p.benchmark_days+' 日':'完整重播待驗證')+' ｜ 歷史回測至 '+h.days.at(-1)[0]
    if(tab===0)open(0)
-  }catch(e){notice.textContent='讀取失敗，請重新整理 · '+e.message}
+  }catch(e){
+   notice.textContent='帳本更新失敗，暫停顯示計畫 · '+e.message
+   if(tab===0)body.replaceChildren()
+   p=null
+  }finally{busy=false;button.disabled=false}
  }
- hero.querySelector('#refresh').onclick=refresh
- await refresh();setInterval(()=>{if(!document.hidden&&tab===0)refresh()},60000)
+ button.onclick=refresh
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+ await refresh();setInterval(()=>{if(!document.hidden)refresh()},60000)
 }
-
