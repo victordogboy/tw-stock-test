@@ -50,6 +50,7 @@ export async function a56QuotesRoute(request,env={},fetchImpl=fetch){
  if(request.method!=='GET')return json({ok:false,error:'GET required'},405);
  const u=new URL(request.url),codes=[...new Set((u.searchParams.get('codes')||'').split(',').filter(Boolean))].sort();
  if(!codes.length||codes.length>12||codes.some(c=>!/^\d{4,6}$/.test(c)))return json({ok:false,error:'Provide 1–12 numeric stock codes'},400);
+ if(u.searchParams.get("view")==="b33")return b33Quotes(u,codes,fetchImpl);
  const withMinutes=u.searchParams.get('minutes')==='1';
  if(withMinutes&&codes.length>6)return json({ok:false,error:'Minute requests support at most 6 codes'},400);
  const cache=globalThis.caches?.default,key=new Request(u.origin+'/__a56_yahoo_quotes_v2/'+(withMinutes?'minute/':'daily/')+codes.join(',')),now=Date.now();
@@ -95,4 +96,41 @@ export async function fetchYahooMinutes(symbol,fetchImpl=fetch,now=Date.now()){
   if(!r.ok)continue;const result=parseYahooMinutes(await r.json(),symbol,now);if(result)return result;
  }catch{}
  return {status:'unavailable',bars:[],fills_verified:false};
+}
+
+// B33 display only. Never substitute a bid, ask or trial match for a trade.
+export function parseMisTrade(row,now){
+ const {c,d,t,z,ex,ch}=row||{};
+ if(!['tse','otc'].includes(ex)||ch!==c+'.tw'||!/^\d{8}$/.test(d)||!/^\d\d:\d\d:\d\d$/.test(t)||t<'09:00:00'||t>'13:30:00'||!positive(Number(z))||row.ts==='1')return null;
+ const date=d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6);
+ const ms=Date.parse(date+'T'+t+'+08:00');
+ if(!Number.isFinite(ms)||ms>now+5000||day(ms)!==date)return null;
+ return {code:c,price:Number(z),source:'MIS',source_time:new Date(ms).toISOString(),trade_date:date,status:'available',exchange:ex==='otc'?'TPEX':'TWSE'};
+}
+async function b33Quotes(url,codes,fetchImpl){
+ if(codes.length>8)return json({ok:false},400);
+ const cache=globalThis.caches?.default,key=new Request(url.origin+'/__b33_mis_v1/'+codes.join(',')),now=Date.now();
+ try{
+  const hit=await cache?.match(key);
+  if(hit){const data=await hit.json();if(now-Date.parse(data.fetched_at)<4800)return json(data)}
+ }catch{}
+ const found=new Map();
+ try{
+  const api=new URL('https://mis.twse.com.tw/stock/api/getStockInfo.jsp');
+  api.search=new URLSearchParams({ex_ch:codes.flatMap(c=>['tse_'+c+'.tw','otc_'+c+'.tw']).join('|'),json:'1',delay:'0',_:String(now)});
+  const r=await fetchImpl(api,{signal:AbortSignal.timeout(3000),headers:{accept:'application/json'}});
+  if(r.ok)for(const row of (await r.json()).msgArray||[]){
+   const q=parseMisTrade(row,Date.now());
+   if(q&&codes.includes(q.code))found.set(q.code,q);
+  }
+ }catch{}
+ const quotes=await Promise.all(codes.map(async code=>{
+  const q=found.get(code);
+  if(q&&q.trade_date===day(now))return q;
+  const alt=await fetchYahooStock(code,fetchImpl,now);
+  return q&&(!alt.price||q.source_time>=alt.source_time)?q:alt;
+ }));
+ const body={ok:quotes.some(q=>q.price>0),fetched_at:new Date(now).toISOString(),quotes};
+ if(body.ok&&cache)try{await cache.put(key,new Response(JSON.stringify(body),{headers:{'cache-control':'public,max-age=4'}}))}catch{}
+ return json(body,body.ok?200:503);
 }
