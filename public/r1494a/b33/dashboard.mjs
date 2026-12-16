@@ -10,7 +10,7 @@ export function parse(csv){
  }).reverse()
 }
 const reasons={prior_momentum:'動能進場',prior_rebound:'反彈進場',concentration_trim:'集中度減碼',prior_close_exit:'收盤條件出場',risk_reduce:'風險減碼'};
-const status={filled:'全數成交',partial:'部分成交',locked_down:'跌停未成交',locked_up:'漲停未成交',not_traded_through:'未穿價',invalid_or_missing_bar:'行情缺漏',volume_cap:'量能不足'};
+const status={filled:'全數成交',partial:'部分成交',locked_down:'跌停未成交',locked_up:'漲停未成交',not_traded_through:'未達模擬成交條件',invalid_or_missing_bar:'行情缺漏',volume_cap:'量能不足'};
 function el(parent,tag,text='',cls=''){
  const node=document.createElement(tag);node.textContent=text;node.className=cls;parent.append(node);return node
 }
@@ -122,13 +122,17 @@ export async function dashboard(main,sel){
     el(top,'strong',name(s))
     el(top,'span',o?reasons[o.reason]||'委託':'續抱')
     const line=el(card,'div'),px=el(line,'b','現價 —'),flag=el(line,'strong','查詢中')
-    if(o)el(card,'p',(buy?'買入':'賣出')+' '+money(o.shares)+' 股 · 限價 '+fmt(o.limit)+' · 現價 '+(buy?'< ':'> ')+fmt(o.limit)+' 才穿價')
+    if(o){
+     const limit=fmt(o.limit)
+     el(card,'p',(buy?'限價買入 ':'限價賣出 ')+money(o.shares)+' 股 · 限價 '+limit+' 元')
+     el(card,'p',buy?'開盤低於 '+limit+' 元就符合，不用等反彈。開盤較高或同價，等價格低於 '+limit+' 元。':'開盤高於 '+limit+' 元就符合。開盤較低或同價，等價格高於 '+limit+' 元。')
+    }
     el(card,'p','持有 '+money(pos.get(s)||0)+' 股'+(o?.reserved?' · 預留 '+money(o.reserved)+' 元':''),'muted')
     const stamp=el(card,'p','','muted')
     return {s,o,px,flag,stamp,buy}
    })
   })
-  el(parent,'p','一般交易報價，零股價格可能不同。綠燈只代表現價穿過限價，成交股數仍待盤後分 K 核對。','muted')
+  el(parent,'p','綠燈只代表當下價格符合模擬條件。實際同價也可能成交，請以券商回報為準。零股報價可能不同，模擬成交股數盤後核對。','muted')
   const taipei=ms=>new Date(ms+28800000).toISOString()
   function active(){
    const local=taipei(Date.now()),hm=local.slice(11,16)
@@ -160,7 +164,7 @@ export async function dashboard(main,sel){
     const pass=fresh&&o&&(buy?q.price<o.limit:q.price>o.limit)
     px.textContent=(old?'前次報價 ':fresh?'現價 ':'報價 ')+fmt(q.price)
     stamp.textContent=q.source+' · '+time.slice(0,19).replace('T',' ')+(q.source==='MIS'?'':' · 可能延遲')
-    flag.textContent=old?'非今日':!live?'非計畫盤中':!fresh?'僅供參考':!o?'續抱':pass?'● 現價穿價':q.price===o.limit?'同價未穿':'現價未穿'
+    flag.textContent=old?'非今日':!live?'非計畫盤中':!fresh?'僅供參考':!o?'續抱':pass?(buy?'● 低於買入限價':'● 高於賣出限價'):q.price===o.limit?'同價，模擬暫不計':'目前價格未符合'
     if(pass)flag.style.color='#087543'
    }
    note.textContent=(count?count<items.length?'部分缺報價 · ':'查詢 ':'查詢失敗 · ')+taipei(now).slice(11,19)+(live?' · 每 5 秒查詢':' · 盤中每 5 秒查詢')
