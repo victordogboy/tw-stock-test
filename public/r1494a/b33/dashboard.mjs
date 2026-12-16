@@ -71,10 +71,14 @@ export async function dashboard(main,sel){
  const hero=sel.closest('.row')
  main.replaceChildren(hero);main.classList.add('b33')
  document.title='B33｜策略監控台';document.querySelector('.brand b').textContent='B33'
- hero.querySelector('h1').textContent='B33 十年動能策略'
+ hero.querySelector('h1').textContent='B33 動能與反彈策略'
  hero.querySelector('#heroDescription').textContent='233 檔 · 最多 4 檔 · 無 BTC · 往返成本 0.5855%'
  sel.value='B33';sel.onchange=()=>{const u=new URL(location.href);u.searchParams.set('strategy',sel.value);localStorage.setItem('r1494a-strategy',sel.value);location.assign(u)}
  el(main,'style',`
+ .b33 .quotes33{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:10px}
+ .b33 .stock33{border:1px solid #dde6df;border-radius:12px;padding:12px;font-size:14px}
+ .b33 .stock33>div{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px}
+ .b33 .stock33 b{font-size:19px}.b33 .stock33 p{margin:4px 0;font-size:12px}
  .b33 .tabs33{display:flex;gap:clamp(8px,2vw,25px);border-bottom:1px solid #dfe5dc;margin:10px 0 16px}
  .b33 .tabs33 button{background:none;color:#65736d;box-shadow:none;padding:11px 0;border:0;border-radius:0;font-weight:500;white-space:nowrap;font-size:clamp(11px,3vw,15px)}
  .b33 .tabs33 button.active{border-bottom:3px solid #176a51;color:#176a51;font-weight:bold}
@@ -107,6 +111,66 @@ export async function dashboard(main,sel){
  }
  const name=s=>(h.names[s]||'')+' ('+s+')'
  const holding=s=>(s||'').split(';').filter(Boolean).map(x=>x.split(':'))
+ let stopQuotes=()=>{}
+ function monitor(parent,codes,pos){
+  const bar=el(parent,'div','','bar33'),reload=el(bar,'button','更新現價'),note=el(bar,'span','查詢中…','muted')
+  const grid=el(parent,'div','','quotes33')
+  const items=[...codes].flatMap(s=>{
+   const list=p.orders.filter(o=>o.symbol===s)
+   return (list.length?list:[null]).map(o=>{
+    const card=el(grid,'div','','stock33'),top=el(card,'div'),buy=o?.side==='BUY'
+    el(top,'strong',name(s))
+    el(top,'span',o?reasons[o.reason]||'委託':'續抱')
+    const line=el(card,'div'),px=el(line,'b','現價 —'),flag=el(line,'strong','查詢中')
+    if(o)el(card,'p',(buy?'買入':'賣出')+' '+money(o.shares)+' 股 · 限價 '+fmt(o.limit)+' · 現價 '+(buy?'< ':'> ')+fmt(o.limit)+' 才穿價')
+    el(card,'p','持有 '+money(pos.get(s)||0)+' 股'+(o?.reserved?' · 預留 '+money(o.reserved)+' 元':''),'muted')
+    const stamp=el(card,'p','','muted')
+    return {s,o,px,flag,stamp,buy}
+   })
+  })
+  el(parent,'p','一般交易報價，零股價格可能不同。綠燈只代表現價穿過限價，成交股數仍待盤後分 K 核對。','muted')
+  const taipei=ms=>new Date(ms+28800000).toISOString()
+  function active(){
+   const local=taipei(Date.now()),hm=local.slice(11,16)
+   return local.slice(0,10)===p?.trade_date&&hm>='09:00'&&hm<'13:30'
+  }
+  let controller,closed=false
+  async function update(){
+   if(closed||reload.disabled||document.hidden)return
+   reload.disabled=true
+   controller=new AbortController()
+   const timeout=setTimeout(()=>controller.abort(),12000)
+   let quotes=[]
+   try{
+    const r=await fetch('/api/c26/a56/quotes?view=b33&codes='+[...codes].join(','),{cache:'no-store',signal:controller.signal})
+    if(r.ok)quotes=(await r.json()).quotes||[]
+   }catch{}finally{clearTimeout(timeout);reload.disabled=false}
+   if(closed)return
+   const now=Date.now(),live=active()
+   let count=0
+   for(const {s,o,px,flag,stamp,buy} of items){
+    const q=quotes.find(x=>x.code===s),ms=Date.parse(q?.source_time)
+    flag.style.color=''
+    if(!(q?.price>0)||!Number.isFinite(ms)||ms>now+5000){
+     px.textContent='現價 —';flag.textContent='無有效報價';stamp.textContent='請稍後重試';continue
+    }
+    count++
+    const time=taipei(ms),old=time.slice(0,10)!==taipei(now).slice(0,10)
+    const fresh=live&&!old&&now-ms<=30000&&q.source==='MIS'
+    const pass=fresh&&o&&(buy?q.price<o.limit:q.price>o.limit)
+    px.textContent=(old?'前次報價 ':fresh?'現價 ':'報價 ')+fmt(q.price)
+    stamp.textContent=q.source+' · '+time.slice(0,19).replace('T',' ')+(q.source==='MIS'?'':' · 可能延遲')
+    flag.textContent=old?'非今日':!live?'非計畫盤中':!fresh?'僅供參考':!o?'續抱':pass?'● 現價穿價':q.price===o.limit?'同價未穿':'現價未穿'
+    if(pass)flag.style.color='#087543'
+   }
+   note.textContent=(count?count<items.length?'部分缺報價 · ':'查詢 ':'查詢失敗 · ')+taipei(now).slice(11,19)+(live?' · 每 5 秒查詢':' · 盤中每 5 秒查詢')
+  }
+  reload.onclick=update
+  let wasActive=active()
+  const timer=setInterval(()=>{const current=active();if(current||wasActive)update();wasActive=current},5000)
+  stopQuotes=()=>{closed=true;clearInterval(timer);controller?.abort()}
+  update()
+ }
  function plan(){
   if(!p)return
   status()
@@ -117,10 +181,7 @@ export async function dashboard(main,sel){
   el(b,'h3',p.trade_date+' 持股與買賣計畫')
   const pos=new Map(holding(p.positions)),codes=new Set([...pos.keys(),...p.orders.map(o=>o.symbol)])
   if(!codes.size)el(b,'p','該交易日盤前空手，無買賣委託。')
-  else table(b,['標的','計畫動作','持有股數','委託價','委託股數','預留金額','原因'],[...codes].map(s=>{
-   const o=p.orders.find(x=>x.symbol===s)
-   return [name(s),!o?'續抱':o.side==='BUY'?'買入':'賣出',pos.get(s)||0,o?.limit??'—',o?.shares??'—',money(o?.reserved||0),reasons[o?.reason]||'—']
-  }))
+  else monitor(b,codes,pos)
   const l=panel('模擬帳本成交紀錄')
   table(l,['成交日','標的','動作','成交均價','股數','費稅'],[...p.fills].reverse().map(o=>[o.date,name(o.symbol),o.side==='BUY'?'買入':'賣出',fmt(o.fill_price),o.fill_shares,fmt(o.fee)]))
   table(panel('交易開關逐日核對 · 歷史回測'),['交易日','進場開關','持股','股票曝險','淨值'],h.days.slice(-10).reverse().map(r=>[r[0],r[5]?'開':'關',holding(r[4]).length,pct(r[3]/r[1]),money(r[1])]))
@@ -184,11 +245,11 @@ export async function dashboard(main,sel){
  }
  function rules(){
   const b=panel('策略規則與資料')
-  for(const t of ['新帳本自 2026/12/16 空手起算，初始資金 300 萬元。','最多 4 檔，單檔新買預算上限 24.8%。盤前固定委託，未成交不遞補。','動態基準依 20 日平均成交金額排序，保留前 400 名內既有成分，補足 200 檔。','回測以日 K 撮合。新帳本按已完成交易日的一般時段分 K 核對，每分鐘參與量上限 1%。','分 K 抽查 31 筆，30 筆通過行情檢查，其中 7 筆成交股數及均價皆與日 K 相同。'])el(b,'p',t)
+  for(const t of ['動能與反彈是兩種進場訊號。市場廣度恢復用於判斷能否進場，沒有獨立的恢復買單。','弱勢反彈有兩種條件。訊號日前五日累跌至少 2%，訊號日上漲至少 0.8%。另一種是融資維持率代理值低於 165%、三日回升、融資餘額十日減少超過 2%，且訊號日上漲。','新帳本自 2026/12/16 空手起算，初始資金 300 萬元。','最多 4 檔，單檔新買預算上限 24.8%。盤前固定委託，未成交不遞補。','動態基準依 20 日平均成交金額排序，保留前 400 名內既有成分，補足 200 檔。','回測以日 K 撮合。新帳本按已完成交易日的一般時段分 K 核對，每分鐘參與量上限 1%。','分 K 抽查 31 筆，30 筆通過行情檢查，其中 7 筆成交股數及均價皆與日 K 相同。'])el(b,'p',t)
   for(const [label,path] of [['完整交易 CSV','backtest.csv'],['分 K 抽查 CSV','minute-check.csv'],['資料覆蓋報告','coverage.json']])el(el(b,'p'),'a',label).href='./b33/'+path
  }
  const views=[plan,performance,trades,rules]
- function open(i){tab=i;body.replaceChildren();[...tabs.children].forEach((b,j)=>b.classList.toggle('active',i===j));views[i]()}
+ function open(i){stopQuotes();tab=i;body.replaceChildren();[...tabs.children].forEach((b,j)=>b.classList.toggle('active',i===j));views[i]()}
  async function refresh(){
   if(busy)return
   busy=true;button.disabled=true
@@ -206,7 +267,7 @@ export async function dashboard(main,sel){
    if(tab===0)open(0)
   }catch(e){
    notice.textContent='帳本更新失敗，暫停顯示計畫 · '+e.message
-   if(tab===0)body.replaceChildren()
+   if(tab===0){stopQuotes();body.replaceChildren()}
    p=null
   }finally{busy=false;button.disabled=false}
  }
