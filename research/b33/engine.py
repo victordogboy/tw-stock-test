@@ -588,7 +588,7 @@ def downside_limits(daily_returns, c):
     return np.where(indicator.to_numpy() > c.threshold, c.multiplier, 1.0)
 
 
-def run(m, c, write=None, *, preopen=False, execute=fill):
+def run(m, c, write=None, *, preopen=False, execute=fill, opening=None):
     sy = m.symbols
     n = len(sy)
     qty = np.zeros(n, dtype=np.int64)
@@ -607,6 +607,20 @@ def run(m, c, write=None, *, preopen=False, execute=fill):
     highwater = np.full(n, np.nan)
     entry_fill_idx = np.full(n, np.nan)
     reversal_position = np.zeros(n, dtype=bool)
+    prior_ledger = []
+    if opening is not None:
+        k = m.dates.index(c.start) - 1
+        assert m.dates[k] == opening["date"]
+        cash, nav, peak = opening["cash"], opening["nav"], opening["peak"]
+        pending = [(k + delay, value) for delay, value in opening["pending"]]
+        prior_ledger = [{"equity": x} for x in opening["recent"]]
+        for code, (q, age, high, cost, reversal, mark) in opening["holds"].items():
+            j = m.index[code]
+            assert abs(m.m["close"][k,j] - mark) < 1e-6
+            qty[j], entry_day[j], last[j] = q, k - age, mark
+            highwater[j], entry_fill_idx[j] = np.array([high, cost]) * m.idx.iloc[k,j]
+            reversal_position[j] = reversal
+        assert abs(cash + np.nansum(qty * last) + sum(v for _,v in pending) - nav) < 1e-5
     momentum, short, trend, breadth = m.features(c)
     a = m.m
     breadth_series = pd.DataFrame(breadth).mean(axis=1).to_numpy()
@@ -753,7 +767,7 @@ def run(m, c, write=None, *, preopen=False, execute=fill):
                 adj <= highwater * (1 - c.rebound_trail)
             )
         # Previous equity is the allocation basis. No current-day price/volume in planning.
-        risk = allocation_scale(c, ledger, nav, b, weak_market)
+        risk = allocation_scale(c, prior_ledger + ledger[-c.lookback:], nav, b, weak_market)
         if ceilings is not None:
             risk = np.minimum(risk, ceilings[prev])
         history = (
