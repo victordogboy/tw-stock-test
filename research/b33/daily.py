@@ -67,21 +67,40 @@ def save(path, obj):
     )
 
 
+def next_pair(previous, now):
+    # Never use an intraday bar as a close. Only advance one published plan at a time.
+    signal = previous["trade_date"]
+    last = now.date() - dt.timedelta(days=int(now.hour < 18))
+    if signal > last.isoformat():
+        return None
+    end = (dt.date.fromisoformat(signal) + dt.timedelta(days=28)).isoformat()
+    shared = json.loads(Path("public/r1494a/c26/data/forward-status.json").read_text())
+    verified = (shared.get("private_storage_verified") and
+                shared.get("private_storage_as_of") == shared.get("full_market_last_verified") == signal)
+    try:
+        dates = sorted(set(r["date"] for r in fetch("TaiwanStockTradingDate", end, start=signal)))
+        if len(dates) < 2 or dates[0] != signal:
+            raise ValueError("exchange calendar incomplete")
+        trade = dates[1]
+    except ValueError:
+        if not verified:
+            raise
+        trade = shared["next_exchange_trade_date"]
+    if not signal < trade <= end or (verified and trade != shared["next_exchange_trade_date"]):
+        raise ValueError("exchange calendar conflict")
+    return signal, trade
+
+
 def daily():
-    coverage = json.loads(
-        Path("public/r1494a/c26/data/forward-status.json").read_text()
-    )
-    signal = coverage["full_market_last_verified"]
-    trade = coverage["next_exchange_trade_date"]
-    if (
-        not coverage["private_storage_verified"]
-        or coverage["private_storage_as_of"] != signal
-    ):
-        raise ValueError("shared calendar not verified")
     path = PUBLIC / "account.json"
     previous = json.loads(path.read_text())
-    if trade == previous["trade_date"] and previous.get("full_replay"):
+    now = dt.datetime.now(dt.timezone(dt.timedelta(hours=8)))
+    pair = next_pair(previous, now)
+    if pair is None:
+        print("B33 waiting for close", previous["trade_date"])
         return
+    signal, trade = pair
+    print("B33 replay", signal, trade, flush=True)
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         count = build(base, signal, trade)
@@ -89,10 +108,8 @@ def daily():
         result = decide(market, signal, trade, previous)
         result.update(full_replay=True, benchmark_days=count)
         save(path, result)
-        save(
-            PUBLIC / "coverage.json",
-            dict(signal=signal, trade=trade, benchmark_days=count, ready=True),
-        )
+        save(PUBLIC / "coverage.json",
+             dict(signal=signal, trade=trade, benchmark_days=count, ready=True))
         print("B33", signal, trade, count, len(result["history"]))
 
 
