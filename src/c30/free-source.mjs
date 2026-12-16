@@ -194,7 +194,7 @@ export async function c30FreeSourceRoute(req,env){
    if(!need.length)return response({ok:true,cached:true,code,dataset:ds,dates:dates.length,model_replayed:false});
    const permit=await reserve(v,intervalMs,tier);if(!permit.ok)return response({...permit,code:permit.code||'FREE_RATE_LIMIT'},429);
    const rows=await finmind(token,ds,code,from,to);
-   const selected=rows.filter(x=>x&&x.stock_id===code&&validDate(x.date)&&dates.includes(x.date));
+   const selected=rows.filter(x=>x&&x.stock_id===code&&validDate(x.date)&&need.includes(x.date));
    if(selected.length>8000)throw Error('Unexpected FinMind row count');
    return response({...await internal(v,'chip','POST',{code,dataset:ds,dates:need,rows:selected,source:'FinMind Free per-stock data_id'}),cached:false,model_replayed:false});
   }

@@ -1,3 +1,4 @@
+import {appendReplay} from './continuation.mjs';
 import {entryLimit,summarizeSession,yahooBars,observationLabel,officialClose} from '../c30/plan-live.mjs?v=20261203-json2';
 import {sizeC31Orders} from './order-sizing.mjs';
 import {loadC30ReversalReference} from '../c30/inline-adapter.mjs?v=20261203-json2';
@@ -123,6 +124,16 @@ function tradeRows(){
  const coreScale=capital>0&&shadowNav>0?capital/shadowNav:null;
  const tradingGate=new Map(data.daily.map(row=>[row.date,row.prior]));
  const matches=o=>o.date<=day&&(!month||o.date.startsWith(month))&&stockLabel(o.code).includes(query);
+ for(const o of (data.replay||[]).filter(matches)){
+  if(filter==='limit'||(filter==='reversal'&&o.sleeve!=='reversal')||(filter==='yes'&&!o.filled)||(filter==='no'&&o.filled))continue;
+  const time=Number.isInteger(o.minute)&&o.minute>=0?String(9+Math.floor(o.minute/60)).padStart(2,'0')+':'+String(o.minute%60).padStart(2,'0'):
+   ['MARKET_OPEN','STOP_GAP_OPEN'].includes(o.type)?'開盤':null;
+  const shares=o.filled&&coreScale?o.quantity*coreScale:null;
+  rows.push([o.date,time,o.signal,stockLabel(o.code),'接續試算・'+(o.sleeve==='core'?'核心':'反轉'),
+   o.side==='BUY'?'買入':'賣出',o.filled?'模型成交':'未成交',reasonNames[o.reason]??({topup:'補倉',reversal:'反轉操作'}[o.reason]||'待核對'),
+   o.level,o.price,shares?money(shares*o.price):null,shares?shares.toLocaleString('zh-TW',{maximumFractionDigits:3}):null,
+   null,null,tradingGate.get(o.date)===1?'開':'關']);
+ }
  const status=o=>o.filled?'模型成交':'未成交';
  const rows=[];
  if (filter!=='limit' && filter!=='reversal') {
@@ -179,13 +190,14 @@ function perf(){
  for(const d of daily){const k=d.date.slice(0,n);if(!periods.has(k))periods.set(k,{start:prev,peak:prev.nav,dd:0,openDays:0,days:0});
  const p=periods.get(k);p.peak=Math.max(p.peak,d.nav);p.dd=Math.min(p.dd,d.nav/p.peak-1);p.openDays+=Number(d.prior===1);p.days++;p.end=d;prev=d}
  return [...periods].reverse().filter(([k])=>k.startsWith(el('year').value)).map(([k,p])=>[k,pct(p.end.nav/p.start.nav-1),pct(p.dd),p.end.shadow_nav&&p.start.shadow_nav?pct(p.end.shadow_nav/p.start.shadow_nav-1):null,p.openDays+'／'+p.days,p.end.market&&p.start.market?pct(p.end.market/p.start.market-1):null])}
+ const attributed=daily.filter(row=>!row.estimate);
  let withoutSide=1;
- for(const d of daily)withoutSide*=1+d.daily_return-(sideContribution[d.date]??0);
- const end=daily.at(-1),gap=(end.nav-withoutSide)*100;
+ for(const d of attributed)withoutSide*=1+d.daily_return-(sideContribution[d.date]??0);
+ const end=attributed.at(-1),gap=(end.nav-withoutSide)*100;
  txt('sideSummary','截至 '+end.date+'，含反轉累積報酬 '+pct(end.nav-1)+'，扣除反轉貢獻後 '+pct(withoutSide-1)+'，相差 '+gap.toFixed(2)+' 個百分點。');
  const month = end.date.slice(0, 7);
  let monthlyWith = 1, monthlyWithout = 1, contributionDays = 0;
- for (const row of daily.filter(row => row.date.startsWith(month))) {
+ for (const row of attributed.filter(row => row.date.startsWith(month))) {
   const contribution = sideContribution[row.date] ?? 0;
   monthlyWith *= 1 + row.daily_return;
   monthlyWithout *= 1 + row.daily_return - contribution;
@@ -194,9 +206,9 @@ function perf(){
  const monthSummary = month + ' 截至 ' + end.date + '｜反轉貢獻日 ' + contributionDays +
   ' 天，對當月組合報酬的影響 ' + ((monthlyWith - monthlyWithout) * 100).toFixed(2) + ' 個百分點。';
  txt('sideMonth', monthSummary + ' 含反轉 ' + pct(monthlyWith - 1) + '，扣除反轉貢獻後 ' + pct(monthlyWithout - 1) + '。');
- txt('orderSideMonth', monthSummary + ' ');
+ txt('orderSideMonth', daily.at(-1).estimate?'接續期反轉損益尚未拆分。':monthSummary + ' ');
  const annualSide = new Map();
- for (const day of daily) {
+ for (const day of attributed) {
   const year = day.date.slice(0, 4);
   if (!annualSide.has(year)) annualSide.set(year, {withSide: 1, withoutSide: 1, days: 0});
   const result = annualSide.get(year), contribution = sideContribution[day.date] ?? 0;
@@ -207,11 +219,11 @@ function perf(){
  table('sideYears', ['年度','含反轉組合報酬','扣除反轉後','差額（百分點）','有貢獻日數'],
   [...annualSide].reverse().filter(([, result]) => result.days > 0).map(([year, result]) =>
    [year, pct(result.withSide-1), pct(result.withoutSide-1), ((result.withSide-result.withoutSide)*100).toFixed(2), result.days]));
- const sideRows=daily.filter(d=>d.side_names>0||sideContribution[d.date]).reverse().map(d=>[d.date,d.side_names,pct(sideContribution[d.date]??0)]);
+ const sideRows=attributed.filter(d=>d.side_names>0||sideContribution[d.date]).reverse().map(d=>[d.date,d.side_names,pct(sideContribution[d.date]??0)]);
  table('sideDays',['日期','收盤反轉持股檔數','當日組合報酬貢獻'],sideRows);
  table('returns',['期間','C31 淨報酬','收盤最大回撤','底層模擬報酬','外層開啟日／交易日','市場代理報酬'],[...periods(4),...periods(7)]);
  let peak=1,dd=0;for(const d of daily){peak=Math.max(peak,d.nav);dd=Math.min(dd,d.nav/peak-1)}
- txt('totals','截至 '+daily.at(-1).date+'　累積淨報酬 '+pct(daily.at(-1).nav-1)+'　收盤最大回撤 '+pct(dd));
+ txt('totals',(daily.at(-1).estimate?'含接續試算｜':'')+'截至 '+daily.at(-1).date+'　累積淨報酬 '+pct(daily.at(-1).nav-1)+'　收盤最大回撤 '+pct(dd));
  const canvas=el('curve'),ctx=canvas.getContext('2d'),logs=daily.flatMap(d=>d.market?[Math.log(d.nav),Math.log(d.market)]:[Math.log(d.nav)]),lo=Math.min(...logs),hi=Math.max(...logs);
  ctx.clearRect(0,0,canvas.width,canvas.height);
  for(const [key,color] of [['market','#83938a'],['nav','#146344']]){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();daily.forEach((d,i)=>{if(!d[key])return;const x=5+990*i/Math.max(1,daily.length-1),y=234-228*(Math.log(d[key])-lo)/(hi-lo||1);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
@@ -423,19 +435,20 @@ function render(){
  const last=p?.breadth.at(-1);
  const closed=verifiedFlat(p);
  const day=el('date').value, continued=d.flatContinuation===true;
- txt('perfBasis',continued?day+' 已核對交易開關關閉，股票曝險與反轉貢獻均為零。累積策略淨值已接續至本日，市場代理指數'+(d.market?'已核對至 '+day:'仍截至 '+p.anchor)+'。':'完整績效帳本日期 '+d.date);
- txt('orderDay',continued?day+' 核對結果：核心與反轉委託均為零。下表列出截至當日的歷史紀錄。':'');
+ txt('perfBasis',d.estimate?'原帳本及空手核對至 '+data.frozenThrough+'，其後至 '+day+' 為接續試算，尚未完成十年帳戶逐日對帳。':continued?day+' 已核對交易開關關閉，股票曝險與反轉貢獻均為零。累積策略淨值已接續至本日，市場代理指數'+(d.market?'已核對至 '+day:'仍截至 '+p.anchor)+'。':'完整績效帳本日期 '+d.date);
+ txt('orderDay',d.estimate?'截至 '+day+'｜'+data.frozenThrough+' 後為底層模型重播，金額與股數按試算本金換算，非券商成交。':continued?day+' 核對結果：核心與反轉委託均為零。下表列出截至當日的歷史紀錄。':'');
  txt('planSide',p?.status==='checkpoint_plan_ready'?'增量接續版：底層反轉持股 '+p.checkpoint_plan.shadow_holdings.filter(h=>h.sleeve==='reversal').length+' 檔。'+(p.checkpoint_plan.reversal_watch?'反轉盤中觀察條件存在，非已成交。':'反轉依原引擎判斷。'):closed?p.trade_date+' 反轉部位維持空手，反轉買單 0 筆、賣單 0 筆。'+p.anchor+' 之後至 '+p.signal_date+' 的已核對交易日，反轉對組合報酬貢獻為 0%。':'反轉委託與績效待重播核對。');
- const without=data.daily.reduce((v,row)=>v*(1+row.daily_return-(sideContribution[row.date]??0)),1);
- txt('planSideHistory','截至 '+latest+'，固定原配置逐日扣除反轉貢獻後，十年累積報酬從 '+pct(data.daily.at(-1).nav-1)+' 降至 '+pct(without-1)+'。反轉累積影響 '+((data.daily.at(-1).nav-without)*100).toFixed(2)+' 個百分點。');
+ const basis=data.daily.filter(row=>!row.estimate);
+ const without=basis.reduce((v,row)=>v*(1+row.daily_return-(sideContribution[row.date]??0)),1);
+ txt('planSideHistory','截至 '+basis.at(-1).date+'，固定原配置逐日扣除反轉貢獻後，十年累積報酬從 '+pct(basis.at(-1).nav-1)+' 降至 '+pct(without-1)+'。反轉累積影響 '+((basis.at(-1).nav-without)*100).toFixed(2)+' 個百分點。');
 
  const today=new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
  const expired=p&&(p.trade_date<today||Boolean(sharedPriceDay&&sharedPriceDay>p.signal_date));
- txt('status',p?'訊號日 '+p.signal_date+' ｜ '+(p.status==='requires_full_replay'?'委託未產出 ':expired?'歷史計畫日 ':'計畫交易日 ')+p.trade_date:'尚無可核對的盤前計畫');
+ txt('status',expired&&!archivedPlan?'下一交易日計畫待重播｜以下僅供查閱 '+p.trade_date+' 歷史計畫':p?'訊號日 '+p.signal_date+' ｜ '+(p.status==='requires_full_replay'?'委託未產出 ':expired?'歷史計畫日 ':'計畫交易日 ')+p.trade_date:'尚無可核對的盤前計畫');
  renderSizedOrders(p,closed,expired);
  txt('flash',p&&sharedPriceDay>p.signal_date?'FinMind 行情已更新至 '+sharedPriceDay+'，等待 C31 策略重播。'+sourceMessage:sourceMessage);
  txt('plan',closed?(expired?'歷史計畫':'盤前計畫')+' '+p.trade_date+'｜維持空手，股票曝險 0%。買入 0 筆、賣出 0 筆。'+p.signal_date+' 收盤市場廣度 '+last.above+'／'+last.eligible+'（'+pct(last.above/last.eligible)+'）。原版市場開關的至少一項條件未通過。':p?.status==='checkpoint_plan_ready'?(expired?'歷史計畫 ':'盤前計畫 ')+p.trade_date+'｜'+(p.checkpoint_plan.gate_open?'允許策略持股':'停止新建倉')+'。':p?.status==='verified_sizing_inputs'&&!expired?'盤前委託試算 '+p.trade_date+'，請查看下方股數。':p?.status==='requires_full_replay'?'市場廣度 '+pct(last.above/last.eligible)+'。'+p.trade_date+' 的委託尚未產出。'+shadowReplayMessage(p):p?'委託待核對。':'尚未取得 C31 計畫。');
- if(p)table('gateDays',['訊號日期','高於 120 日指數均線','合格檔數','市場廣度','110 日乖離','40 日報酬','市場條件'],p.breadth.map(r=>[r.date,r.above,r.eligible,pct(r.above/r.eligible),Number.isFinite(r.heat110)?pct(r.heat110):null,Number.isFinite(r.momentum40)?pct(r.momentum40):null,p.gate_version===2?(potentialGate(r,p)?'通過，待核對底層空倉':'不通過'):'待補完整條件']));
+ if(p)table('gateDays',['訊號日期','高於 120 日指數均線','合格檔數','市場廣度','110 日乖離','40 日報酬','市場條件'],[...p.breadth].reverse().map(r=>[r.date,r.above,r.eligible,pct(r.above/r.eligible),Number.isFinite(r.heat110)?pct(r.heat110):null,Number.isFinite(r.momentum40)?pct(r.momentum40):null,p.gate_version===2?(potentialGate(r,p)?'通過，待核對底層空倉':'不通過'):'待補完整條件']));
  else el('gateDays').replaceChildren();
  txt('hold',continued?day+' 核心與反轉均空手。':d.date+' 底層核心 '+d.core_names+' 檔、反轉 '+d.side_names+' 檔。當日調整 '+pct(d.transfer)+'，開盤前配置 '+pct(d.weight_start)+'，收盤配置 '+pct(d.weight_end)+'。');
  const capital=Number(el('capital').value);
@@ -465,7 +478,7 @@ async function refresh(){
  const latest=document.createElement('button');latest.textContent='回到最新盤前計畫';latest.onclick=()=>{archivedPlan=null;render()};
  planControls.replaceChildren(back,latest);el('plan').after(planControls);
  const viewingHistory=prev && prev!==data?.daily.at(-1)?.date;
- data=extendFlatHistory(h,forwardPlan);const dates=data.daily.map(d=>d.date);options('date',[...dates].reverse());if(viewingHistory && dates.includes(prev))el('date').value=prev;index=selectedIndex();render();
+ data=extendFlatHistory(h,forwardPlan);if(verifiedBreadth(forwardPlan))data=appendReplay(data,forwardPlan);const dates=data.daily.map(d=>d.date);options('date',[...dates].reverse());if(viewingHistory && dates.includes(prev))el('date').value=prev;index=selectedIndex();render();
  table('rulesTable',['組別','指標','反號','連續天數','啟動門檻','解除門檻','配置'],h.rules.map((r,i)=>[i<2?'85%':'15%',featureNames[r.feature],r.sign?'是':'否',r.confirm,r.enter,r.recover,pct(r.weight)]));
  const [official]=await Promise.allSettled([fetch('/api/c30/latest',{cache:'no-store',signal:AbortSignal.timeout(65000)}).then(r=>r.json()),refreshSharedData(),loadTradeDetails().then(orders)]);
  const m=official.value;quoteDate=m?.as_of;
@@ -488,7 +501,17 @@ el('strategy').onchange=()=>{
 };
 for(const id of ['c26-token-save','c26-token-clear'])el(id)?.addEventListener('click',refreshSharedData);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSharedData()});
-el('refresh').onclick=refresh;el('date').onchange=()=>{index=selectedIndex();visible=100;render()};
+el('refresh').onclick=async()=>{
+ await refresh();
+ if(sharedPriceDay&&forwardPlan&&sharedPriceDay>forwardPlan.signal_date){
+  try{
+   const response=await fetch('/api/c26/a56/refresh',{method:'POST',signal:AbortSignal.timeout(10000)});
+   if(!response.ok)throw Error();
+   const job=await response.json();
+   txt('status',el('status').textContent+(['queued','running'].includes(job.state)?'｜共用重播已排程，待 C31 驗證':'｜等待下一輪共用重播'));
+  }catch{txt('loadError','無法確認共用重播排程，保留歷史計畫。')}
+ }
+};el('date').onchange=()=>{index=selectedIndex();visible=100;render()};
 el('capital').value=localStorage.getItem('c31-capital')||'3000000';
 el('capital').onchange=()=>{if(el('capital').valueAsNumber>0)localStorage.setItem('c31-capital',el('capital').value);if(data)render()};
 el('year').onchange=perf;el('more').onclick=()=>{visible+=200;orders()};
