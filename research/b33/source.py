@@ -70,17 +70,17 @@ def build(base,signal,trade):
         frames.append(market[['date','stock_id','close','trading_money_twd']])
         p=market[market.stock_id.isin(SYMBOLS)].copy()
         p['official_normal_observed']=False
-        if day>='2026-11-30':
+        if day>=ANCHOR:
             contracts={r['futures_id'] for r in fetch('TaiwanFuturesDaily',day)}
             observed={s for s,codes in SEED['contracts'].items() if contracts.intersection(codes)}
             if len(observed)<180:raise ValueError('futures coverage '+day)
             p['official_normal_observed']=p.stock_id.isin(observed)
         prices.append(p.merge(lim[['date','stock_id','reference_price','limit_up','limit_down']],how='left',on=['date','stock_id'],validate='1:1'))
-        if day>=ANCHOR:
+        if day>='2026-11-02':
             m=stock('TaiwanStockMarginPurchaseShortSale',day)
             if len(m)<180:raise ValueError('margin coverage '+day)
             margins.append(m)
-        if day>='2026-10-20':
+        if day>='2026-10-12':
             f=stock('TaiwanStockInstitutionalInvestorsBuySell',day)
             f=f[f.name.isin(['Foreign_Investor','Investment_Trust'])].copy()
             f['net']=f.buy-f.sell
