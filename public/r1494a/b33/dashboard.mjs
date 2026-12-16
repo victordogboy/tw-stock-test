@@ -131,6 +131,17 @@ export async function dashboard(main,sel){
    const c=panel('累積淨值',area)
    el(c,'p','累積報酬 '+pct(ret)+' · 最大回撤 '+pct(dd)+' · 加權指數 '+pct(r[6]-1))
    el(c,'p','試算淨值 '+money(cap.value*(1+ret))+' 元 · 僅等比例換算，不改動原始持股','muted');chart(c,rows)
+   const tail=rows.filter(d=>d[0]>='2026-11-23')
+   if(tail.length){
+    const start=rows[rows.length-tail.length-1], [gain,drop]=stats(tail,start[1])
+    const x=panel('11/23 起 · 歷史帳本接續',area)
+    el(x,'p','截至 '+r[0]+' · 報酬 '+pct(gain)+' · 區間最大回撤 '+pct(drop)+' · 加權指數 '+pct(r[6]/start[6]-1))
+    el(x,'p','沿用 11/20 收盤持股及交割款。12/16 另以 300 萬空手起算。','muted')
+    table(x,['日期','當日報酬','淨值','委託','成交'],tail.map((v,i)=>{
+     const os=orders.filter(o=>o.date===v[0])
+     return [v[0],pct(v[1]/(tail[i-1]||start)[1]-1),money(v[1]),os.length,os.filter(o=>+o.fill_shares).length]
+    }).reverse())
+   }
    const block=panel('年度與逐月績效',area),years=[...new Set(rows.map(d=>d[0].slice(0,4)))].reverse(),year=select(block,years),out=el(block,'div')
    function group(period){
     const a=rows.filter(d=>d[0].startsWith(period)),prev=rows[rows.indexOf(a[0])-1],v=stats(a,prev?.[1]??3000000)
@@ -143,13 +154,13 @@ export async function dashboard(main,sel){
  }
  function trades(){
   const b=panel('交易與未成交')
-  el(b,'p','2016/11/21 – 2026/11/20 · 日 K 回測。賣出損益依平均成本扣除費稅，不含現金股利。','muted')
+  el(b,'p','2016/11/21 – 2026/12/15 · 日 K 回測。賣出損益依平均成本扣除費稅，不含現金股利。','muted')
   const bar=el(b,'div','','bar33'),q=el(bar,'input');q.placeholder='股票代號或名稱'
-  const month=select(bar,['全部月份',...new Set(orders.map(o=>o.date.slice(0,7)))]),side=select(bar,['全部委託','買入','賣出']),state=select(bar,['全部狀態','有成交','部分成交','未成交']),download=el(bar,'button','匯出目前篩選 CSV')
+  const month=select(bar,['全部月份','11/23 – 12/15',...new Set(orders.map(o=>o.date.slice(0,7)))]),side=select(bar,['全部委託','買入','賣出']),state=select(bar,['全部狀態','有成交','部分成交','未成交']),download=el(bar,'button','匯出目前篩選 CSV')
   const count=el(b,'p','','muted'),box=el(b,'div'),more=el(b,'button','再載入 30 筆')
   let n=30
   function show(){
-   const rows=orders.filter(o=>name(o.symbol).includes(q.value.trim())&&(!month.selectedIndex||o.date.startsWith(month.value))&&(!side.selectedIndex||o.side===['','BUY','SELL'][side.selectedIndex])&&[true,+o.fill_shares>0,o.status==='partial',+o.fill_shares===0][state.selectedIndex])
+   const rows=orders.filter(o=>name(o.symbol).includes(q.value.trim())&&(!month.selectedIndex||(month.selectedIndex===1?o.date>="2026-11-23":o.date.startsWith(month.value)))&&(!side.selectedIndex||o.side===['','BUY','SELL'][side.selectedIndex])&&[true,+o.fill_shares>0,o.status==='partial',+o.fill_shares===0][state.selectedIndex])
    count.textContent=rows.length+' 筆委託 · '+rows.filter(o=>+o.fill_shares).length+' 筆有成交'
    box.replaceChildren();more.hidden=n>=rows.length
    table(box,['成交或委託日／訊號日','標的／狀態','動作／原因','委託價','成交均價','成交金額／股數','費稅','賣出損益'],rows.slice(0,n).map(o=>[o.date+'\n訊號 '+o.signal_date,name(o.symbol)+'\n'+status[o.status],(o.side==='BUY'?'買入':'賣出')+'\n'+reasons[o.reason],fmt(o.limit),+o.fill_shares?fmt(o.fill_price):'—',money(o.fill_shares*o.fill_price)+' 元\n'+money(o.fill_shares)+' / '+money(o.shares)+' 股',fmt(o.fee),o.pnl||'—']))
@@ -185,3 +196,4 @@ export async function dashboard(main,sel){
  hero.querySelector('#refresh').onclick=refresh
  await refresh();setInterval(()=>{if(!document.hidden&&tab===0)refresh()},60000)
 }
+
