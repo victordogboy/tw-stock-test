@@ -1,6 +1,6 @@
 {
-  "checked_at": "2026-12-16T18:06:17.113Z",
-  "commit": "2643539d5e0de5042f3b2b1c259951206d4e7059",
+  "checked_at": "2026-12-16T18:25:36.392Z",
+  "commit": "3dcd70de3311b92ade363586c91a607633fd59ef",
   "production_url": "https://tw-stock-api.victordogboy.workers.dev/r1494a/",
   "deployed": true,
   "rules_http": 200,
@@ -104,6 +104,6 @@
   "after_market_date": "2026-12-15",
   "after_checked_through": "2026-12-15",
   "after_sync_status": "blocked",
-  "after_progress": "上櫃日線取得失敗：上櫃日線重新導向異常；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 56 檔（1565,3078,3081,3105,3152,3211,3227,3260）；Yahoo 須有同日實際成交金額才能補 OHLC",
+  "after_progress": "正在抓取官方日線、三大法人與融資券",
   "after_error": "上櫃日線取得失敗：上櫃日線重新導向異常；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 56 檔（1565,3078,3081,3105,3152,3211,3227,3260）；Yahoo 須有同日實際成交金額才能補 OHLC"
 }
