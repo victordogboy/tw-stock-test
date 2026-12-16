@@ -81,8 +81,11 @@ if __name__=='__main__':
     data=a.feed.read_bytes()
     calendar=json.loads(a.calendar.read_text())
     if hashlib.sha256(data).hexdigest()!=calendar['sha256_gzip']:raise ValueError('行情驗證碼不符')
-    dates=[r['date'] for r in calendar['days'] if ANCHOR<r['date']<=calendar['full_market_last_verified'] and r['state'] in ('available','cached')]
-    if dates[-1]!=calendar['full_market_last_verified']:raise ValueError('行情日不連續')
+    sessions=[r for r in calendar['days'] if r['date']>ANCHOR]
+    dates=[r['date'] for r in sessions]
+    if (not dates or dates!=sorted(set(dates)) or dates[-1]!=calendar['full_market_last_verified']
+            or any(r['state'] not in ('available','cached') for r in sessions)):
+        raise ValueError('行情日不連續，保留上一份計畫')
     through=a.through or dates[-1]
     if through not in dates:raise ValueError('requested close unavailable')
     trade=dates[dates.index(through)+1] if through!=dates[-1] else calendar['next_exchange_trade_date']

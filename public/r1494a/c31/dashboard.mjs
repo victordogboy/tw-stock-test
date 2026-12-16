@@ -1,4 +1,5 @@
-import {appendReplay} from './continuation.mjs';
+import {readyPlan,verifiedFlat,potentialGate} from './plan-state.mjs';
+import {continuedHistory} from './continuation.mjs?v=20261217-hourly2';
 import {entryLimit,summarizeSession,yahooBars,observationLabel,officialClose} from '../c30/plan-live.mjs?v=20261203-json2';
 import {sizeC31Orders} from './order-sizing.mjs';
 import {loadC30ReversalReference} from '../c30/inline-adapter.mjs?v=20261203-json2';
@@ -8,7 +9,7 @@ const el=id=>document.getElementById(id);
 const pct=n=>(100*n).toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
 const money=n=>Math.round(n).toLocaleString('zh-TW');
 const txt=(id,value)=>{el(id).textContent=value};
-let data, index,visible=100,quoteDate,sourceMessage='';
+let data, index,visible=100,sourceMessage='';
 let sourceRequest=0, sharedPriceDay;
 const chipDatasets=['TaiwanStockInstitutionalInvestorsBuySell','TaiwanStockMarginPurchaseShortSale','TaiwanStockSecuritiesLending'];
 
@@ -24,8 +25,6 @@ async function refreshSharedData(){
    const complete=(status.days||[]).filter(day=>day.price?.state==='available'&&
     chipDatasets.every(dataset=>day.chips?.[dataset]?.saved_codes?.length===233))
     .map(day=>day.date).sort().at(-1);
-   const priceDay=status.days?.find(day=>day.date===status.latest_price_date);
-   const count=priceDay?.price?.stock_count;
    message='共用 FinMind 資料庫｜日 K 更新至 '+(status.latest_price_date||'尚無')+
     '｜日 K 與三類籌碼最後完整日 '+(complete||'尚無')+'｜已保存 '+(status.stored_days||0)+' 日';
   }
@@ -33,7 +32,7 @@ async function refreshSharedData(){
   message='共用 FinMind 資料庫｜狀態讀取失敗，請重新讀取';
  }
  if(request===sourceRequest){
-  txt('sharedDataStatus',message);
+  txt('sharedDataStatus','雲端每小時第 7 分鐘檢查｜收盤資料 20:00 後納入｜'+(forwardPlan?'策略已讀至 '+forwardPlan.signal_date:'策略待核對')+'。裝置補檔進度另列於規則與資料。');
   txt('coverage',message);
  }
 }
@@ -229,35 +228,6 @@ function perf(){
  for(const [key,color] of [['market','#83938a'],['nav','#146344']]){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();daily.forEach((d,i)=>{if(!d[key])return;const x=5+990*i/Math.max(1,daily.length-1),y=234-228*(Math.log(d[key])-lo)/(hi-lo||1);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
 }
 el('tokenSettings').append(...document.querySelectorAll('#c26-device-token-panel'));
-function verifiedBreadth(plan){
- const rows=plan?.breadth;
- return Array.isArray(rows) && rows.length>1 && rows[0].date===plan.anchor &&
-  rows.at(-1).date===plan.signal_date &&
-  rows.every((r,i)=>/^\d{4}-\d{2}-\d{2}$/.test(r.date) && (!i||r.date>rows[i-1].date) &&
-   Number.isInteger(r.eligible) && r.eligible>0 && Number.isInteger(r.above) &&
-   r.above>=0 && r.above<=r.eligible);
-}
-function potentialGate(row,plan){
- if(plan.gate_version!==2)return 5*row.above>=row.eligible;
- if(!Number.isFinite(row.heat110)||!Number.isFinite(row.momentum40)||!Number.isFinite(row.market_index)||row.market_index<=0)return true;
- return 5*row.above>=row.eligible&&row.heat110<=.025&&row.momentum40<=.075;
-}
-function verifiedFlat(p){
- return p?.status==='verified_no_orders' && Array.isArray(p.orders) && p.orders.length===0 &&
-  verifiedBreadth(p) && p.breadth.every(r=>!potentialGate(r,p));
-}
-function extendFlatHistory(history,plan){
- const last=history.daily.at(-1);
- if (!verifiedBreadth(plan)||plan.anchor!==last.date||last.prior!==0||last.core_names!==0||last.side_names!==0) return history;
- // The prior session's close controls the earliest possible opening of the gate.
- // The first session that closes above the threshold is still a verified flat session.
- const crossing=plan.breadth.findIndex(r=>potentialGate(r,plan));
- const verified=plan.breadth.slice(1,crossing<0?undefined:crossing+1);
- const closes=verified.map(({date,market_index})=>({
-  date, nav:last.nav, market:Number.isFinite(market_index)?market_index:null, daily_return:0, prior:0, core_names:0, side_names:0, flatContinuation:true
- }));
- return {...history,daily:[...history.daily,...closes]};
-}
 function shadowReplayMessage(plan){
  const r=plan?.shadow_replay;
  if(!r)return '正在等候原始 Ratio175 重播結果。';
@@ -272,10 +242,7 @@ let forwardPlan=null, archivedPlan=null;
 const priceText=n=>typeof n==='number'&&Number.isFinite(n)&&n>0?n.toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 const signedPct=n=>Number.isFinite(n)?(n>=0?'+':'')+(n*100).toFixed(2)+'%':'—';
 function completedShadowLedger(plan){
- const f=forwardPlan, q=f?.checkpoint_plan;
- return f?.status==='checkpoint_plan_ready'&&f.signal_date>=plan.trade_date&&
-  f.shadow_replay?.source_verified===true&&f.shadow_replay?.missing_minute_count===0&&
-  Array.isArray(q?.shadow_orders)?q.shadow_orders:null;
+ return forwardPlan?.signal_date>=plan.trade_date ? forwardPlan.checkpoint_plan?.shadow_orders??null : null;
 }
 function matchingShadowFills(plan,row,side){
  return completedShadowLedger(plan)?.filter(o=>o.date===plan.trade_date&&o.code===row.code&&o.sleeve===row.sleeve&&o.side===side&&o.filled)??[];
@@ -430,7 +397,7 @@ function selectedIndex(){
  return i<0?data.daily.length-1:i;
 }
 function render(){
- const d=data.daily[index],latest=data.daily.at(-1).date;
+ const d=data.daily[index];
  const p=archivedPlan||forwardPlan;
  const last=p?.breadth.at(-1);
  const closed=verifiedFlat(p);
@@ -467,9 +434,11 @@ async function refresh(){
   const response=await fetch(new URL('./forward.json',import.meta.url),{cache:'no-store'});
   if(response.ok){
    const p=await response.json();
-   if(p.model==='C31'&&p.anchor===h.daily.at(-1).date&&p.breadth?.at(-1)?.date===p.signal_date&&p.trade_date>p.signal_date)forwardPlan=p;
+   if(p.anchor===h.daily.at(-1).date&&readyPlan(p))forwardPlan=p;
+   else txt('loadError','計畫未通過日期或重播檢查，暫停顯示委託。');
   }
- }catch{}
+  else throw Error('HTTP '+response.status);
+ }catch{txt('loadError','目前讀不到 C31 計畫，等待下次更新。')}
  const prev=el('date').value;
  archivedPlan=null;
  const planControls=document.getElementById('c31PlanHistory')||document.createElement('div');
@@ -478,10 +447,10 @@ async function refresh(){
  const latest=document.createElement('button');latest.textContent='回到最新盤前計畫';latest.onclick=()=>{archivedPlan=null;render()};
  planControls.replaceChildren(back,latest);el('plan').after(planControls);
  const viewingHistory=prev && prev!==data?.daily.at(-1)?.date;
- data=extendFlatHistory(h,forwardPlan);if(verifiedBreadth(forwardPlan))data=appendReplay(data,forwardPlan);const dates=data.daily.map(d=>d.date);options('date',[...dates].reverse());if(viewingHistory && dates.includes(prev))el('date').value=prev;index=selectedIndex();render();
+ data=continuedHistory(h,forwardPlan);const dates=data.daily.map(d=>d.date);options('date',[...dates].reverse());if(viewingHistory && dates.includes(prev))el('date').value=prev;index=selectedIndex();render();
  table('rulesTable',['組別','指標','反號','連續天數','啟動門檻','解除門檻','配置'],h.rules.map((r,i)=>[i<2?'85%':'15%',featureNames[r.feature],r.sign?'是':'否',r.confirm,r.enter,r.recover,pct(r.weight)]));
  const [official]=await Promise.allSettled([fetch('/api/c30/latest',{cache:'no-store',signal:AbortSignal.timeout(65000)}).then(r=>r.json()),refreshSharedData(),loadTradeDetails().then(orders)]);
- const m=official.value;quoteDate=m?.as_of;
+ const m=official.value;
  const otcError=m?.errors?.find(error=>error.market==='TPEx')?.error;
  const otcDate=m?.markets?.tpex?.date;
  sourceMessage='交易所直連｜上市 '+(m?.markets?.twse?.date||'暫未取得')+' ｜ 上櫃 '+

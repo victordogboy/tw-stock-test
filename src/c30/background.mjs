@@ -115,7 +115,13 @@ export class C30Background {
      job.phase='end';
     }else{
      job.queue=[];
-     if(job.errors.length){job.state='partial';return true}
+     const pending=remainingTasks(days.map(day=>({date:day.date,stored:day})),codes).length+
+      (job.tier==='sponsor'?minuteJobs(days,codes,true).length+batchJobs(days).length:0);
+     job.unresolved=pending;
+     if(pending){
+      job.errors.push('仍有 '+pending+' 組資料待補，請續傳');
+      job.state='partial';return true;
+     }
      const replay=await a56RefreshStub(this.env).fetch(new Request('https://a56.internal/a56-internal/request',{method:'POST'}));
      if(!replay.ok)throw Error('行情已補齊，策略重播排程失敗 HTTP '+replay.status);
      job.replay_request_id=(await replay.json()).request_id;

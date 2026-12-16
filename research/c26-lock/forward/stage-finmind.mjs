@@ -3,6 +3,7 @@
  * No data_id means full-market only when FinMind subscription permits it.
  */
 import fs from 'node:fs';
+import {validDate} from '../../../public/r1494a/c31/plan-state.mjs';
 import path from 'node:path';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import crypto from 'node:crypto';
@@ -37,7 +38,7 @@ const now=new Date();const tpeClock=new Date(Date.now()+8*3600000).toISOString()
 const to=tpeClock.slice(11,16)>='20:00'?tpeClock.slice(0,10):addDate(tpeClock.slice(0,10),-1);
 const baseSince='2026-10-16';const inputSince=process.argv.find(x=>x.startsWith('--since='))?.slice(8)||baseSince;
 const endAt=process.argv.find(x=>x.startsWith('--through='))?.slice(10)||to;
-if(!/^2026-\d\d-\d\d$/.test(inputSince)||!/^2026-\d\d-\d\d$/.test(endAt)||endAt<baseSince||endAt>to){throw Error('Invalid C26 date boundary; cannot ingest future or unclosed data')}
+if(!validDate(inputSince)||!validDate(endAt)||inputSince<baseSince||endAt<inputSince||endAt>to){throw Error('Invalid C26 date boundary; cannot ingest future or unclosed data')}
 if(!token)throw Error('FINMIND_TOKEN secret missing; no credentials logged');
 const DAY=86400000;const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
 const DATASETS={price:'TaiwanStockPrice',institutional:'TaiwanStockInstitutionalInvestorsBuySell',margin:'TaiwanStockMarginPurchaseShortSale',lending:'TaiwanStockSecuritiesLending'};
@@ -82,7 +83,8 @@ const payload={lock_id:refs.lock_id,source:'FinMind private Actions secret',refe
  generated_at:now.toISOString(),through_requested:endAt,days:earlier?.days||{},market_days:earlier?.market_days||{}};
 const statuses=[];const tradeDates=await tradingDays();
 const frozenSessions=new Set(Object.keys(JSON.parse(fs.readFileSync('research/c26-lock/forward/archive-feature-reference.json','utf8')).days));
-const nextTradeDate=[...tradeDates].filter(d=>d>endAt).sort()[0]||null;
+const nextTradeDate=[...tradeDates].filter(d=>d>endAt).sort()[0];
+if(!validDate(nextTradeDate))throw Error('Trading calendar has no verified next session');
 let goodDays=0,errors=0;
 for(let d=inputSince;d<=endAt;d=addDate(d,1)){
  if(!(d<=payload.reference_end?frozenSessions:tradeDates).has(d))continue;

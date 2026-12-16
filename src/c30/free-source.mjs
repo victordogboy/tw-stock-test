@@ -168,8 +168,8 @@ export async function c30FreeSourceRoute(req,env){
    if(!validDate(date)||date<START||date>cutoff()||!/^\d{4}$/.test(code))return response({ok:false,error:'Sponsor minute code/date invalid'},400);
    const market=(await pool(env)).get(code);
    if(!market)return response({ok:false,error:'非 C30 固定 233 檔'},400);
-   const current=await internal(v,'status'),day=current.days?.find(x=>x.date===date);
-   if(day?.minute?.saved_codes?.includes(code)&&!q.force)return response({ok:true,cached:true,code,date,model_replayed:false});
+   const cached=await internal(v,'minute-saved?date='+date+'&code='+code);
+   if(cached.saved&&!q.force)return response({ok:true,cached:true,code,date,model_replayed:false});
    const permit=await reserve(v,intervalMs,tier);
    if(!permit.ok)return response({...permit,code:permit.code||'SPONSOR_QUOTA'},429);
    const rows=await finmind(token,'TaiwanStockKBar',code,date,date),bars=[];
@@ -190,11 +190,12 @@ export async function c30FreeSourceRoute(req,env){
    if(!(await pool(env)).has(code))return response({ok:false,error:'code not in frozen 233'},400);
    const cal=await internal(v,'calendar');const dates=cal.dates?.filter(d=>d>=from&&d<=to)||[];
    if(!dates.length)return response({ok:false,error:'calendar has no verified sessions; request calendar first'},409);
-   const state=await internal(v,'status');const need=dates.filter(d=>!state.days?.find(x=>x.date===d)?.chips?.[ds]?.saved_codes?.includes(code));
+   const {need}=await internal(v,'missing-sessions','POST',{dates,dataset:ds,code});
    if(!need.length)return response({ok:true,cached:true,code,dataset:ds,dates:dates.length,model_replayed:false});
    const permit=await reserve(v,intervalMs,tier);if(!permit.ok)return response({...permit,code:permit.code||'FREE_RATE_LIMIT'},429);
    const rows=await finmind(token,ds,code,from,to);
-   const selected=rows.filter(x=>x&&x.stock_id===code&&validDate(x.date)&&need.includes(x.date));
+   if(rows.some(x=>!validDate(x?.date)||String(x.stock_id)!==code))throw Error('FinMind 回傳的代碼或日期不符，暫不寫入');
+   const selected=rows.filter(x=>need.includes(x.date)).map(x=>({...x,stock_id:code}));
    if(selected.length>8000)throw Error('Unexpected FinMind row count');
    return response({...await internal(v,'chip','POST',{code,dataset:ds,dates:need,rows:selected,source:'FinMind Free per-stock data_id'}),cached:false,model_replayed:false});
   }
@@ -205,6 +206,23 @@ export class C30FreeStore{
  constructor(ctx){this.ctx=ctx;this.s=ctx.storage}
  async fetch(req){const u=new URL(req.url),route=u.pathname.split('/').at(-1),method=req.method;
   try{
+   if(route==='minute-saved'&&method==='GET'){
+    const date=u.searchParams.get('date'),code=u.searchParams.get('code');
+    if(!validDate(date)||!/^\d{4}$/.test(code))return response({ok:false,error:'invalid minute lookup'},400);
+    const meta=await this.s.get('minuteIndex:'+date);
+    return response({ok:true,saved:meta?.[code]?.bars>0});
+   }
+   if(route==='missing-sessions'&&method==='POST'){
+    const {dates,dataset,code}=await req.json();
+    if(!ALL.includes(dataset)||!/^\d{4}$/.test(code)||!Array.isArray(dates)||dates.length>32||!dates.every(validDate))
+     return response({ok:false,error:'invalid session lookup'},400);
+    const indexes=await this.s.get(dates.map(date=>'index:'+date));
+    const need=dates.filter(date=>{
+     const state=indexes.get('index:'+date)?.chips?.[dataset]?.[code]?.state;
+     return state!=='available'&&state!=='empty_checked';
+    });
+    return response({ok:true,need});
+   }
    if(route==='reserve'&&method==='POST'){
     const body=await req.json().catch(()=>({})),tier=body.tier==='sponsor'?'sponsor':'free',requested=Number(body.interval_ms),minMs=tier==='sponsor'?50:1000,stepMs=tier==='sponsor'?50:500,defaultMs=tier==='sponsor'?100:1000;
     const ms=Number.isFinite(requested)&&requested>=minMs&&requested<=30000?Math.round(requested/stepMs)*stepMs:defaultMs;

@@ -2,9 +2,7 @@ name: C26 automatic original-engine replay and next-session plan
 on:
   workflow_dispatch:
   schedule:
-    - cron: '7,22,37,52 * * * *'
-    - cron: '50 13 * * 1-5'
-    - cron: '30 23 * * 0-4'
+    - cron: '7 * * * *'
   push:
     branches: [main]
     paths:
@@ -40,6 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       proceed: ${{ steps.gate.outputs.proceed }}
+      research: ${{ steps.gate.outputs.research }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,6 +50,7 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import fs from 'node:fs';
+          import {currentPlan} from './public/r1494a/c31/plan-state.mjs';
           import {refreshDecision} from './research/a56-live/refresh-needed.mjs';
           const read=async path=>{
             try{const r=await fetch('https://tw-stock-api.victordogboy.workers.dev'+path,{cache:'no-store',signal:AbortSignal.timeout(20000)});return r.ok?await r.json():null}catch{return null}
@@ -61,7 +61,7 @@ jobs:
           const c30Plan=readJson('public/r1494a/c30/verified-forward.json');
           const c30={signalDate:c30Plan.signal_date,sourceDate:coverage.full_market_last_verified};
           const c31Plan=readJson('public/r1494a/c31/forward.json');
-          const c31={signalDate:c31Plan.signal_date,sourceDate:coverage.full_market_last_verified,status:c31Plan.status,backfillMissing:coverage.full_market_last_verified>'2026-12-01'&&!fs.existsSync('public/r1494a/c31/plans/2026-12-02.json')};
+          const c31={current:currentPlan(c31Plan,coverage),signalDate:c31Plan.signal_date,sourceDate:coverage.full_market_last_verified,status:c31Plan.status,backfillMissing:coverage.full_market_last_verified>'2026-12-01'&&!fs.existsSync('public/r1494a/c31/plans/2026-12-02.json')};
           const guardPath='public/r1494a/guard-b/original-forward.json';
           let guard=null;
           try { guard=readJson(guardPath); } catch {}
@@ -78,9 +78,11 @@ jobs:
           if(!decision.proceed && (r1?.trade_date!==coverage.next_exchange_trade_date ||
               r1?.signal_date!==coverage.full_market_last_verified || r1?.source_sha256!==coverage.sha256_gzip))
             decision={...decision,proceed:true,reason:'r1_publication_outdated'};
-          // Retry the expensive conditional replay once per scheduled hour, not every 15 minutes.
+          const now=new Date();
+          const research=now.getUTCHours()===13 && now.getUTCDay()>=1 && now.getUTCDay()<=5;
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,'research='+research+'\n');
           const guardSourceCurrent=c31Plan.checkpoint_plan?.guard_b_source_state?.status==='shadow_state_reconciled'&&c31Plan.checkpoint_plan.guard_b_source_state.signal_date===coverage.full_market_last_verified&&c31Plan.checkpoint_plan.guard_reversal_source?.status==='screen_available'&&c31Plan.checkpoint_plan.guard_b_source_state.reversal_cash_contract?.status==='daily_source_cash_reconciled';
-          if(!decision.proceed&&(!guardCurrent||!guardSourceCurrent)&&process.env.CRON==='7,22,37,52 * * * *'&&new Date().getUTCMinutes()<15&&coverage.full_market_last_verified>='2026-12-04')
+          if(!decision.proceed&&(!guardCurrent||!guardSourceCurrent)&&coverage.full_market_last_verified>='2026-12-04')
             decision={...decision,proceed:true,reason:'guard_b_original_replay_pending'};
           console.log('A56_REFRESH_DECISION',JSON.stringify(decision));
           fs.appendFileSync(process.env.GITHUB_OUTPUT,'proceed='+decision.proceed+'\n');
@@ -98,7 +100,7 @@ jobs:
       - name: Validate script and archive fingerprint
         run: |
           node --test tests/a56-refresh-needed.test.mjs tests/a56-refresh.test.mjs tests/a56-status-expiry.test.mjs tests/a56-continuation.test.mjs
-          node --test tests/c30-c31-plan-live.test.mjs
+          node --test tests/c30-c31-plan-live.test.mjs tests/c31-*.test.mjs
           node --check research/c26-lock/forward/stage-finmind.mjs
           node --check research/c26-lock/forward/diagnose-rotation.mjs
           node --check research/c26-lock/forward/sync-private-store.mjs
@@ -184,11 +186,9 @@ jobs:
           const read=path=>JSON.parse(fs.readFileSync(path));
           const plan=read('public/r1494a/c31/forward.json');
           const coverage=read('public/r1494a/c26/data/forward-status.json');
-          process.exit(process.env.GITHUB_EVENT_NAME==='schedule' && (coverage.full_market_last_verified<='2026-12-01'||fs.existsSync('public/r1494a/c31/plans/2026-12-02.json')) && plan.signal_date===coverage.full_market_last_verified &&
-            plan.trade_date===coverage.next_exchange_trade_date &&
-            ((plan.status==='checkpoint_plan_ready' && plan.checkpoint_plan?.mode==='rebased_checkpoint_v1' && plan.checkpoint_plan?.holding_cost_schema===1 && plan.checkpoint_plan?.guard_b_source_state?.status==='shadow_state_reconciled' && plan.checkpoint_plan?.guard_reversal_source?.status==='screen_available' && plan.checkpoint_plan.guard_b_source_state.reversal_cash_contract?.status==='daily_source_cash_reconciled') ||
-             (plan.status==='verified_no_orders' && Array.isArray(plan.orders) && plan.orders.length===0) ||
-             (plan.status==='verified_sizing_inputs' && Array.isArray(plan.orders) && plan.orders.length>0 && plan.account?.as_of===plan.signal_date)) ? 0 : 1);
+          import {currentPlan} from './public/r1494a/c31/plan-state.mjs';
+          const archived=fs.existsSync('public/r1494a/c31/plans/2026-12-02.json');
+          process.exit(process.env.GITHUB_EVENT_NAME==='schedule' && archived && currentPlan(plan,coverage) ? 0 : 1);
           JS
           then
             echo 'C31 already checked through this closing session'
@@ -307,10 +307,15 @@ jobs:
           const dest='public/r1494a/c31/forward.json';
           const src='.c26-private/c31-forward.json';
           const incoming=JSON.parse(fs.readFileSync(src)), current=JSON.parse(fs.readFileSync(dest));
-          const verified=p=>p.status==='checkpoint_plan_ready'&&p.checkpoint_plan?.mode==='rebased_checkpoint_v1' || p.status==='verified_no_orders'&&Array.isArray(p.orders)&&p.orders.length===0 ||
-            p.status==='verified_sizing_inputs'&&Array.isArray(p.orders)&&p.orders.length>0&&p.account?.as_of===p.signal_date;
-          if(incoming.signal_date>current.signal_date ||
-             (incoming.signal_date===current.signal_date && (!verified(current)||verified(incoming))))fs.copyFileSync(src,dest);
+          import {currentPlan} from './public/r1494a/c31/plan-state.mjs';
+          const coverage=JSON.parse(fs.readFileSync('public/r1494a/c26/data/forward-status.json'));
+          if(!currentPlan(incoming,coverage)||incoming.signal_date<current.signal_date){
+            console.warn('::warning::C31 replay incomplete or stale. Keeping the last usable plan until the next hourly retry.');
+            process.exit(0);
+          }
+          fs.copyFileSync(src,dest);
+          const verified=p=>p.status==='checkpoint_plan_ready'&&p.checkpoint_plan?.mode==='rebased_checkpoint_v1' ||
+            p.status==='verified_no_orders'&&p.orders?.length===0 || p.status==='verified_sizing_inputs'&&p.orders?.length>0&&p.account?.as_of===p.signal_date;
           const dir='public/r1494a/c31/plans';
           fs.mkdirSync(dir,{recursive:true});
           const archive=p=>{
@@ -406,10 +411,8 @@ jobs:
           import fs from 'node:fs';
           const p=JSON.parse(fs.readFileSync('public/r1494a/c31/forward.json'));
           const s=JSON.parse(fs.readFileSync('public/r1494a/c26/data/forward-status.json'));
-          if(p.signal_date!==s.full_market_last_verified||p.trade_date!==s.next_exchange_trade_date||
-            !((p.status==='checkpoint_plan_ready'&&p.checkpoint_plan?.mode==='rebased_checkpoint_v1')||
-              (p.status==='verified_no_orders'&&Array.isArray(p.orders)&&p.orders.length===0)||
-              (p.status==='verified_sizing_inputs'&&Array.isArray(p.orders)&&p.orders.length>0&&p.account?.as_of===p.signal_date))) {
+          import {currentPlan} from './public/r1494a/c31/plan-state.mjs';
+          if(!currentPlan(p,s)) {
             console.error('::error::C31 next-session plan is unresolved; full original C31 account replay is required. Do not interpret this as zero orders.');
             process.exitCode=1;
           }
@@ -453,7 +456,7 @@ jobs:
     # A stage may fail solely because the production reversal policy is
     # intentionally blocked; the independent hash/date gate below still applies.
     needs: [requested, stage]
-    if: always() && !cancelled() && needs.requested.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.schedule == '50 13 * * 1-5')
+    if: always() && !cancelled() && needs.requested.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.requested.outputs.research == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:

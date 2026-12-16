@@ -1,6 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {refreshDecision} from '../research/a56-live/refresh-needed.mjs';
-const sample={event:'schedule',cron:'7,22,37,52 * * * *',queue:{state:'completed'},status:{model_version:'A56',source:{as_of:'2026-11-16',next_trade_date:'2026-11-17'},model_archive:{as_of:'2026-11-16'}},now:new Date('2026-11-17T16:48:00Z')};
+const sample={event:'schedule',cron:'7 * * * *',queue:{state:'completed'},status:{model_version:'A56',source:{as_of:'2026-11-16',next_trade_date:'2026-11-17'},model_archive:{as_of:'2026-11-16'}},now:new Date('2026-11-17T16:48:00Z')};
 test('a completed old request cannot suppress a newly completed exchange day',()=>{
  assert.equal(refreshDecision(sample).reason,'next_completed_session_due');
  assert.equal(refreshDecision({...sample,now:new Date('2026-11-17T11:59:00Z')}).proceed,false);
@@ -43,5 +43,5 @@ test('same-day C31 requires a replay even if all source dates match',()=>{
  const s={...sample,now:new Date('2026-12-02T03:07:00Z'),status:{model_version:'A56',source:{as_of:'2026-12-01',next_trade_date:'2026-12-02'},model_archive:{as_of:'2026-12-01'}},c31:{signalDate:'2026-12-01',sourceDate:'2026-12-01',status:'requires_full_replay'}};
  assert.equal(refreshDecision(s).reason,'c31_same_session_replay_pending');
  assert.equal(refreshDecision({...s,c31:{...s.c31,status:'verified_no_orders'}}).proceed,false);
- assert.equal(refreshDecision({...s,now:new Date('2026-12-02T03:22:00Z')}).proceed,false);
+ assert.equal(refreshDecision({...s,now:new Date('2026-12-02T03:22:00Z')}).proceed,true);
 });
