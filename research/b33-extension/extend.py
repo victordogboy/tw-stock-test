@@ -6,7 +6,7 @@ import pandas as pd,numpy as np
 root=Path(__file__).parent
 opening=json.loads((root/'checkpoint.json').read_text())
 source.START='2026-11-23'
-cfg=replace(Config(**json.loads((root/'config.json').read_text())),start=source.START,end='2026-12-15')
+cfg=replace(Config(**json.loads((source.ROOT/'config.json').read_text())),start=source.START,end='2026-12-15')
 with tempfile.TemporaryDirectory() as tmp:
     base=Path(tmp)
     assert source.build(base,cfg.end,'2026-12-16')==17
