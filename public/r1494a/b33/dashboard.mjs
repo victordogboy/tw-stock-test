@@ -193,7 +193,7 @@ export async function dashboard(main,sel){
   if(busy)return
   busy=true;button.disabled=true
   try{
-   const a=await read('account.json')
+   const a=await read('account.json?rev='+Date.now())
    if(!a.full_replay||!/^\d{4}-\d{2}-\d{2}$/.test(a.trade_date)||!(a.signal_date<a.trade_date)||!Array.isArray(a.orders)||!Array.isArray(a.fills)||a.trade_date<p?.trade_date)throw Error('帳本日期或驗證狀態異常')
    if(!h){
     const [history,csv]=await Promise.all([read('history.json'),get('backtest.csv').then(r=>r.text())])
