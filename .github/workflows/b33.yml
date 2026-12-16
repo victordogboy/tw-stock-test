@@ -43,21 +43,23 @@ jobs:
           exit 1
       - name: Verify deployed B33 account
         run: |
-          python - <<'PY'
-          import json, time, urllib.request
-          from pathlib import Path
-          expected = json.loads(Path("public/r1494a/b33/account.json").read_text())
-          url = "https://tw-stock-api.victordogboy.workers.dev/r1494a/b33/account.json"
-          for attempt in range(18):
-              try:
-                  with urllib.request.urlopen(url+"?rev="+str(time.time_ns()), timeout=10) as r:
-                      live = json.load(r)
-                  if live == expected:
-                      print("Published B33 verified", live["signal_date"], live["trade_date"], len(live["orders"]))
-                      break
-              except (OSError, ValueError):
-                  pass
-              time.sleep(15)
-          else:
-              raise SystemExit("B33 live account differs from verified replay")
-          PY
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs'
+          import {isDeepStrictEqual} from 'node:util'
+          const expected=JSON.parse(readFileSync('public/r1494a/b33/account.json','utf8'))
+          const url='https://tw-stock-api.victordogboy.workers.dev/r1494a/b33/account.json'
+          for(let i=0;i<18;i++){
+            try{
+              const r=await fetch(url+'?rev='+Date.now(),{signal:AbortSignal.timeout(10000)})
+              if(!r.ok)throw Error('HTTP '+r.status)
+              const live=await r.json()
+              if(isDeepStrictEqual(live,expected)){
+                console.log('Verified B33',live.signal_date,live.trade_date,live.orders.length)
+                process.exit(0)
+              }
+              console.log('Waiting for deploy',live.trade_date,expected.trade_date)
+            }catch(e){console.log('B33 check failed',e.name,e.message.slice(0,60))}
+            await new Promise(resolve=>setTimeout(resolve,15000))
+          }
+          throw Error('B33 live account differs from verified replay')
+          JS
