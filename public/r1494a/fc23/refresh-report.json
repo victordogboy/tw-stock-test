@@ -1,16 +1,12 @@
 {
-  "generated_at": "2026-12-15T11:33:46.875Z",
-  "verified": false,
-  "partial_verified": true,
-  "fc23_date": "2026-12-14",
-  "market_date": "2026-12-14",
-  "checked_through": "2026-12-14",
-  "sync_status": "blocked",
-  "last_error": {
-    "date": "2026-12-15",
-    "message": "上櫃融資券取得失敗：margin 籌碼欄位未通過檢查；FinMind 1565 尚無 2026-12-15 有效融資券餘額（不能當0）",
-    "at": "2026-12-15T11:33:46.625Z"
-  },
-  "snapshot_count": 34,
-  "order_count": 62
+  "generated_at": "2026-12-16T05:11:44.996Z",
+  "verified": true,
+  "partial_verified": false,
+  "fc23_date": "2026-12-15",
+  "market_date": "2026-12-15",
+  "checked_through": "2026-12-15",
+  "sync_status": "current",
+  "last_error": null,
+  "snapshot_count": 35,
+  "order_count": 70
 }
