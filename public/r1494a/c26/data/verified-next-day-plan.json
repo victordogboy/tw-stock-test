@@ -13,12 +13,12 @@
     "net_return_pct": 1720.495844396837,
     "max_drawdown_pct": -17.989769234703846
   },
-  "signal_as_of": "2026-12-15",
-  "trade_date": "2026-12-16",
+  "signal_as_of": "2026-12-16",
+  "trade_date": "2026-12-17",
   "forward_replay": {
     "first_date": "2026-10-28",
-    "last_date": "2026-12-15",
-    "trading_days": 35,
+    "last_date": "2026-12-16",
+    "trading_days": 36,
     "verified_dates": [
       "2026-10-28",
       "2026-10-29",
@@ -54,7 +54,8 @@
       "2026-12-10",
       "2026-12-11",
       "2026-12-14",
-      "2026-12-15"
+      "2026-12-15",
+      "2026-12-16"
     ],
     "complete": true
   },
@@ -122,7 +123,7 @@
     "independent_forward_factors": {
       "peer_max_abs_error": 0.0,
       "F5_T5_max_abs_error": 1.4880501553182768e-08,
-      "days": 35,
+      "days": 36,
       "stocks": 233,
       "passed": true
     }
@@ -139,8 +140,8 @@
   "actions": [
     {
       "action": "NO_ACTION",
-      "signal_date": "2026-12-15",
-      "execute_date": "2026-12-16",
+      "signal_date": "2026-12-16",
+      "execute_date": "2026-12-17",
       "reason": "C26本盤無持股或新進場候選"
     }
   ],
@@ -153,7 +154,7 @@
     "overlay_risk": false
   },
   "model_not_broker_account": true,
-  "created_at": "2026-12-16T11:50:38.751325+00:00",
+  "created_at": "2026-12-16T18:31:47.504696+00:00",
   "no_future_execution_prices": true,
-  "forward_asset_sha256": "cfa202a9c5147fcf17b081f774c2eface39635a60311504a5af52deebbfe9588"
+  "forward_asset_sha256": "ccefc56c0c5752ea4c86804fe4365466db3d288078543873205edd82bce020a3"
 }
