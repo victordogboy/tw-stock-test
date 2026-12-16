@@ -1,6 +1,6 @@
 {
-  "checked_at": "2026-12-15T17:36:21.048Z",
-  "commit": "7ee3f5e957728b2be99bc7b67d76554166f07e4d",
+  "checked_at": "2026-12-16T17:58:14.736Z",
+  "commit": "bc0da4f5f8e34b633969b2f60af5e86a222e8557",
   "production_url": "https://tw-stock-api.victordogboy.workers.dev/r1494a/",
   "deployed": true,
   "rules_http": 200,
@@ -8,37 +8,37 @@
   "paper_status_label_deployed": true,
   "dynamic_risk_breakdown_deployed": true,
   "snapshot_http": 200,
-  "before_date": "2026-12-14",
-  "market_date": "2026-12-14",
-  "checked_through": "2026-12-14",
+  "before_date": "2026-12-15",
+  "market_date": "2026-12-15",
+  "checked_through": "2026-12-15",
   "sync_status": "blocked",
-  "update_progress": "上櫃日線取得失敗：上櫃日線重新導向異常；上櫃日線連線逾時；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 56 檔（1565,3078,3081,3105,3152,3211,3227,3260）；Yahoo 須有同日實際成交金額才能補 OHLC",
-  "update_error": "上櫃日線取得失敗：上櫃日線重新導向異常；上櫃日線連線逾時；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 56 檔（1565,3078,3081,3105,3152,3211,3227,3260）；Yahoo 須有同日實際成交金額才能補 OHLC",
-  "latest_snapshot_date": "2026-12-14",
-  "new_snapshots": 34,
-  "new_orders": 62,
-  "plan_signal_date": "2026-12-14",
-  "plan_trade_date": "2026-12-15",
+  "update_progress": "上櫃日線取得失敗：上櫃日線重新導向異常；上櫃日線 HTTP 525；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 56 檔（1565,3078,3081,3105,3152,3211,3227,3260）；Yahoo 須有同日實際成交金額才能補 OHLC",
+  "update_error": "上櫃日線取得失敗：上櫃日線重新導向異常；上櫃日線 HTTP 525；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 56 檔（1565,3078,3081,3105,3152,3211,3227,3260）；Yahoo 須有同日實際成交金額才能補 OHLC",
+  "latest_snapshot_date": "2026-12-15",
+  "new_snapshots": 35,
+  "new_orders": 70,
+  "plan_signal_date": "2026-12-15",
+  "plan_trade_date": "2026-12-16",
   "plan_readiness": "blocked",
   "plan_actions": 9,
   "plan_decision": {
     "rebalance": false,
     "riskRelease": true,
     "reentryCandidates": 0,
-    "portRisk": true,
+    "portRisk": false,
     "ddGate": false,
-    "marketCold": false,
-    "breadth": 0.1621621549129486,
-    "breadthDelta": -0.016205966472625732,
-    "market20": -0.12453718141341585,
-    "target": 0
+    "marketCold": true,
+    "breadth": 0.1617647111415863,
+    "breadthDelta": -0.062373220920562744,
+    "market20": -0.10896839864535723,
+    "target": 0.04725
   },
   "plan_snapshot": {
-    "target": 0,
+    "target": 0.04725,
     "basket": false,
     "bear": true,
     "overlay": false,
-    "gate": 0.81
+    "gate": 0.9
   },
   "plan_action_details": [
     {
@@ -51,59 +51,59 @@
       "code": "6245",
       "side": "BUY",
       "reason": "candidate",
-      "level": 123.5
+      "level": 124.5
     },
     {
       "code": "3529",
       "side": "BUY",
       "reason": "candidate",
-      "level": 3425
+      "level": 3215
     },
     {
       "code": "1477",
       "side": "BUY",
       "reason": "candidate",
-      "level": 268.5
-    },
-    {
-      "code": "1476",
-      "side": "BUY",
-      "reason": "candidate",
-      "level": 394.5
+      "level": 267.5
     },
     {
       "code": "2412",
       "side": "BUY",
       "reason": "candidate",
-      "level": 169
+      "level": 173
+    },
+    {
+      "code": "1476",
+      "side": "BUY",
+      "reason": "candidate",
+      "level": 377
+    },
+    {
+      "code": "3661",
+      "side": "BUY",
+      "reason": "candidate",
+      "level": 4120
     },
     {
       "code": "3045",
       "side": "BUY",
       "reason": "candidate",
-      "level": 130.5
+      "level": 131.5
     },
     {
       "code": "2355",
       "side": "BUY",
       "reason": "candidate",
-      "level": 59
-    },
-    {
-      "code": "3293",
-      "side": "BUY",
-      "reason": "candidate",
-      "level": 798
+      "level": 57.7
     }
   ],
   "latest_holdings": 0,
   "refresh_http": 202,
   "refresh_state": "queued",
   "after_http": 200,
-  "after_date": "2026-12-14",
-  "after_market_date": "2026-12-14",
-  "after_checked_through": "2026-12-14",
+  "after_date": "2026-12-15",
+  "after_market_date": "2026-12-15",
+  "after_checked_through": "2026-12-15",
   "after_sync_status": "blocked",
-  "after_progress": "上櫃日線取得失敗：上櫃日線重新導向異常；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 56 檔（1565,3078,3081,3105,3152,3211,3227,3260）；Yahoo 須有同日實際成交金額才能補 OHLC",
-  "after_error": "上櫃日線取得失敗：上櫃日線重新導向異常；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 56 檔（1565,3078,3081,3105,3152,3211,3227,3260）；Yahoo 須有同日實際成交金額才能補 OHLC"
+  "after_progress": "正在抓取官方日線、三大法人與融資券",
+  "after_error": "上櫃日線取得失敗：上櫃日線重新導向異常；上櫃日線 HTTP 525；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 56 檔（1565,3078,3081,3105,3152,3211,3227,3260）；Yahoo 須有同日實際成交金額才能補 OHLC"
 }
