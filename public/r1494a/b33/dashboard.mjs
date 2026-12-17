@@ -78,7 +78,12 @@ export async function dashboard(main,sel){
  .b33 .quotes33{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:10px}
  .b33 .stock33{border:1px solid #dde6df;border-radius:12px;padding:12px;font-size:14px}
  .b33 .stock33>div{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px}
- .b33 .stock33 b{font-size:19px}.b33 .stock33 p{margin:4px 0;font-size:12px}
+ .b33 .stock33 .prices33{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:10px 0}
+ .b33 .prices33>div+div{border-left:1px solid #dde6df;padding-left:14px}
+ .b33 .prices33 span{display:block;font-size:13px;color:#486157}
+ .b33 .prices33 b{display:block;font-size:23px;font-weight:750;line-height:1.3;font-variant-numeric:tabular-nums}
+ .b33 .stock33 .order33{flex-wrap:wrap;font-size:13px}
+ .b33 .stock33 p{margin:4px 0;font-size:12px}
  .b33 .tabs33{display:flex;gap:clamp(8px,2vw,25px);border-bottom:1px solid #dfe5dc;margin:10px 0 16px}
  .b33 .tabs33 button{background:none;color:#65736d;box-shadow:none;padding:11px 0;border:0;border-radius:0;font-weight:500;white-space:nowrap;font-size:clamp(11px,3vw,15px)}
  .b33 .tabs33 button.active{border-bottom:3px solid #176a51;color:#176a51;font-weight:bold}
@@ -121,15 +126,21 @@ export async function dashboard(main,sel){
     const card=el(grid,'div','','stock33'),top=el(card,'div'),buy=o?.side==='BUY'
     el(top,'strong',name(s))
     el(top,'span',o?reasons[o.reason]||'委託':'續抱')
-    const line=el(card,'div'),px=el(line,'b','現價 —'),flag=el(line,'strong','查詢中')
+    const line=el(card,'div','','prices33'),quote=el(line,'div')
+    const label=el(quote,'span','現價'),px=el(quote,'b','—')
+    const action=el(card,'div','','order33')
+    el(action,'span',o?(buy?'買入 ':'賣出 ')+money(o.shares)+' 股':'持有 '+money(pos.get(s)||0)+' 股')
+    const flag=el(action,'strong','查詢中')
     if(o){
      const limit=fmt(o.limit)
-     el(card,'p',(buy?'限價買入 ':'限價賣出 ')+money(o.shares)+' 股 · 限價 '+limit+' 元')
+     const target=el(line,'div')
+     el(target,'span',buy?'買入限價':'賣出限價')
+     el(target,'b',limit)
      el(card,'p',buy?'開盤低於 '+limit+' 元就符合，不用等反彈。開盤較高或同價，等價格低於 '+limit+' 元。':'開盤高於 '+limit+' 元就符合。開盤較低或同價，等價格高於 '+limit+' 元。')
     }
-    el(card,'p','持有 '+money(pos.get(s)||0)+' 股'+(o?.reserved?' · 預留 '+money(o.reserved)+' 元':''),'muted')
+    if(o)el(card,'p','持有 '+money(pos.get(s)||0)+' 股'+(o?.reserved?' · 預留 '+money(o.reserved)+' 元':''),'muted')
     const stamp=el(card,'p','','muted')
-    return {s,o,px,flag,stamp,buy}
+    return {s,o,px,label,flag,stamp,buy}
    })
   })
   el(parent,'p','綠燈代表 15 秒內的成交報價符合模擬價格條件。實際同價也可能成交，請以券商回報為準。零股報價可能不同，模擬成交股數盤後核對。','muted')
@@ -162,11 +173,11 @@ export async function dashboard(main,sel){
   function render(){
    const now=Date.now(),live=active()
    let count=0
-   for(const {s,o,px,flag,stamp,buy} of items){
+   for(const {s,o,px,label,flag,stamp,buy} of items){
     const q=latest.get(s),ms=Date.parse(q?.source_time)
     flag.style.color=''
     if(!(q?.price>0)||!Number.isFinite(ms)||ms>now+5000){
-     px.textContent='現價 —';flag.textContent='無有效報價';stamp.textContent='請稍後重試';continue
+     label.textContent='現價';px.textContent='—';flag.textContent='無有效報價';stamp.textContent='請稍後重試';continue
     }
     count++
     const time=taipei(ms),old=time.slice(0,10)!==taipei(now).slice(0,10)
@@ -174,7 +185,8 @@ export async function dashboard(main,sel){
     const ago=age<60?age+' 秒前':Math.floor(age/60)+' 分 '+age%60+' 秒前'
     const fresh=live&&!old&&!failed&&ms<=now&&now-ms<=15000&&(q.source==='MIS'||(q.source==='Yahoo 成交彙整'&&q.precision==='second'))
     const pass=fresh&&o&&(buy?q.price<o.limit:q.price>o.limit)
-    px.textContent=(old?'前次報價 ':fresh?'現價 ':live&&age>60?'舊報價 ':'報價 ')+fmt(q.price)
+    label.textContent=old?'前次報價':fresh?'現價':live&&age>60?'舊報價':'報價'
+    px.textContent=fmt(q.price)
     stamp.textContent=q.source+' · '+time.slice(old?0:11,q.precision==='minute'?16:19).replace('T',' ')+(live&&!old?' · '+(q.precision==='minute'?'約 ':'')+ago:'')
     stamp.style.color=live&&age>60?'#a14210':''
     flag.textContent=old?'非今日':!live?'非計畫盤中':!fresh?(failed?'連線異常':age>60?'報價已過期':'僅供參考'):!o?'續抱':pass?(buy?'● 低於買入限價':'● 高於賣出限價'):q.price===o.limit?'同價，模擬暫不計':'目前價格未符合'
