@@ -1,3 +1,26 @@
+export function estimate(o,d,bars=[]){
+ if(!o||!d||!bars.length||!(o.shares>0))return ''
+ const buy=o.side==='BUY',limit=+o.limit
+ const hit=x=>buy?x<limit-1e-7:x>limit+1e-7
+ if(!hit(buy?d.low:d.high))return ''
+ if(d.low===d.high)return '單一成交價，待查漲跌停'
+ let qty=0,missing=false,prev=-1,at=''
+ for(const b of bars){
+  if(b.minute!==prev+1)missing=true
+  prev=b.minute
+  if(!(b.low>0&&b.high>=b.low&&b.open>=b.low&&b.open<=b.high)){missing=true;continue}
+  if(!hit(buy?b.low:b.high))continue
+  if(!(b.volume_shares>0)){missing=true;continue}
+  if(b.low<d.low-1e-5||b.high>d.high+1e-5)return '分 K 與日行情不同，待核對'
+  const n=Math.min(o.shares-qty,Math.floor(b.volume_shares/100))
+  if(n>0&&!qty)at=new Date(Date.parse(b.start)+28800000).toISOString().slice(11,16)
+  qty+=n
+  if(qty===o.shares)break
+ }
+ if(!qty)return '分 K 可用量不足，待核對'
+ const amount=money(qty)+' / '+money(o.shares)+' 股'
+ return (missing?'已知分 K 試算 ':at+' 起模擬成交 ')+amount+(missing?'（量或時段不全）':'')
+}
 export function sessionState(o,d,bars=[]){
  if(!o||!d)return ''
  const buy=o.side==='BUY',limit=+o.limit
@@ -157,10 +180,11 @@ export async function dashboard(main,sel){
      el(card,'p',buy?'開盤低於 '+limit+' 元就符合，不用等反彈。開盤較高或同價，等價格低於 '+limit+' 元。':'開盤高於 '+limit+' 元就符合。開盤較低或同價，等價格高於 '+limit+' 元。')
     }
     const past=el(card,'div','','past33')
+    const simulated=el(card,'p')
     const evidence=el(card,'p','','muted')
     if(o)el(card,'p','持有 '+money(pos.get(s)||0)+' 股'+(o?.reserved?' · 預留 '+money(o.reserved)+' 元':''),'muted')
     const stamp=el(card,'p','','muted')
-    return {s,o,px,label,flag,stamp,buy,cells,past,evidence}
+    return {s,o,px,label,flag,stamp,buy,cells,past,simulated,evidence}
    })
   })
   el(parent,'p','曾達價只表示當日行情符合價格條件。分 K 顯示可查到的達價分鐘，可能延遲。模擬成交量盤後核對，實際成交請看券商回報。','muted')
@@ -232,14 +256,15 @@ export async function dashboard(main,sel){
   function render(){
    const now=Date.now(),live=active()
    let count=0
-   for(const {s,o,px,label,flag,stamp,buy,cells,past,evidence} of items){
+   for(const {s,o,px,label,flag,stamp,buy,cells,past,simulated,evidence} of items){
     const q=latest.get(s),ms=Date.parse(q?.source_time)
     const d=ranges.get(s),same=q?.trade_date===sessionDate
     const done=d&&taipei(Date.parse(d.source_time)).slice(11,16)>='13:30'
     const state=sessionState(o,d,minutes.get(s))
     cells[3][0].textContent=done?'收':'最新'
     ;[d?.open,d?.high,d?.low,done?d.price:same?q.price:d?.price].forEach((v,i)=>cells[i][1].textContent=v>0?fmt(v):'—')
-    past.textContent=!o?'':!d?(sessionDate>taipei(now).slice(0,10)?'等待開盤':'當日行情待確認'):state+(state.includes('達價')&&!state.startsWith('未')?' · 成交待核對':'')
+    past.textContent=!o?'':!d?(sessionDate>taipei(now).slice(0,10)?'等待開盤':'當日行情待確認'):state+(state.includes('達價')&&!state.startsWith('未')?' · 待帳本確認':'')
+    simulated.textContent=estimate(o,d,minutes.get(s))
     past.style.color=state.startsWith('開盤')||state.startsWith('盤中')?'#087543':'#755125'
     evidence.textContent=d?'日行情 '+d.source+' · '+taipei(Date.parse(d.source_time)).slice(11,19)+(done?' 收盤':' 截至此時'):''
     flag.style.color=''
@@ -257,7 +282,7 @@ export async function dashboard(main,sel){
     px.textContent=fmt(done&&same?d.price:q.price)
     stamp.textContent=q.source+' · '+time.slice(old?0:11,q.precision==='minute'?16:19).replace('T',' ')+(live&&!old?' · '+(q.precision==='minute'?'約 ':'')+ago:'')
     stamp.style.color=live&&age>60?'#a14210':''
-    flag.textContent=old?'非今日':!live?'非計畫盤中':!fresh?(failed?'連線異常':age>60?'報價已過期':'僅供參考'):!o?'續抱':pass?(buy?'● 低於買入限價':'● 高於賣出限價'):q.price===o.limit?'同價，模擬暫不計':'目前價格未符合'
+    flag.textContent=old?'非今日':!live?(done?'已收盤':'非計畫盤中'):!fresh?(failed?'連線異常':age>60?'報價已過期':'僅供參考'):!o?'續抱':pass?(buy?'● 低於買入限價':'● 高於賣出限價'):q.price===o.limit?'同價，模擬暫不計':'目前價格未符合'
     if(pass)flag.style.color='#087543'
    }
    note.textContent=failed?'更新失敗，顯示上次資料':(count?count<items.length?'部分缺報價 · ':'查詢 ':'查詢失敗 · ')+taipei(lastPoll).slice(11,19)+(live?' · 每 3 秒查詢':' · 盤中每 3 秒查詢')
