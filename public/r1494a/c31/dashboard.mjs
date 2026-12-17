@@ -16,6 +16,8 @@ const chipDatasets=['TaiwanStockInstitutionalInvestorsBuySell','TaiwanStockMargi
 async function refreshSharedData(){
  const request=++sourceRequest;
  let message;
+ const log=fetch('/api/c31/download-status',{cache:'no-store',signal:AbortSignal.timeout(5000)})
+  .then(r=>r.ok?r.json():null).then(x=>x?.history?.[0]).catch(()=>null);
  try{
   const status=await c30FreeStatus();
   if(request===sourceRequest) sharedPriceDay=status.latest_price_date;
@@ -31,8 +33,12 @@ async function refreshSharedData(){
  }catch{
   message='共用 FinMind 資料庫｜狀態讀取失敗，請重新讀取';
  }
+ const last=await log;
  if(request===sourceRequest){
-  txt('sharedDataStatus','雲端每小時第 7 分鐘檢查｜收盤資料 20:00 後納入｜'+(forwardPlan?'策略已讀至 '+forwardPlan.signal_date:'策略待核對')+'。裝置補檔進度另列於規則與資料。');
+  const time=last?.end?new Date(Date.parse(last.end)+8*3600000).toISOString().slice(5,16).replace('T',' '):'';
+  const result=last?.state==='retry'?'待重試':last?.date+'（'+last?.stocks+' 檔）';
+  const checked=time?'｜交易所 '+time+' 檢查 '+result:'';
+  txt('sharedDataStatus',(forwardPlan?'C31 訊號 '+forwardPlan.signal_date:'C31 計畫待核對')+checked+'｜每小時第 7 分鐘排程，20:00 後納入當日資料');
   txt('coverage',message);
  }
 }
