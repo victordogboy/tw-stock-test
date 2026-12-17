@@ -132,7 +132,7 @@ export async function dashboard(main,sel){
     return {s,o,px,flag,stamp,buy}
    })
   })
-  el(parent,'p','綠燈只代表當下價格符合模擬條件。實際同價也可能成交，請以券商回報為準。零股報價可能不同，模擬成交股數盤後核對。','muted')
+  el(parent,'p','綠燈代表 15 秒內的成交報價符合模擬價格條件。實際同價也可能成交，請以券商回報為準。零股報價可能不同，模擬成交股數盤後核對。','muted')
   const taipei=ms=>new Date(ms+28800000).toISOString()
   function active(){
    const local=taipei(Date.now()),hm=local.slice(11,16)
@@ -172,7 +172,7 @@ export async function dashboard(main,sel){
     const time=taipei(ms),old=time.slice(0,10)!==taipei(now).slice(0,10)
     const age=Math.max(0,Math.floor((now-ms)/1000))
     const ago=age<60?age+' 秒前':Math.floor(age/60)+' 分 '+age%60+' 秒前'
-    const fresh=live&&!old&&!failed&&age<=15&&q.source==='MIS'
+    const fresh=live&&!old&&!failed&&ms<=now&&now-ms<=15000&&(q.source==='MIS'||(q.source==='Yahoo 成交彙整'&&q.precision==='second'))
     const pass=fresh&&o&&(buy?q.price<o.limit:q.price>o.limit)
     px.textContent=(old?'前次報價 ':fresh?'現價 ':live&&age>60?'舊報價 ':'報價 ')+fmt(q.price)
     stamp.textContent=q.source+' · '+time.slice(old?0:11,q.precision==='minute'?16:19).replace('T',' ')+(live&&!old?' · '+(q.precision==='minute'?'約 ':'')+ago:'')
