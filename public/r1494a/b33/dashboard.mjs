@@ -1,3 +1,15 @@
+export function sessionState(o,d,bars=[]){
+ if(!o||!d)return ''
+ const buy=o.side==='BUY',limit=+o.limit
+ const hit=x=>buy?x<limit-1e-7:x>limit+1e-7
+ const extreme=buy?d.low:d.high
+ if(hit(d.open))return '開盤已達價'
+ if(!hit(extreme))return Math.abs(extreme-limit)<1e-7?'只到同價，模擬暫不計':'未見達價'
+ const bar=bars.find(b=>b.volume_shares>0&&b.low>0&&b.high>=b.low&&hit(buy?b.low:b.high))
+ if(!bar)return '盤中曾達價'
+ const time=new Date(Date.parse(bar.start)+28800000).toISOString().slice(11,16)
+ return '盤中曾達價 · '+time+' 分 K'
+}
 const fmt=n=>Number(n).toLocaleString('zh-TW',{maximumFractionDigits:3});
 export function parse(csv){
  const [head,...lines]=csv.trim().split(/\r?\n/);
@@ -78,6 +90,10 @@ export async function dashboard(main,sel){
  .b33 .quotes33{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:10px}
  .b33 .stock33{border:1px solid #dde6df;border-radius:12px;padding:12px;font-size:14px}
  .b33 .stock33>div{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px}
+ .b33 .stock33 .ohl33{background:#f3f7f5;border-radius:8px;display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:2px;padding:6px 0;margin-bottom:9px}
+ .b33 .ohl33 span{display:block;color:#586962;font-size:12px}
+ .b33 .ohl33 strong{font-size:14px;font-variant-numeric:tabular-nums}
+ .b33 .stock33 .past33{font-weight:700;font-size:14px;margin:6px 0 2px}
  .b33 .stock33 .prices33{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:10px 0}
  .b33 .prices33>div+div{border-left:1px solid #dde6df;padding-left:14px}
  .b33 .prices33 span{display:block;font-size:13px;color:#486157}
@@ -128,6 +144,8 @@ export async function dashboard(main,sel){
     el(top,'span',o?reasons[o.reason]||'委託':'續抱')
     const line=el(card,'div','','prices33'),quote=el(line,'div')
     const label=el(quote,'span','現價'),px=el(quote,'b','—')
+    const ohl=el(card,'div','','ohl33')
+    const cells=['開','高','低','最新'].map(k=>{const cell=el(ohl,'div');return [el(cell,'span',k),el(cell,'strong','—')]})
     const action=el(card,'div','','order33')
     el(action,'span',o?(buy?'買入 ':'賣出 ')+money(o.shares)+' 股':'持有 '+money(pos.get(s)||0)+' 股')
     const flag=el(action,'strong','查詢中')
@@ -138,12 +156,14 @@ export async function dashboard(main,sel){
      el(target,'b',limit)
      el(card,'p',buy?'開盤低於 '+limit+' 元就符合，不用等反彈。開盤較高或同價，等價格低於 '+limit+' 元。':'開盤高於 '+limit+' 元就符合。開盤較低或同價，等價格高於 '+limit+' 元。')
     }
+    const past=el(card,'div','','past33')
+    const evidence=el(card,'p','','muted')
     if(o)el(card,'p','持有 '+money(pos.get(s)||0)+' 股'+(o?.reserved?' · 預留 '+money(o.reserved)+' 元':''),'muted')
     const stamp=el(card,'p','','muted')
-    return {s,o,px,label,flag,stamp,buy}
+    return {s,o,px,label,flag,stamp,buy,cells,past,evidence}
    })
   })
-  el(parent,'p','綠燈代表 15 秒內的成交報價符合模擬價格條件。實際同價也可能成交，請以券商回報為準。零股報價可能不同，模擬成交股數盤後核對。','muted')
+  el(parent,'p','曾達價只表示當日行情符合價格條件。分 K 顯示可查到的達價分鐘，可能延遲。模擬成交量盤後核對，實際成交請看券商回報。','muted')
   const taipei=ms=>new Date(ms+28800000).toISOString()
   function active(){
    const local=taipei(Date.now()),hm=local.slice(11,16)
@@ -151,6 +171,44 @@ export async function dashboard(main,sel){
   }
   let controller,closed=false,failed=false,lastPoll=0
   const latest=new Map()
+  const ranges=new Map(),minutes=new Map(),sessionDate=p.trade_date
+  let checking=false,lastRange=0
+  function record(q){
+   if(q.trade_date!==sessionDate||!codes.has(q.code))return
+   const time=Date.parse(q.source_time)
+   if(!Number.isFinite(time)||time>Date.now()+5000||taipei(time).slice(0,10)!==sessionDate||!(q.price>0))return
+   const old=ranges.get(q.code)
+   if(q.open>0&&q.low>0&&q.low<=Math.min(q.open,q.price)&&q.high>=Math.max(q.open,q.price)){
+    if(!old||time>=Date.parse(old.source_time))ranges.set(q.code,{...q,low:Math.min(q.low,old?.low??q.low),high:Math.max(q.high,old?.high??q.high)})
+   }
+   const d=ranges.get(q.code)
+   if(d&&time>=Date.parse(d.source_time)){
+    d.low=Math.min(d.low,q.price);d.high=Math.max(d.high,q.price)
+   }
+   if(q.minutes?.date===sessionDate&&Array.isArray(q.minutes.bars)){
+    minutes.set(q.code,q.minutes.bars.filter(b=>b.start&&Date.parse(b.start)<=Date.now()&&taipei(Date.parse(b.start)).slice(0,10)===sessionDate))
+   }
+  }
+  async function checkSession(){
+   if(checking||closed||document.hidden)return
+   checking=true;lastRange=Date.now()
+   await Promise.all(['view=b33ohl','minutes=1'].map(async param=>{
+    try{
+     const r=await fetch('/api/c26/a56/quotes?'+param+'&codes='+[...codes].join(','),{cache:'no-store',signal:AbortSignal.timeout(18000)})
+     if(!r.ok)return
+     const data=await r.json()
+     if(closed)return
+     for(const q of data.quotes||[]){
+      record(q)
+      const prior=latest.get(q.code)
+      if(q.price>0&&q.trade_date===sessionDate&&Date.parse(q.source_time)<=Date.now()&&(!prior||q.source_time>prior.source_time))latest.set(q.code,q)
+      if(prior)record(prior)
+     }
+     render()
+    }catch{}
+   }))
+   checking=false
+  }
   async function update(){
    if(closed||reload.disabled||document.hidden)return
    reload.disabled=true
@@ -165,6 +223,7 @@ export async function dashboard(main,sel){
    if(closed)return
    failed=!quotes.length
    for(const q of quotes){
+    record(q)
     const at=Date.parse(q.source_time)
     if(q.price>0&&Number.isFinite(at)&&at<=lastPoll+5000&&(!latest.has(q.code)||at>=Date.parse(latest.get(q.code).source_time)))latest.set(q.code,q)
    }
@@ -173,8 +232,16 @@ export async function dashboard(main,sel){
   function render(){
    const now=Date.now(),live=active()
    let count=0
-   for(const {s,o,px,label,flag,stamp,buy} of items){
+   for(const {s,o,px,label,flag,stamp,buy,cells,past,evidence} of items){
     const q=latest.get(s),ms=Date.parse(q?.source_time)
+    const d=ranges.get(s),same=q?.trade_date===sessionDate
+    const done=d&&taipei(Date.parse(d.source_time)).slice(11,16)>='13:30'
+    const state=sessionState(o,d,minutes.get(s))
+    cells[3][0].textContent=done?'收':'最新'
+    ;[d?.open,d?.high,d?.low,done?d.price:same?q.price:d?.price].forEach((v,i)=>cells[i][1].textContent=v>0?fmt(v):'—')
+    past.textContent=!o?'':!d?(sessionDate>taipei(now).slice(0,10)?'等待開盤':'當日行情待確認'):state+(state.includes('達價')&&!state.startsWith('未')?' · 成交待核對':'')
+    past.style.color=state.startsWith('開盤')||state.startsWith('盤中')?'#087543':'#755125'
+    evidence.textContent=d?'日行情 '+d.source+' · '+taipei(Date.parse(d.source_time)).slice(11,19)+(done?' 收盤':' 截至此時'):''
     flag.style.color=''
     if(!(q?.price>0)||!Number.isFinite(ms)||ms>now+5000){
      label.textContent='現價';px.textContent='—';flag.textContent='無有效報價';stamp.textContent='請稍後重試';continue
@@ -186,7 +253,8 @@ export async function dashboard(main,sel){
     const fresh=live&&!old&&!failed&&ms<=now&&now-ms<=15000&&(q.source==='MIS'||(q.source==='Yahoo 成交彙整'&&q.precision==='second'))
     const pass=fresh&&o&&(buy?q.price<o.limit:q.price>o.limit)
     label.textContent=old?'前次報價':fresh?'現價':live&&age>60?'舊報價':'報價'
-    px.textContent=fmt(q.price)
+    if(done&&same)label.textContent='收盤價'
+    px.textContent=fmt(done&&same?d.price:q.price)
     stamp.textContent=q.source+' · '+time.slice(old?0:11,q.precision==='minute'?16:19).replace('T',' ')+(live&&!old?' · '+(q.precision==='minute'?'約 ':'')+ago:'')
     stamp.style.color=live&&age>60?'#a14210':''
     flag.textContent=old?'非今日':!live?'非計畫盤中':!fresh?(failed?'連線異常':age>60?'報價已過期':'僅供參考'):!o?'續抱':pass?(buy?'● 低於買入限價':'● 高於賣出限價'):q.price===o.limit?'同價，模擬暫不計':'目前價格未符合'
@@ -194,11 +262,11 @@ export async function dashboard(main,sel){
    }
    note.textContent=failed?'更新失敗，顯示上次資料':(count?count<items.length?'部分缺報價 · ':'查詢 ':'查詢失敗 · ')+taipei(lastPoll).slice(11,19)+(live?' · 每 3 秒查詢':' · 盤中每 3 秒查詢')
   }
-  reload.onclick=update
+  reload.onclick=()=>{update();checkSession()}
   let wasActive=active()
-  const timer=setInterval(()=>{if(document.hidden)return;const current=active();if(lastPoll)render();if(current!==wasActive||current&&Date.now()-lastPoll>=2500)update();wasActive=current},1000)
+  const timer=setInterval(()=>{if(document.hidden)return;const current=active();if(Date.now()-lastRange>=(current?30000:60000)&&sessionDate===taipei(Date.now()).slice(0,10))checkSession();if(lastPoll)render();if(current!==wasActive||current&&Date.now()-lastPoll>=2500)update();wasActive=current},1000)
   stopQuotes=()=>{closed=true;clearInterval(timer);controller?.abort()}
-  update()
+  update();checkSession()
  }
  function plan(){
   if(!p)return
@@ -211,6 +279,14 @@ export async function dashboard(main,sel){
   const pos=new Map(holding(p.positions)),codes=new Set([...pos.keys(),...p.orders.map(o=>o.symbol)])
   if(!codes.size)el(b,'p','該交易日盤前空手，無買賣委託。')
   else monitor(b,codes,pos)
+  const last=p.history?.at(-1)?.date
+  if(last){
+   const result=panel(last+' 模擬委託核對')
+   for(const o of p.history.filter(x=>x.date===last)){
+    const n=+o.fill_shares
+    el(result,'p',name(o.symbol)+' · '+(o.side==='BUY'?'買入':'賣出')+' · '+(n>0?(n===+o.shares?'全部成交':'部分成交')+' '+money(n)+' 股，均價 '+fmt(o.fill_price):'未成交'))
+   }
+  }
   const l=panel('模擬帳本成交紀錄')
   table(l,['成交日','標的','動作','成交均價','股數','費稅'],[...p.fills].reverse().map(o=>[o.date,name(o.symbol),o.side==='BUY'?'買入':'賣出',fmt(o.fill_price),o.fill_shares,fmt(o.fee)]))
   table(panel('交易開關逐日核對 · 歷史回測'),['交易日','進場開關','持股','股票曝險','淨值'],h.days.slice(-10).reverse().map(r=>[r[0],r[5]?'開':'關',holding(r[4]).length,pct(r[3]/r[1]),money(r[1])]))
