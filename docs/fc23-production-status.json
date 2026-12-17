@@ -1,6 +1,6 @@
 {
-  "checked_at": "2026-12-17T01:33:21.119Z",
-  "commit": "072895254fb64dddc5e57d3b5b5427f484706fdb",
+  "checked_at": "2026-12-17T01:37:59.620Z",
+  "commit": "a758168179280b0fb78e60e4be0105a3c02ed7b5",
   "production_url": "https://tw-stock-api.victordogboy.workers.dev/r1494a/",
   "deployed": true,
   "rules_http": 200,
@@ -12,7 +12,7 @@
   "market_date": "2026-12-16",
   "checked_through": "2026-12-16",
   "sync_status": "current",
-  "update_progress": "FC23 已載入最新完整交易日資料",
+  "update_progress": "FC23 已更新至最新完整交易日",
   "update_error": null,
   "latest_snapshot_date": "2026-12-16",
   "new_snapshots": 36,
