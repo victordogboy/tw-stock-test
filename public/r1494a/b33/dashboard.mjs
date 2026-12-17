@@ -138,10 +138,12 @@ export async function dashboard(main,sel){
    const local=taipei(Date.now()),hm=local.slice(11,16)
    return local.slice(0,10)===p?.trade_date&&hm>='09:00'&&hm<'13:30'
   }
-  let controller,closed=false
+  let controller,closed=false,failed=false,lastPoll=0
+  const latest=new Map()
   async function update(){
    if(closed||reload.disabled||document.hidden)return
    reload.disabled=true
+   lastPoll=Date.now()
    controller=new AbortController()
    const timeout=setTimeout(()=>controller.abort(),12000)
    let quotes=[]
@@ -150,28 +152,39 @@ export async function dashboard(main,sel){
     if(r.ok)quotes=(await r.json()).quotes||[]
    }catch{}finally{clearTimeout(timeout);reload.disabled=false}
    if(closed)return
+   failed=!quotes.length
+   for(const q of quotes){
+    const at=Date.parse(q.source_time)
+    if(q.price>0&&Number.isFinite(at)&&at<=lastPoll+5000&&(!latest.has(q.code)||at>=Date.parse(latest.get(q.code).source_time)))latest.set(q.code,q)
+   }
+   render()
+  }
+  function render(){
    const now=Date.now(),live=active()
    let count=0
    for(const {s,o,px,flag,stamp,buy} of items){
-    const q=quotes.find(x=>x.code===s),ms=Date.parse(q?.source_time)
+    const q=latest.get(s),ms=Date.parse(q?.source_time)
     flag.style.color=''
     if(!(q?.price>0)||!Number.isFinite(ms)||ms>now+5000){
      px.textContent='現價 —';flag.textContent='無有效報價';stamp.textContent='請稍後重試';continue
     }
     count++
     const time=taipei(ms),old=time.slice(0,10)!==taipei(now).slice(0,10)
-    const fresh=live&&!old&&now-ms<=30000&&q.source==='MIS'
+    const age=Math.max(0,Math.floor((now-ms)/1000))
+    const ago=age<60?age+' 秒前':Math.floor(age/60)+' 分 '+age%60+' 秒前'
+    const fresh=live&&!old&&!failed&&age<=15&&q.source==='MIS'
     const pass=fresh&&o&&(buy?q.price<o.limit:q.price>o.limit)
-    px.textContent=(old?'前次報價 ':fresh?'現價 ':'報價 ')+fmt(q.price)
-    stamp.textContent=q.source+' · '+time.slice(0,19).replace('T',' ')+(q.source==='MIS'?'':' · 可能延遲')
-    flag.textContent=old?'非今日':!live?'非計畫盤中':!fresh?'僅供參考':!o?'續抱':pass?(buy?'● 低於買入限價':'● 高於賣出限價'):q.price===o.limit?'同價，模擬暫不計':'目前價格未符合'
+    px.textContent=(old?'前次報價 ':fresh?'現價 ':live&&age>60?'舊報價 ':'報價 ')+fmt(q.price)
+    stamp.textContent=q.source+' · '+time.slice(old?0:11,q.precision==='minute'?16:19).replace('T',' ')+(live&&!old?' · '+(q.precision==='minute'?'約 ':'')+ago:'')
+    stamp.style.color=live&&age>60?'#a14210':''
+    flag.textContent=old?'非今日':!live?'非計畫盤中':!fresh?(failed?'連線異常':age>60?'報價已過期':'僅供參考'):!o?'續抱':pass?(buy?'● 低於買入限價':'● 高於賣出限價'):q.price===o.limit?'同價，模擬暫不計':'目前價格未符合'
     if(pass)flag.style.color='#087543'
    }
-   note.textContent=(count?count<items.length?'部分缺報價 · ':'查詢 ':'查詢失敗 · ')+taipei(now).slice(11,19)+(live?' · 每 5 秒查詢':' · 盤中每 5 秒查詢')
+   note.textContent=failed?'更新失敗，顯示上次資料':(count?count<items.length?'部分缺報價 · ':'查詢 ':'查詢失敗 · ')+taipei(lastPoll).slice(11,19)+(live?' · 每 3 秒查詢':' · 盤中每 3 秒查詢')
   }
   reload.onclick=update
   let wasActive=active()
-  const timer=setInterval(()=>{const current=active();if(current||wasActive)update();wasActive=current},5000)
+  const timer=setInterval(()=>{if(document.hidden)return;const current=active();if(lastPoll)render();if(current!==wasActive||current&&Date.now()-lastPoll>=2500)update();wasActive=current},1000)
   stopQuotes=()=>{closed=true;clearInterval(timer);controller?.abort()}
   update()
  }
@@ -265,10 +278,11 @@ export async function dashboard(main,sel){
     orders=parse(csv);costBasis(orders,history.actions);h=history
     ;['持股與隔日計畫','歷史模擬績效','交易與未成交','規則與資料'].forEach((s,i)=>el(tabs,'button',s).onclick=()=>open(i))
    }
+   const changed=JSON.stringify(a)!==JSON.stringify(p)||stale!==(a.trade_date+'T13:30'<=new Date(Date.now()+28800000).toISOString().slice(0,16))
    p=a
    status()
    info.textContent='FinMind · '+(p.full_replay?'完整重播 · 動態基準已接續 '+p.benchmark_days+' 日':'完整重播待驗證')+' ｜ 歷史回測至 '+h.days.at(-1)[0]
-   if(tab===0)open(0)
+   if(tab===0&&changed)open(0)
   }catch(e){
    notice.textContent='帳本更新失敗，暫停顯示計畫 · '+e.message
    if(tab===0){stopQuotes();body.replaceChildren()}
@@ -276,6 +290,6 @@ export async function dashboard(main,sel){
   }finally{busy=false;button.disabled=false}
  }
  button.onclick=refresh
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(tab===0&&p)open(0);refresh()}})
  await refresh();setInterval(()=>{if(!document.hidden)refresh()},60000)
 }
