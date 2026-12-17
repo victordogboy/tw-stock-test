@@ -101,7 +101,7 @@ export async function fetchYahooMinutes(symbol,fetchImpl=fetch,now=Date.now()){
 // B33 display only. Never substitute a bid, ask or trial match for a trade.
 export function parseMisTrade(row,now){
  const {c,d,t,z,ex,ch}=row||{};
- if(!['tse','otc'].includes(ex)||ch!==c+'.tw'||!/^\d{8}$/.test(d)||!/^\d\d:\d\d:\d\d$/.test(t)||t<'09:00:00'||t>'13:30:00'||!positive(Number(z))||row.ts==='1')return null;
+ if(!['tse','otc'].includes(ex)||ch!==c+'.tw'||!/^\d{8}$/.test(d)||!/^\d\d:\d\d:\d\d$/.test(t)||t<'09:00:00'||t>'13:30:00'||!positive(Number(z))||!positive(Number(row.tv)))return null;
  const date=d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6);
  const ms=Date.parse(date+'T'+t+'+08:00');
  if(!Number.isFinite(ms)||ms>now+5000||day(ms)!==date)return null;
@@ -165,9 +165,9 @@ async function b33Quotes(url,codes,fetchImpl){
  async function local(c,summary=true){
   try{
    const r=await fetchImpl('https://tw.stock.yahoo.com/quote/'+c+(summary?'/time-sales':''),{signal:AbortSignal.timeout(2800),cf:{cacheTtl:0}});
-   if(!r.ok){health[c]=r.status;return}
+   if(!r.ok){health[c]=r.status;if(summary&&r.status===404)return local(c,false);return}
    const q=parseLocalQuote(await r.text(),c,Date.now());
-   if(!q&&summary)return local(c,false);
+   if(summary&&(!q||Date.now()-Date.parse(q.source_time)>75000)){offer(q);return local(c,false)}
    health[c]=q?'ok':'no_trade';offer(q);
   }catch{health[c]='unavailable'}
  }
