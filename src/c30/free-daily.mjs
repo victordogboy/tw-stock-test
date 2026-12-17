@@ -17,7 +17,7 @@ async function tpex(){
  if(!response.ok)throw Error('TPEx OpenAPI HTTP '+response.status);
  return tpexParse(await response.json());
 }
-async function tpexDated(date){
+export async function tpexDated(date){
  const day=date.replaceAll('-','/');
  const urls=[
   'https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date='+day+'&id=&response=json',
@@ -50,17 +50,39 @@ function datedQuotes(raw,date,url){
  if(rows.length<250||new Set(rows.map(row=>row.code)).size!==rows.length)throw Error('TPEx 指定日期價量不足或代號重複');
  return {date,rows,url};
 }
-export async function c30FreeDailyRoute(request){if(request.method!=='GET')return reply({ok:false,error:'GET only'},405);const [listed,otc]=await Promise.allSettled([twse(),tpex()]);
-const a=listed.status==='fulfilled'?listed.value:null;
-let b=otc.status==='fulfilled'?otc.value:null,otcError=otc.reason;
-if(a&&b?.date!==a.date){
- try{b=await tpexDated(a.date)}catch(error){otcError=error}
+// This snapshot contains only public TPEx exchange data. Never substitute a
+// different date or a partial symbol list if the direct exchange feed fails.
+export function exchangeSnapshot({date,rows,url}){
+ return {date,url,fields:['代號','名稱','開盤','最高','最低','收盤','成交股數'],
+  data:rows.map(r=>[r.code,r.name,r.open,r.high,r.low,r.close,r.volume_shares])};
 }
+export function decodeSnapshot(raw,date){
+ if(!date || iso(date)!==date || raw?.date!==date || !raw.url?.startsWith('https://www.tpex.org.tw/www/zh-tw/afterTrading/'))
+  throw Error('TPEx 封存來源或日期不符');
+ const parsed=datedQuotes({date,tables:[raw]},date,raw.url);
+ if(parsed.rows.length<700 || parsed.rows.length!==raw.data.length)throw Error('TPEx 封存不完整');
+ return {...parsed,via:'exchange_snapshot'};
+}
+async function readSnapshot(env,date){
+ if(!env?.ASSETS)return null;
+ try{
+  const r=await env.ASSETS.fetch(new Request('https://assets.internal/c30/tpex-latest.json'));
+  return r.ok?decodeSnapshot(await r.json(),date):null;
+ }catch{return null}
+}
+export async function c30FreeDailyRoute(request,env){
+ if(request.method!=='GET')return reply({ok:false,error:'GET only'},405);
+ const [listed,otc]=await Promise.allSettled([twse(),tpex()]);
+ const a=listed.status==='fulfilled'?listed.value:null;
+ let b=otc.status==='fulfilled'?otc.value:null,otcError=otc.reason;
+ if(a&&b?.date!==a.date){
+  try{b=await readSnapshot(env,a.date)??await tpexDated(a.date)}catch(error){otcError=error}
+ }
 const errors=[];if(!a)errors.push({market:'TWSE',error:String(listed.reason?.message||listed.reason)});if(!b)errors.push({market:'TPEx',error:String(otcError?.message||otcError)});const ok=Boolean(a&&b&&a.date===b.date);
 if(ok&&new URL(request.url).searchParams.get('download')==='csv'){
  const fields=['date','market','code','open','high','low','close','volume_shares'];
  const lines=[fields.join(','),...[...a.rows,...b.rows].map(row=>fields.map(key=>row[key]).join(','))];
  return new Response('\uFEFF'+lines.join('\r\n'),{headers:{'content-type':'text/csv;charset=utf-8','content-disposition':'attachment; filename="C30_market_'+a.date+'.csv"','cache-control':'no-store'}});
 }
-if(a&&b&&!ok)errors.push({market:'DATE_MISMATCH',error:a.date+' / '+b.date});return reply({ok,provider:'FREE_OFFICIAL_EOD',captured_at:new Date().toISOString(),as_of:ok?a.date:null,same_trade_date:ok,ready_for_trade_plan:false,trade_plan_reason:'未執行 C30 原版凍結引擎',markets:{twse:a?{date:a.date,rows:a.rows,count:a.rows.length,url:a.url}:null,tpex:b?{date:b.date,rows:b.rows,count:b.rows.length,url:b.url}:null},errors},ok?200:206)}
+if(a&&b&&!ok)errors.push({market:'DATE_MISMATCH',error:a.date+' / '+b.date});return reply({ok,provider:'FREE_OFFICIAL_EOD',captured_at:new Date().toISOString(),as_of:ok?a.date:null,same_trade_date:ok,ready_for_trade_plan:false,trade_plan_reason:'未執行 C30 原版凍結引擎',markets:{twse:a?{date:a.date,rows:a.rows,count:a.rows.length,url:a.url}:null,tpex:b?{date:b.date,rows:b.rows,count:b.rows.length,url:b.url,via:b.via||'direct'}:null},errors},ok?200:206)}
 export const c30Test={iso,twseParse,tpexParse,datedQuotes,tpexDated};

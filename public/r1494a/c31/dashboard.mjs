@@ -459,8 +459,8 @@ async function refresh(){
  const m=official.value;
  const otcError=m?.errors?.find(error=>error.market==='TPEx')?.error;
  const otcDate=m?.markets?.tpex?.date;
- sourceMessage='交易所直連｜上市 '+(m?.markets?.twse?.date||'暫未取得')+' ｜ 上櫃 '+
-  (otcDate||'暫未取得'+(otcError?'（'+otcError+'）':''));
+ sourceMessage='交易所行情｜上市 '+(m?.markets?.twse?.date||'暫未取得')+' ｜ 上櫃 '+
+  (otcDate||'暫未取得'+(otcError?'（'+otcError+'）':''))+(m?.markets?.tpex?.via==='exchange_snapshot'?'（櫃買中心日報）':'');
  render();
  }catch(e){txt('loadError','更新失敗：'+e.message)}finally{el('refresh').disabled=false}
 }

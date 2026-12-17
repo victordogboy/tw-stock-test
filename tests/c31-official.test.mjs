@@ -35,3 +35,20 @@ test('hourly jobs record cache hits and do not reschedule other projects',async 
  const log=await (await hourlyDownloadStatus(new Request('https://test.invalid'),env)).json();
  assert.equal(log.history.length,24);assert.equal(log.history[0].state,'cached');assert.equal(log.history[0].stocks,233);
 });
+test('public TPEx report works through a redirect, rejects partial and wrong-day files',async t=>{
+ const {c30FreeDailyRoute,decodeSnapshot}=await import('../src/c30/free-daily.mjs');
+ const snap=JSON.parse(readFileSync('public/c30/tpex-latest.json'));
+ assert.ok(decodeSnapshot(snap,snap.date).rows.length>=700);
+ assert.throws(()=>decodeSnapshot({...snap,data:snap.data.slice(0,401)},snap.date));
+ assert.throws(()=>decodeSnapshot(snap,'2000-01-01'));
+ const twse={tables:[{fields:['證券代號','證券名稱','收盤價','開盤價','最高價','最低價','成交股數'],
+  data:Array.from({length:500},(_,i)=>[String(1000+i),'公司','90','91','100','80','1,200'])}]};
+ t.mock.method(globalThis,'fetch',async u=>u.includes('www.twse.com.tw')?Response.json(twse):new Response(null,{status:302}));
+ const day=new Date(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date()));
+ while([0,6].includes(day.getUTCDay()))day.setUTCDate(day.getUTCDate()-1);
+ const report={...snap,date:day.toISOString().slice(0,10)};
+ const env={ASSETS:{fetch:async()=>Response.json(report)}};
+ const j=await (await c30FreeDailyRoute(new Request('https://test.invalid'),env)).json();
+ assert.equal(j.same_trade_date,true);
+ assert.equal(j.markets.tpex.via,'exchange_snapshot');
+});

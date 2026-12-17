@@ -71,7 +71,7 @@ export async function c30FreeOfficialScheduled(env){
  const v=officialVault(env),previous=await internal(v,'status'),through=cutoff();
  const cached=previous.days?.find(x=>x.date===through)?.price;
  if(cached?.state==='available'&&cached.stock_count===233)return {ok:true,cached:true,as_of:through,stock_count:cached.stock_count};
- const r=await c30FreeDailyRoute(new Request('https://internal/api/c30/latest'));
+ const r=await c30FreeDailyRoute(new Request('https://internal/api/c30/latest'),env);
  const j=await r.json();if(!j.ok||!j.same_trade_date||!validDate(j.as_of)||j.as_of>through)throw Error('Official TWSE/TPEx not synchronized');
  const frozen=await pool(env),price=[...(j.markets?.twse?.rows||[]),...(j.markets?.tpex?.rows||[])].filter(x=>frozen.get(x.code)===x.market);
  if(price.length<200)throw Error('Only '+price.length+' / 233 official prices');
