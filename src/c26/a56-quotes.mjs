@@ -146,6 +146,7 @@ async function b33Quotes(url,codes,fetchImpl){
    if(!r.ok)return;
    const data=await r.json(),rows=data.msgArray||[];
    health.rows=rows.length;
+   health.fields=rows.slice(0,8).map(({ex,c,ch,t,d,ts,z,tlong})=>[ex,c,ch,t,d,ts,Number(z)>0,tlong]);
    health.trades=0;
    for(const row of rows){
     const q=parseMisTrade(row,Date.now());
