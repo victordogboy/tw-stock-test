@@ -1,32 +1,35 @@
 {
-  "signal_date": "2026-12-16",
-  "trade_date": "2026-12-17",
-  "cash": 3000000.0,
-  "equity": 3000000.0,
+  "signal_date": "2026-12-17",
+  "trade_date": "2026-12-18",
+  "cash": 2127200.5305625,
+  "equity": 3044023.0305625,
   "market_on": true,
   "orders": [
     {
-      "date": "2026-12-17",
-      "signal_date": "2026-12-16",
+      "date": "2026-12-18",
+      "signal_date": "2026-12-17",
       "symbol": "8046",
       "side": "BUY",
-      "limit": 513,
-      "shares": 1274,
-      "reserved": 654720.0,
+      "limit": 549,
+      "shares": 1373,
+      "reserved": 754917.7115795,
       "reason": "prior_rebound",
       "trigger": 0.0
     },
     {
-      "date": "2026-12-17",
-      "signal_date": "2026-12-16",
-      "symbol": "4958",
+      "date": "2026-12-18",
+      "signal_date": "2026-12-17",
+      "symbol": "3374",
       "side": "BUY",
-      "limit": 290.0,
-      "shares": 2254,
-      "reserved": 654720.0,
+      "limit": 284.5,
+      "shares": 2649,
+      "reserved": 754917.7115795,
       "reason": "prior_rebound",
       "trigger": 0.0
-    },
+    }
+  ],
+  "positions": "2313:3693;5457:9070",
+  "fills": [
     {
       "date": "2026-12-17",
       "signal_date": "2026-12-16",
@@ -36,7 +39,11 @@
       "shares": 3693,
       "reserved": 654720.0,
       "reason": "prior_rebound",
-      "trigger": 0.0
+      "trigger": 0.0,
+      "fill_shares": 3693,
+      "fill_price": 177.0,
+      "fee": 931.4669250000001,
+      "status": "filled"
     },
     {
       "date": "2026-12-17",
@@ -47,16 +54,79 @@
       "shares": 26685,
       "reserved": 654720.0,
       "reason": "prior_rebound",
-      "trigger": 0.0
+      "trigger": 0.0,
+      "fill_shares": 9070,
+      "fill_price": 24.023869900771775,
+      "fee": 310.5025125,
+      "status": "partial"
     }
   ],
-  "positions": "",
-  "fills": [],
-  "history": [],
+  "history": [
+    {
+      "date": "2026-12-17",
+      "signal_date": "2026-12-16",
+      "symbol": "8046",
+      "side": "BUY",
+      "limit": 513,
+      "shares": 1274,
+      "reserved": 654720.0,
+      "reason": "prior_rebound",
+      "trigger": 0.0,
+      "fill_shares": 0,
+      "fill_price": 0.0,
+      "fee": 0.0,
+      "status": "no_minute_fill"
+    },
+    {
+      "date": "2026-12-17",
+      "signal_date": "2026-12-16",
+      "symbol": "4958",
+      "side": "BUY",
+      "limit": 290.0,
+      "shares": 2254,
+      "reserved": 654720.0,
+      "reason": "prior_rebound",
+      "trigger": 0.0,
+      "fill_shares": 0,
+      "fill_price": 0.0,
+      "fee": 0.0,
+      "status": "no_minute_fill"
+    },
+    {
+      "date": "2026-12-17",
+      "signal_date": "2026-12-16",
+      "symbol": "2313",
+      "side": "BUY",
+      "limit": 177.0,
+      "shares": 3693,
+      "reserved": 654720.0,
+      "reason": "prior_rebound",
+      "trigger": 0.0,
+      "fill_shares": 3693,
+      "fill_price": 177.0,
+      "fee": 931.4669250000001,
+      "status": "filled"
+    },
+    {
+      "date": "2026-12-17",
+      "signal_date": "2026-12-16",
+      "symbol": "5457",
+      "side": "BUY",
+      "limit": 24.5,
+      "shares": 26685,
+      "reserved": 654720.0,
+      "reason": "prior_rebound",
+      "trigger": 0.0,
+      "fill_shares": 9070,
+      "fill_price": 24.023869900771775,
+      "fee": 310.5025125,
+      "status": "partial"
+    }
+  ],
   "state": "盤前有委託",
-  "note": "2026-12-16 收盤訊號 · 已結算 1 個交易日 · 分 K 依收盤後完整資料核對",
+  "note": "2026-12-17 收盤訊號 · 已結算 2 個交易日 · 分 K 依收盤後完整資料核對",
   "initial": 3000000,
-  "settled_days": 1,
+  "settled_days": 2,
   "full_replay": true,
-  "benchmark_days": 18
+  "benchmark_days": 19
 }
