@@ -51,6 +51,7 @@ export async function a56QuotesRoute(request,env={},fetchImpl=fetch){
  const u=new URL(request.url),codes=[...new Set((u.searchParams.get('codes')||'').split(',').filter(Boolean))].sort();
  if(!codes.length||codes.length>12||codes.some(c=>!/^\d{4,6}$/.test(c)))return json({ok:false,error:'Provide 1–12 numeric stock codes'},400);
  if(u.searchParams.get("view")==="b33")return b33Quotes(u,codes,fetchImpl);
+ if(u.searchParams.get('view')==='b33ohl')return sessionQuotes(codes,fetchImpl);
  const withMinutes=u.searchParams.get('minutes')==='1';
  if(withMinutes&&codes.length>6)return json({ok:false,error:'Minute requests support at most 6 codes'},400);
  const cache=globalThis.caches?.default,key=new Request(u.origin+'/__a56_yahoo_quotes_v2/'+(withMinutes?'minute/':'daily/')+codes.join(',')),now=Date.now();
@@ -123,7 +124,11 @@ export function parseLocalQuote(html,code,now){
  const date=head[1].replaceAll('/','-'),t=head[2]+(head[3]||':00');
  const value=Number(priceMatch?.[1].replaceAll(',','')),ms=Date.parse(date+'T'+t+'+08:00');
  if(!positive(value)||!Number.isFinite(ms)||ms>now+3000||t<'09:00:00'||t>'13:30:00')return null;
- return {code,price:value,trade_date:date,source:'Yahoo 台股',source_time:new Date(ms).toISOString(),precision:head[3]?'second':'minute',status:'available'};
+ const segment=text.slice(head.index,head.index+460);
+ const field=k=>Number(segment.match(new RegExp(k+'\\s+([\\d,.]+)'))?.[1].replaceAll(',',''));
+ const open=field('開盤'),high=field('最高'),low=field('最低');
+ const range=[open,high,low].every(positive)&&low<=Math.min(open,value)&&high>=Math.max(open,value)?{open,high,low}:{};
+ return {...range,code,price:value,trade_date:date,source:'Yahoo 台股',source_time:new Date(ms).toISOString(),precision:head[3]?'second':'minute',status:'available'};
 }
 async function b33Quotes(url,codes,fetchImpl){
  if(codes.length>8)return json({ok:false},400);
@@ -182,4 +187,17 @@ async function b33Quotes(url,codes,fetchImpl){
  const body={ok:found.size>0,fetched_at:new Date(now).toISOString(),quotes,health};
  if(body.ok&&cache)try{await cache.put(key,new Response(JSON.stringify(body),{headers:{'cache-control':'public,max-age=1'}}))}catch{}
  return json(body,body.ok?200:503);
+}
+
+async function sessionQuotes(codes,fetchImpl){
+ if(codes.length>6)return json({ok:false},400);
+ const quotes=await Promise.all(codes.map(async code=>{
+  try{
+   const r=await fetchImpl('https://tw.stock.yahoo.com/quote/'+code,{signal:AbortSignal.timeout(3500),cf:{cacheTtl:0}});
+   const q=r.ok&&parseLocalQuote(await r.text(),code,Date.now());
+   if(q?.open)return q;
+  }catch{}
+  return {code,status:'unavailable'};
+ }));
+ return json({ok:quotes.some(q=>q.open),quotes});
 }
