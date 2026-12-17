@@ -111,7 +111,7 @@ $('#strategy').onchange=()=>{const chosen=$('#strategy').value;if(['B33','C31','
 (async()=>{try{
 const chosenStrategy=(typeof location!=='undefined'?new URLSearchParams(location.search).get('strategy'):null)||localStorage.getItem('r1494a-strategy');
 if(chosenStrategy==='B33'){
- const {dashboard}=await import('./b33/dashboard.mjs?v=20261217-limit2');
+ const {dashboard}=await import('./b33/dashboard.mjs?v=20261217-fresh3');
  await dashboard(document.querySelector('main.wrap'),document.getElementById('strategy'));return;
 }
 if(chosenStrategy==='GuardB-FixedReserve-R1'){
