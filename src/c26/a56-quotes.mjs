@@ -107,30 +107,72 @@ export function parseMisTrade(row,now){
  if(!Number.isFinite(ms)||ms>now+5000||day(ms)!==date)return null;
  return {code:c,price:Number(z),source:'MIS',source_time:new Date(ms).toISOString(),trade_date:date,status:'available',exchange:ex==='otc'?'TPEX':'TWSE'};
 }
+
+// The local Yahoo market page and global Finance chart have different timestamps.
+export function parseLocalQuote(html,code,now){
+ const text=html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]*>|&nbsp;/g,' ').replace(/\s+/g,' ');
+ const head=text.match(/資料時間\s*[：:]\s*(\d{4}\/\d\d\/\d\d)\s*(\d\d:\d\d)(:\d\d)?/);
+ if(!head||!text.slice(0,head.index).includes(code))return null;
+ const priceMatch=text.slice(head.index,head.index+450).match(/成交\s+([\d,.]+)\s+開盤/);
+ const date=head[1].replaceAll('/','-'),t=head[2]+(head[3]||':00');
+ const value=Number(priceMatch?.[1].replaceAll(',','')),ms=Date.parse(date+'T'+t+'+08:00');
+ if(!positive(value)||!Number.isFinite(ms)||ms>now+3000||t<'09:00:00'||t>'13:30:00')return null;
+ return {code,price:value,trade_date:date,source:'Yahoo 台股',source_time:new Date(ms).toISOString(),precision:head[3]?'second':'minute',status:'available'};
+}
 async function b33Quotes(url,codes,fetchImpl){
  if(codes.length>8)return json({ok:false},400);
- const cache=globalThis.caches?.default,key=new Request(url.origin+'/__b33_mis_v1/'+codes.join(',')),now=Date.now();
+ const cache=globalThis.caches?.default,key=new Request(url.origin+'/__b33_live_v3/'+codes.join(',')),now=Date.now();
  try{
   const hit=await cache?.match(key);
-  if(hit){const data=await hit.json();if(now-Date.parse(data.fetched_at)<4800)return json(data)}
+  if(hit){const data=await hit.json();if(now-Date.parse(data.fetched_at)<1900)return json(data)}
  }catch{}
- const found=new Map();
- try{
-  const api=new URL('https://mis.twse.com.tw/stock/api/getStockInfo.jsp');
-  api.search=new URLSearchParams({ex_ch:codes.flatMap(c=>['tse_'+c+'.tw','otc_'+c+'.tw']).join('|'),json:'1',delay:'0',_:String(now)});
-  const r=await fetchImpl(api,{signal:AbortSignal.timeout(3000),headers:{accept:'application/json'}});
-  if(r.ok)for(const row of (await r.json()).msgArray||[]){
-   const q=parseMisTrade(row,Date.now());
-   if(q&&codes.includes(q.code))found.set(q.code,q);
-  }
- }catch{}
- const quotes=await Promise.all(codes.map(async code=>{
-  const q=found.get(code);
-  if(q&&q.trade_date===day(now))return q;
-  const alt=await fetchYahooStock(code,fetchImpl,now);
-  return q&&(!alt.price||q.source_time>=alt.source_time)?q:alt;
- }));
- const body={ok:quotes.some(q=>q.price>0),fetched_at:new Date(now).toISOString(),quotes};
- if(body.ok&&cache)try{await cache.put(key,new Response(JSON.stringify(body),{headers:{'cache-control':'public,max-age=4'}}))}catch{}
+ const found=new Map(),health={};
+ const offer=q=>{
+  if(!q||!codes.includes(q.code)||!positive(q.price))return;
+  const prior=found.get(q.code);
+  if(!prior||q.source_time>prior.source_time||q.source_time===prior.source_time&&q.source==='MIS')found.set(q.code,q);
+ };
+ const hm=new Date(now+28800000).toISOString().slice(11,16);
+ const live=hm>='09:00'&&hm<='13:30';
+ async function mis(){
+  const channels=codes.flatMap(c=>{
+   const venue=exchanges.get(c);
+   return (venue?[venue==='TWO'?'otc':'tse']:['tse','otc']).map(v=>v+'_'+c+'.tw');
+  });
+  try{
+   const r=await fetchImpl('https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch='+channels.join('|')+'&json=1&delay=0&_='+now,
+    {signal:AbortSignal.timeout(2400),headers:{accept:'application/json',referer:'https://mis.twse.com.tw/stock/index.jsp'},cf:{cacheTtl:0}});
+   health.mis=r.status;
+   if(!r.ok)return;
+   const data=await r.json(),rows=data.msgArray||[];
+   health.rows=rows.length;
+   health.trades=0;
+   for(const row of rows){
+    const q=parseMisTrade(row,Date.now());
+    if(q&&codes.includes(q.code)){
+     exchanges.set(q.code,q.exchange==='TPEX'?'TWO':'TW');
+     offer(q);health.trades++;
+    }
+   }
+  }catch(e){health.mis=e.name==='TimeoutError'?'timeout':'invalid'}
+ }
+ async function local(c){
+  try{
+   const r=await fetchImpl('https://tw.stock.yahoo.com/quote/'+c,{signal:AbortSignal.timeout(2800),cf:{cacheTtl:0}});
+   if(!r.ok){health[c]=r.status;return}
+   const q=parseLocalQuote(await r.text(),c,Date.now());
+   health[c]=q?'ok':'no_trade';offer(q);
+  }catch{health[c]='unavailable'}
+ }
+ await Promise.all([mis(),...(live?codes.map(local):[])]);
+ const need=codes.filter(c=>!found.has(c)||found.get(c).trade_date!==day(now)||live&&now-Date.parse(found.get(c).source_time)>90000);
+ if(need.length){
+  const deadline=AbortSignal.timeout(2500);
+  const fetchBound=(u,opt)=>fetchImpl(u,{...opt,signal:deadline});
+  await Promise.all(need.map(async c=>offer(await fetchYahooStock(c,fetchBound,now))));
+ }
+ const quotes=codes.map(code=>found.get(code)||{code,price:null,status:'unavailable'});
+ const body={ok:found.size>0,fetched_at:new Date(now).toISOString(),quotes,health};
+ if(body.ok&&cache)try{await cache.put(key,new Response(JSON.stringify(body),{headers:{'cache-control':'public,max-age=1'}}))}catch{}
  return json(body,body.ok?200:503);
 }
