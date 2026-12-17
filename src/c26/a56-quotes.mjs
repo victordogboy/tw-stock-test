@@ -112,7 +112,13 @@ export function parseMisTrade(row,now){
 export function parseLocalQuote(html,code,now){
  const text=html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]*>|&nbsp;/g,' ').replace(/\s+/g,' ');
  const head=text.match(/資料時間\s*[：:]\s*(\d{4}\/\d\d\/\d\d)\s*(\d\d:\d\d)(:\d\d)?/);
- if(!head||!text.slice(0,head.index).includes(code))return null;
+ if(!head||!text.slice(0,head.index).split(/\D+/).includes(code))return null;
+ const sale=text.slice(head.index,head.index+400).match(/時間\s+成交價\s+漲跌\s+成交張數\s+(\d\d:\d\d:\d\d)\s+([\d,.]+)\s/);
+ if(sale){
+  const date=head[1].replaceAll('/','-'),t=sale[1],value=Number(sale[2].replaceAll(',','')),ms=Date.parse(date+'T'+t+'+08:00');
+  if(!positive(value)||!Number.isFinite(ms)||ms>now+3000||t<'09:00:00'||t>'13:30:00'||t.slice(0,5)>head[2])return null;
+  return {code,price:value,trade_date:date,source:'Yahoo 成交彙整',source_time:new Date(ms).toISOString(),precision:'second',status:'available'};
+ }
  const priceMatch=text.slice(head.index,head.index+450).match(/成交\s+([\d,.]+)\s+開盤/);
  const date=head[1].replaceAll('/','-'),t=head[2]+(head[3]||':00');
  const value=Number(priceMatch?.[1].replaceAll(',','')),ms=Date.parse(date+'T'+t+'+08:00');
@@ -146,7 +152,6 @@ async function b33Quotes(url,codes,fetchImpl){
    if(!r.ok)return;
    const data=await r.json(),rows=data.msgArray||[];
    health.rows=rows.length;
-   health.fields=rows.slice(0,8).map(({ex,c,ch,t,d,ts,z,tlong})=>[ex,c,ch,t,d,ts,Number(z)>0,tlong]);
    health.trades=0;
    for(const row of rows){
     const q=parseMisTrade(row,Date.now());
@@ -157,16 +162,17 @@ async function b33Quotes(url,codes,fetchImpl){
    }
   }catch(e){health.mis=e.name==='TimeoutError'?'timeout':'invalid'}
  }
- async function local(c){
+ async function local(c,summary=true){
   try{
-   const r=await fetchImpl('https://tw.stock.yahoo.com/quote/'+c,{signal:AbortSignal.timeout(2800),cf:{cacheTtl:0}});
+   const r=await fetchImpl('https://tw.stock.yahoo.com/quote/'+c+(summary?'/time-sales':''),{signal:AbortSignal.timeout(2800),cf:{cacheTtl:0}});
    if(!r.ok){health[c]=r.status;return}
    const q=parseLocalQuote(await r.text(),c,Date.now());
+   if(!q&&summary)return local(c,false);
    health[c]=q?'ok':'no_trade';offer(q);
   }catch{health[c]='unavailable'}
  }
- await Promise.all([mis(),...(live?codes.map(local):[])]);
- const need=codes.filter(c=>!found.has(c)||found.get(c).trade_date!==day(now)||live&&now-Date.parse(found.get(c).source_time)>90000);
+ await Promise.all([mis(),...(live?codes.map(c=>local(c)):[])]);
+ const need=codes.filter(c=>!found.has(c)||found.get(c).trade_date!==day(now)||live&&now-Date.parse(found.get(c).source_time)>240000);
  if(need.length){
   const deadline=AbortSignal.timeout(2500);
   const fetchBound=(u,opt)=>fetchImpl(u,{...opt,signal:deadline});
