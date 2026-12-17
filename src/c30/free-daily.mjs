@@ -18,10 +18,22 @@ async function tpex(){
  return tpexParse(await response.json());
 }
 async function tpexDated(date){
- const url='https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?'+new URLSearchParams({date:date.replaceAll('-','/'),type:'EW',response:'json'});
- const response=await fetch(url,{redirect:'manual',headers:{accept:'application/json','accept-language':'zh-TW','user-agent':'Mozilla/5.0'},signal:AbortSignal.timeout(15000)});
- if(!response.ok)throw Error('TPEx 指定日期查詢 HTTP '+response.status);
- const raw=await response.json();
+ const day=date.replaceAll('-','/');
+ const urls=[
+  'https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date='+day+'&id=&response=json',
+  'https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?'+new URLSearchParams({date:day,type:'EW',response:'json'})
+ ];
+ let failure;
+ for(const url of urls){
+  try{
+   const response=await fetch(url,{redirect:'manual',headers:{accept:'application/json','accept-language':'zh-TW'},signal:AbortSignal.timeout(15000)});
+   if(!response.ok)throw Error('TPEx 指定日期查詢 HTTP '+response.status);
+   return datedQuotes(await response.json(),date,url);
+  }catch(error){failure=error}
+ }
+ throw failure;
+}
+function datedQuotes(raw,date,url){
  if(iso(raw.date)!==date)throw Error('TPEx 指定日期查詢回傳日期不符');
  const table=raw.tables?.find(t=>Array.isArray(t.fields)&&Array.isArray(t.data)&&t.fields.includes('代號')&&t.fields.includes('成交股數'));
  if(!table?.data?.length)throw Error('TPEx 指定日期查詢無上櫃股票行情');
@@ -32,7 +44,7 @@ async function tpexDated(date){
  for(const values of table.data){
   const [code,name,open,high,low,close,volume]=columns.map(i=>values[i]);
   if(!/^\d{4}$/.test(String(code)))continue;
-  const row={date,market:'TPEx',code:String(code),name:String(name??''),open:n(open),high:n(high),low:n(low),close:n(close),volume_shares:n(volume),source:'TPEx afterTrading/otc'};
+  const row={date,market:'TPEx',code:String(code),name:String(name??''),open:n(open),high:n(high),low:n(low),close:n(close),volume_shares:n(volume),source:'TPEx afterTrading'};
   if(good(row))rows.push(row);
  }
  if(rows.length<250||new Set(rows.map(row=>row.code)).size!==rows.length)throw Error('TPEx 指定日期價量不足或代號重複');
@@ -51,4 +63,4 @@ if(ok&&new URL(request.url).searchParams.get('download')==='csv'){
  return new Response('\uFEFF'+lines.join('\r\n'),{headers:{'content-type':'text/csv;charset=utf-8','content-disposition':'attachment; filename="C30_market_'+a.date+'.csv"','cache-control':'no-store'}});
 }
 if(a&&b&&!ok)errors.push({market:'DATE_MISMATCH',error:a.date+' / '+b.date});return reply({ok,provider:'FREE_OFFICIAL_EOD',captured_at:new Date().toISOString(),as_of:ok?a.date:null,same_trade_date:ok,ready_for_trade_plan:false,trade_plan_reason:'未執行 C30 原版凍結引擎',markets:{twse:a?{date:a.date,rows:a.rows,count:a.rows.length,url:a.url}:null,tpex:b?{date:b.date,rows:b.rows,count:b.rows.length,url:b.url}:null},errors},ok?200:206)}
-export const c30Test={iso,twseParse,tpexParse};
+export const c30Test={iso,twseParse,tpexParse,datedQuotes,tpexDated};

@@ -50,10 +50,27 @@ function officialVault(env){return env.SCAN_JOBS.get(env.SCAN_JOBS.idFromName('s
 async function internal(v,path,method='GET',body){const r=await v.fetch(new Request('https://cache.internal/c30-free-internal/'+path,{method,headers:{'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}));let j;try{j=await r.json()}catch{throw Error('C30 free cache malformed response')};if(!r.ok||j.ok===false){const e=new Error(j.error||'Cloud cache failure');e.status=r.status;e.retry_after_ms=j.retry_after_ms;e.code=j.code||null;throw e}return j}
 async function finmind(token,dataset,code,start,end){const q=new URLSearchParams({dataset});if(code)q.set('data_id',code);if(start&&end){q.set('start_date',start);if(code&&dataset!=='TaiwanStockKBar')q.set('end_date',tomorrow(end))}let r;try{r=await fetch('https://api.finmindtrade.com/api/v4/data?'+q.toString(),{headers:{Authorization:'Bearer '+token,Accept:'application/json'},signal:AbortSignal.timeout(code?40000:65000),cache:'no-store'})}catch(e){throw Error('FinMind connection failed '+String(e.name||''))}if(!r.ok){const fault=await r.json().catch(()=>null),detail=String(fault?.msg||fault?.detail||fault?.message||'').slice(0,160).replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,'[TOKEN_HIDDEN]');const e=new Error('FinMind 上游 HTTP '+r.status+(detail?'：'+detail:r.status===402||r.status===429?'（限流或額度不足）':''));e.status=r.status;e.code=[402,429].includes(r.status)?'UPSTREAM_QUOTA':'FINMIND_HTTP_ERROR';throw e}const x=await r.json().catch(()=>null);if(x?.status!==200||!Array.isArray(x.data)){const e=new Error('FinMind '+dataset+': '+String(x?.msg||x?.status||'schema').slice(0,160));e.status=Number(x?.status)||502;e.code=[402,429].includes(e.status)?'UPSTREAM_QUOTA':'FINMIND_DATA_ERROR';throw e}return x.data}
 async function reserve(v,intervalMs=1000,tier='free'){try{return await internal(v,'reserve','POST',{interval_ms:intervalMs,tier})}catch(e){if(e.status===429)return {ok:false,retry_after_ms:e.retry_after_ms||1000,error:e.message,code:e.code||'REQUEST_PACING'};throw e}}
+export async function hourlyDownloadStatus(request,env){
+ if(request.method!=='GET')return response({ok:false,error:'GET only'},405);
+ return response(await internal(officialVault(env),'hourly-log'));
+}
+export async function runHourlyDownload(env,time=Date.now()){
+ const start=new Date(time).toISOString();
+ let result;
+ try{
+  const daily=await c30FreeOfficialScheduled(env);
+  result={state:daily.cached?'cached':'downloaded',date:daily.as_of,stocks:daily.stock_count};
+ }catch(error){
+  result={state:'retry',error:String(error.message).slice(0,140)};
+ }
+ await internal(officialVault(env),'hourly-log','POST',{start,end:new Date().toISOString(),...result});
+ if(result.state==='retry')throw Error(result.error);
+}
 export async function c30FreeOfficialScheduled(env){
  if(!env.SCAN_JOBS)throw Error('SCAN_JOBS missing');
  const v=officialVault(env),previous=await internal(v,'status'),through=cutoff();
- if(previous.latest_price_date===through&&previous.days?.find(x=>x.date===through)?.price?.saved_codes?.length)return {ok:true,cached:true,as_of:through};
+ const cached=previous.days?.find(x=>x.date===through)?.price;
+ if(cached?.state==='available'&&cached.stock_count===233)return {ok:true,cached:true,as_of:through,stock_count:cached.stock_count};
  const r=await c30FreeDailyRoute(new Request('https://internal/api/c30/latest'));
  const j=await r.json();if(!j.ok||!j.same_trade_date||!validDate(j.as_of)||j.as_of>through)throw Error('Official TWSE/TPEx not synchronized');
  const frozen=await pool(env),price=[...(j.markets?.twse?.rows||[]),...(j.markets?.tpex?.rows||[])].filter(x=>frozen.get(x.code)===x.market);
@@ -206,6 +223,16 @@ export class C30FreeStore{
  constructor(ctx){this.ctx=ctx;this.s=ctx.storage}
  async fetch(req){const u=new URL(req.url),route=u.pathname.split('/').at(-1),method=req.method;
   try{
+   if(route==='hourly-log'){
+    const history=await this.s.get('official:hourly')||[];
+    if(method==='GET')return response({ok:true,source:'TWSE/TPEx',cron:'7 * * * *',history});
+    if(method==='POST'){
+     const entry=await req.json();
+     const items=[entry,...history.filter(row=>row.start!==entry.start)].sort((a,b)=>b.start.localeCompare(a.start));
+     await this.s.put('official:hourly',items.slice(0,24));
+     return response({ok:true});
+    }
+   }
    if(route==='minute-saved'&&method==='GET'){
     const date=u.searchParams.get('date'),code=u.searchParams.get('code');
     if(!validDate(date)||!/^\d{4}$/.test(code))return response({ok:false,error:'invalid minute lookup'},400);
