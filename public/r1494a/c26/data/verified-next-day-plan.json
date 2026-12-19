@@ -10,7 +10,7 @@
     "days": 1407,
     "orders": 1758,
     "passed": true,
-    "net_return_pct": 1720.4958443968383,
+    "net_return_pct": 1720.495844396837,
     "max_drawdown_pct": -17.989769234703846
   },
   "signal_as_of": "2026-12-18",
@@ -134,8 +134,8 @@
     "inventory_parity": true,
     "cash_parity": true,
     "holdings": [],
-    "cash_ntd": 51054375.46761992,
-    "equity_ntd": 51054375.46761992
+    "cash_ntd": 51054375.46761988,
+    "equity_ntd": 51054375.46761988
   },
   "orders_frozen_same_day_check": true,
   "transaction_cost_roundtrip_pct": 0.5855,
@@ -156,7 +156,7 @@
     "overlay_risk": false
   },
   "model_not_broker_account": true,
-  "created_at": "2026-12-18T21:54:26.291984+00:00",
+  "created_at": "2026-12-19T01:13:51.180117+00:00",
   "no_future_execution_prices": true,
-  "forward_asset_sha256": "dd52dbf4c50f878450e01f39e22066307618e50f04a2e72dc62f99e17b79c646"
+  "forward_asset_sha256": "6f80241863289f3a69a48832ca0bc44496c4e96341a84ee3e77147e8f1be3a3e"
 }
