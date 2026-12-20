@@ -1,7 +1,7 @@
 import json,sys,tempfile,datetime as dt
 from pathlib import Path
 from dataclasses import asdict
-from feed import CACHE,source,daily,engine,fetch,bars,TZ,anon
+from feed import exposure,CACHE,source,daily,engine,fetch,bars,TZ,anon
 OUT=Path('public/r1494a/b33-free')
 BASE=Path(__file__).with_name('start.json')
 ORIGINAL=OUT.parent/'b33/account.json'
@@ -45,6 +45,8 @@ def main():
                 f=CACHE/(o.date+'-'+o.symbol+'-minutes.json')
                 q=read(f) if f.exists() else bars(o.symbol,o.date)
                 return daily.match(o,bar,up,down,fraction,q,lots=True)
+            exposure.update(x['symbol'] for x in prev['history'] if x['fill_shares'])
+            exposure.update(x['symbol'] for x in prev['orders'])
             source.fetch=fetch
             daily.execute=execute
             with tempfile.TemporaryDirectory() as tmp:

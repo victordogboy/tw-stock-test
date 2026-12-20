@@ -55,12 +55,14 @@ def table(i,date):
     key.write_bytes(gzip.compress(json.dumps(rows).encode(),1))
     return rows
 
-def anon(name,date,start):
+def anon(name,date,start,symbol=None):
     query=urllib.parse.urlencode(dict(dataset=name,start_date=start,end_date=date))
+    if symbol:query+='&data_id='+symbol
     obj=json.loads(get('api.finmindtrade.com/api/v4/data?'+query))
     if obj['status']!=200:raise ValueError(name)
     return obj['data']
 
+exposure=set()
 prices={}
 def fetch(dataset,date,code=None,start=None,allow_empty=False):
     if dataset=='TaiwanStockPrice' and code=='TAIEX':
@@ -84,6 +86,16 @@ def fetch(dataset,date,code=None,start=None,allow_empty=False):
     if dataset=='TaiwanFuturesDaily':return table(6,date)
     if dataset=='TaiwanStockMarginPurchaseShortSale':return table(4,date)+table(5,date)
     if dataset=='TaiwanStockInstitutionalInvestorsBuySell':return table(2,date)+table(3,date)
+    if dataset in ('TaiwanStockDividend','TaiwanStockCapitalReductionReferencePrice','TaiwanStockSplitPrice'):
+        events=[]
+        for symbol in sorted(exposure):
+            cache=CACHE/f'{dataset}-{symbol}-{date}.json'
+            if not cache.exists():
+                rows=anon(dataset,date,start or date,symbol)
+                if any(str(r['stock_id'])!=symbol for r in rows):raise ValueError('mixed corporate ids')
+                cache.write_text(json.dumps(rows))
+            events.extend(json.loads(cache.read_text()))
+        return events
     return anon(dataset,date,start or date)
 
 def bars(s,date):
