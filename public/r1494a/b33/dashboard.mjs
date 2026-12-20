@@ -215,9 +215,24 @@ export async function dashboard(main,sel){
     pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'
    }
   }
-  table(trialBody,['訊號日','比對','次日委託','當日成交','免費淨值'],entries.slice(0,30).map(([d,v])=>[d,labels[v.status],v.orders,v.fills,money(v.equity)]))
+  el(trialBody,'h3','近期試跑')
+  for(const [day,v] of entries.slice(0,30)){
+   const card=el(trialBody,'div')
+   card.style.cssText='padding:9px 0;border-top:1px solid #dce4df'
+   el(card,'strong',day+' · '+labels[v.status])
+   el(card,'div','次日委託 '+v.orders+' 筆 · 當日成交 '+v.fills+' 筆 · 淨值 '+money(v.equity))
+   el(card,'small',Object.entries(sections).map(([k,n])=>n+(v.checks?.[k]==null?' —':v.checks[k]?' ✓':' ✕')).join('　'))
+  }
   const sources={TWSE:'上市日 K',TPEx:'上櫃日 K',TWSE_flow:'上市法人',TPEx_flow:'上櫃法人',TWSE_margin:'上市資券',TPEx_margin:'上櫃資券',TAIFEX:'股期'}
-  if(report?.coverage)table(trialBody,['資料','首日','末日','日數'],Object.entries(report.coverage).map(([key,v])=>[sources[key]||key,v.first,v.last,v.days]))
+  if(report?.coverage){
+   el(trialBody,'h3','免費資料庫')
+   for(const [key,v] of Object.entries(report.coverage)){
+    const item=el(trialBody,'div')
+    item.style.cssText='display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:6px 0'
+    el(item,'strong',(sources[key]||key)+' · '+v.days+' 日')
+    el(item,'span',v.first+' 至 '+v.last)
+   }
+  }
  }
  const notice=el(main,'div','載入帳本…','notice'),info=el(main,'p','','muted'),tabs=el(main,'div','','tabs33'),body=el(main,'section')
  const panel=(title,parent=body)=>{const p=el(parent,'div','','panel');el(p,'h2',title);return p}
