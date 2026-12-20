@@ -141,6 +141,84 @@ export async function dashboard(main,sel){
  .b33 .bar33 input{max-width:120px}
  @media(max-width:620px){body:has(.b33) header{padding:10px 12px;gap:10px}body:has(.b33) header .brand{white-space:nowrap;font-size:13px}body:has(.b33) header>div:last-child{min-width:0;overflow-x:auto;flex-wrap:nowrap!important;white-space:nowrap;font-size:11px}.b33.wrap{padding-top:14px}.b33 .controls{flex-wrap:nowrap;gap:5px}.b33 .controls select{width:135px;min-width:0}.b33 .controls button{padding:9px;font-size:12px}.b33 .metrics33{grid-template-columns:1fr 1fr;gap:6px}.b33 .metrics33 .panel{margin:0}.b33 table :is(td,th){font-size:11px;padding:8px 5px}.b33 .tabs33{justify-content:space-between;gap:2px}}
  `)
+ const sourceURL=new URL(location.href)
+ let savedSource=''
+ try{savedSource=localStorage.getItem('b33-source')}catch{}
+ const free=(sourceURL.searchParams.get('source')||savedSource)==='free'
+ const sourceName=free?'免費版':'FinMind'
+ const box=el(main,'div','','panel')
+ const switcher=el(box,'div','','bar33')
+ el(switcher,'strong','盤前帳本')
+ for(const [value,label] of [['finmind','FinMind'],['free','免費版']]){
+  const item=el(switcher,'button',label)
+  const selected=free===(value==='free')
+  item.setAttribute('aria-pressed',String(selected))
+  item.style.cssText='min-width:80px;border-radius:9px;font-weight:700;'+(selected?'background:#135844;color:white':'background:white;color:#135844;border:1px solid #adcbc0')
+  item.onclick=()=>{
+   try{localStorage.setItem('b33-source',value)}catch{}
+   const next=new URL(location.href)
+   next.searchParams.set('strategy','B33')
+   next.searchParams.set('source',value)
+   location.assign(next)
+  }
+ }
+ const parity=el(box,'div','核對兩份帳本中…')
+ parity.setAttribute('aria-live','polite')
+ const details=el(box,'details')
+ el(details,'summary','查看試跑紀錄與資料範圍')
+ const trialBody=el(details,'div')
+ const labels={BASELINE:'共用起點',MATCH:'完全一致',DIFF:'有差異',WAITING:'等待同日帳本',UNVERIFIED:'未通過驗證'}
+ const sections={selection:'選股',fills:'成交',positions:'持股',pnl:'損益'}
+ const loadJSON=async path=>{
+  const r=await fetch('./'+path+'.json?rev='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(15000)})
+  if(!r.ok)throw Error('HTTP '+r.status)
+  return r.json()
+ }
+ function compare(a,b,report,log){
+  const compatible=report&&a&&b&&report.original_signal===a.signal_date&&a.signal_date===b.signal_date&&a.trade_date===b.trade_date&&report.signal===b.signal_date&&report.trade===b.trade_date
+  let state=!report||report.status==='UNVERIFIED'?'UNVERIFIED':!compatible?'WAITING':report.status
+  const liveChecks={}
+  const diff={}
+  if(compatible&&['MATCH','DIFF','BASELINE'].includes(state)){
+   for(const [k,fields] of Object.entries({selection:['market_on','orders'],fills:['fills','history'],positions:['positions'],pnl:['initial','cash','equity']})){
+    liveChecks[k]=true
+    for(const field of fields){
+     if(!(field in a)||!(field in b)||JSON.stringify(a[field])!==JSON.stringify(b[field])){
+      liveChecks[k]=false;diff[field]=[a[field],b[field]];state='DIFF'
+     }
+    }
+   }
+  }
+  const entries=Object.entries(log||{}).sort(([x],[y])=>y.localeCompare(x))
+  const matches=entries.filter(([day,v])=>v.status==='MATCH'&&(day!==b?.signal_date||state==='MATCH'))
+  parity.replaceChildren()
+  const line=el(parity,'strong',(labels[state]||'尚未核對')+' · '+(b?.signal_date||'—')+' ｜ 獨立一致 '+matches.length+' 日')
+  line.style.color=['DIFF','UNVERIFIED'].includes(state)?'#a13716':'#135844'
+  const grid=el(parity,'div')
+  grid.style.cssText='display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:10px 0'
+  for(const [key,name] of Object.entries(sections)){
+   const ok=compatible&&['MATCH','DIFF','BASELINE'].includes(state)?(liveChecks[key]&&report.checks?.[key]):null
+   const tile=el(grid,'div',name+(ok==null?' —':ok?' ✓':' ✕'))
+   tile.style.cssText='text-align:center;padding:7px 1px;border-radius:7px;font-size:13px;'+(ok==null?'background:#edf0f2':ok?'background:#e4f5ed;color:#105a43':'background:#ffebe3;color:#922c10')
+  }
+  el(parity,'small','FinMind '+(a?.trade_date||'未取得')+' ／ 免費 '+(b?.trade_date||'未取得')+' · 計畫日','muted')
+  if(state==='DIFF')el(parity,'p','兩版結果不同，請先核對下方差異。')
+  if(report?.error)el(parity,'p','免費更新失敗 · '+report.error)
+  if(state==='BASELINE')el(parity,'p','12/18 以前含當日共用起始紀錄，尚無獨立驗證日。','muted')
+  trialBody.replaceChildren()
+  if(report?.as_of)el(trialBody,'p','最近核對 '+report.as_of.slice(0,16).replace('T',' ')+'（台北）')
+  el(trialBody,'p','免費版使用交易所行情、Yahoo 台股分 K 與 FinMind 免費日曆及公司行動。參考價及漲跌停依前收估算，除權息日須特別核對。即時行情及歷史回測共用。')
+  el(trialBody,'p','獨立一致日中有 '+matches.filter(([,v])=>v.fills>0).length+' 日有成交。無成交日不代表已驗證撮合。')
+  if(state==='DIFF'){
+   for(const [field,values] of Object.entries({...report.differences,...diff})){
+    const pre=el(trialBody,'pre',field+'\nFinMind '+JSON.stringify(values[0])+'\n免費 '+JSON.stringify(values[1]))
+    pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'
+   }
+  }
+  table(trialBody,['訊號日','比對','次日委託','當日成交','免費淨值'],entries.slice(0,30).map(([d,v])=>[d,labels[v.status],v.orders,v.fills,money(v.equity)]))
+  const sources={TWSE:'上市日 K',TPEx:'上櫃日 K',TWSE_flow:'上市法人',TPEx_flow:'上櫃法人',TWSE_margin:'上市資券',TPEx_margin:'上櫃資券',TAIFEX:'股期'}
+  if(report?.coverage)table(trialBody,['資料','首日','末日','日數'],Object.entries(report.coverage).map(([key,v])=>[sources[key]||key,v.first,v.last,v.days]))
+ }
  const notice=el(main,'div','載入帳本…','notice'),info=el(main,'p','','muted'),tabs=el(main,'div','','tabs33'),body=el(main,'section')
  const panel=(title,parent=body)=>{const p=el(parent,'div','','panel');el(p,'h2',title);return p}
  const read=async f=>(await get(f)).json()
@@ -296,10 +374,11 @@ export async function dashboard(main,sel){
  function plan(){
   if(!p)return
   status()
+  if(free&&stale){el(panel('待更新'),'p','免費版計畫已到期，暫停顯示舊委託。');return}
   const b=panel(stale?'歷史計畫 · 請勿作為新委託依據':'隔日盤前計畫')
   el(b,'p',p.trade_date+' ｜ '+p.state+' · '+(p.market_on?'允許進場':'進場關閉'))
   el(b,'p',p.note,'muted')
-  metric(b,[['帳戶淨值',money(p.equity??p.cash)],['可用現金',money(p.cash)],['持股',holding(p.positions).length+' 檔'],['盤前委託',p.orders.length+' 筆']])
+  metric(b,[['帳戶淨值',money(p.equity??p.cash)],['累計損益',money(p.equity-p.initial)],['可用現金',money(p.cash)],['持股',holding(p.positions).length+' 檔'],['盤前委託',p.orders.length+' 筆']])
   el(b,'h3',p.trade_date+' 持股與買賣計畫')
   const pos=new Map(holding(p.positions)),codes=new Set([...pos.keys(),...p.orders.map(o=>o.symbol)])
   if(!codes.size)el(b,'p','該交易日盤前空手，無買賣委託。')
@@ -384,25 +463,31 @@ export async function dashboard(main,sel){
   if(busy)return
   busy=true;button.disabled=true
   try{
-   const a=await read('account.json?rev='+Date.now())
-   if(!a.full_replay||!/^\d{4}-\d{2}-\d{2}$/.test(a.trade_date)||!(a.signal_date<a.trade_date)||!Array.isArray(a.orders)||!Array.isArray(a.fills)||a.trade_date<p?.trade_date)throw Error('帳本日期或驗證狀態異常')
+   const [original,shadow,report,trial]=await Promise.all(['b33/account','b33-free/account','b33-free/status','b33-free/trial'].map(f=>loadJSON(f).catch(()=>null)))
+   compare(original,shadow,report,trial)
+   const a=free?shadow:original
+   if(!a)throw Error(sourceName+'帳本無法讀取')
+   if(free&&(!report||!['MATCH','BASELINE','DIFF','WAITING'].includes(report.status)||report.signal!==a.signal_date||report.trade!==a.trade_date))throw Error('免費資料未驗證或日期不符')
+   
+   if((!free&&!a.full_replay)||!/^\d{4}-\d{2}-\d{2}$/.test(a.trade_date)||!(a.signal_date<a.trade_date)||!Array.isArray(a.orders)||!Array.isArray(a.fills)||a.trade_date<p?.trade_date)throw Error('帳本日期或驗證狀態異常')
    if(!h){
     const [history,csv]=await Promise.all([read('history.json'),get('backtest.csv').then(r=>r.text())])
     orders=parse(csv);costBasis(orders,history.actions);h=history
-    ;['持股與隔日計畫','歷史模擬績效','交易與未成交','規則與資料'].forEach((s,i)=>el(tabs,'button',s).onclick=()=>open(i))
+    ;['持股與隔日計畫','歷史模擬績效','歷史交易與未成交','規則與資料'].forEach((s,i)=>el(tabs,'button',s).onclick=()=>open(i))
    }
    const changed=JSON.stringify(a)!==JSON.stringify(p)||stale!==(a.trade_date+'T13:30'<=new Date(Date.now()+28800000).toISOString().slice(0,16))
    p=a
    status()
-   info.textContent='FinMind · '+(p.full_replay?'完整重播 · 動態基準已接續 '+p.benchmark_days+' 日':'完整重播待驗證')+' ｜ 歷史回測至 '+h.days.at(-1)[0]
+   info.textContent=sourceName+' · '+(free?'獨立更新，參考價依前收估算':p.full_replay?'完整重播 · 動態基準已接續 '+p.benchmark_days+' 日':'完整重播待驗證')+' ｜ 歷史回測至 '+h.days.at(-1)[0]
    if(tab===0&&changed)open(0)
   }catch(e){
+   info.textContent=''
    notice.textContent='帳本更新失敗，暫停顯示計畫 · '+e.message
    if(tab===0){stopQuotes();body.replaceChildren()}
    p=null
   }finally{busy=false;button.disabled=false}
  }
  button.onclick=refresh
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(tab===0&&p)open(0);refresh()}})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh()}})
  await refresh();setInterval(()=>{if(!document.hidden)refresh()},60000)
 }
