@@ -1,6 +1,7 @@
 import json,sys,tempfile,datetime as dt
 from pathlib import Path
 from dataclasses import asdict
+import store
 from feed import exposure,CACHE,source,daily,engine,fetch,bars,TZ,anon
 OUT=Path('public/r1494a/b33-free')
 BASE=Path(__file__).with_name('start.json')
@@ -13,6 +14,7 @@ def checks(a,b):
 
 def main():
     OUT.mkdir(exist_ok=True,parents=True)
+    store.migrate()
     prev=read(ACCOUNT if ACCOUNT.exists() else BASE)
     now=dt.datetime.now(TZ)
     cutoff=(now.date()-dt.timedelta(days=int(now.hour<18))).isoformat()
@@ -51,22 +53,40 @@ def main():
             daily.execute=execute
             with tempfile.TemporaryDirectory() as tmp:
                 base=Path(tmp)
-                source.build(base,signal,trade)
+                count=source.build(base,signal,trade)
                 result=daily.decide(engine.Market(base,credit_seed=source.SEED),signal,trade,prev)
+                result.update(benchmark_days=count)
                 daily.save(ACCOUNT,result)
         free=read(ACCOUNT)
-        orig=read(ORIGINAL)
-        report.update(signal=free['signal_date'],trade=free['trade_date'],original_signal=orig['signal_date'])
-        if (orig['signal_date'],orig['trade_date'])!=(free['signal_date'],free['trade_date']):
+        day=free['signal_date']
+        (OUT/'accounts').mkdir(exist_ok=True)
+        snapshot=OUT/'accounts'/(day+'.json')
+        if snapshot.exists() and read(snapshot)!=free:
+            raise ValueError('frozen account changed')
+        if not snapshot.exists():daily.save(snapshot,free)
+        try:orig=read(ORIGINAL)
+        except (OSError,ValueError):orig={}
+        report.update(signal=day,trade=free['trade_date'],original_signal=orig.get('signal_date'),
+                      next_close=free['trade_date'])
+        if (orig.get('signal_date'),orig.get('trade_date'))!=(free['signal_date'],free['trade_date']):
             report.update(status='WAITING')
         else:
             c=checks(orig,free)
             report.update(status=('BASELINE' if free['signal_date']=='2026-12-18' else 'MATCH') if all(c.values()) else 'DIFF',checks=c)
             report['differences']={k:[orig[k],free[k]] for k in 'market_on orders history fills positions cash equity initial'.split() if orig[k]!=free[k]}
+        log=OUT/'trial.json'
+        trial=read(log) if log.exists() else {}
+        if report['status']!='WAITING' or day not in trial:
+            trial[day]=dict(trade=free['trade_date'],status=report['status'],
+                            checks=report.get('checks',{}),orders=len(free['orders']),
+                            fills=sum(o['date']==day for o in free['fills']),
+                            equity=free['equity'],positions=free['positions'])
+            daily.save(log,trial)
             (OUT/'reports').mkdir(exist_ok=True)
-            daily.save(OUT/'reports'/(free['signal_date']+'.json'),report)
+            daily.save(OUT/'reports'/(day+'.json'),report)
     except Exception as e:
         report.update(status='UNVERIFIED',error=type(e).__name__+' '+str(e)[:180])
+    report['coverage']=store.coverage()
     daily.save(OUT/'status.json',report)
     print(report['status'],report.get('error',''))
 if __name__=='__main__':main()

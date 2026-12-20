@@ -3,6 +3,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'b33'))
 import source,daily,engine
 from source import SYMBOLS
+import store
 CACHE=Path('.b33-local')
 CACHE.mkdir(exist_ok=True)
 TZ=dt.timezone(dt.timedelta(hours=8))
@@ -24,8 +25,8 @@ def num(x):
 def table(i,date):
     day=date.replace('-','')
     slash=date.replace('-','/')
-    key=CACHE/f'{date}-{i}.gz'
-    if key.exists():return json.loads(gzip.decompress(key.read_bytes()))
+    cached=store.lookup(date,i)
+    if cached is not None:return cached
     if i==6:
         raw=get(f'www.taifex.com.tw/cht/3/futDataDown?down_type=1&commodity_id=all&queryStartDate={slash}&queryEndDate={slash}')
         rows=[dict(futures_id=r[1].strip()) for r in csv.reader(raw.decode('cp950').splitlines()) if r and r[0]==slash]
@@ -52,7 +53,7 @@ def table(i,date):
             idx=next(num(r[1]) for r in ts[0]['data'] if r[0]=='發行量加權股價指數')
             rows.append(dict(date=date,stock_id='TAIEX',close=idx))
     if len(rows)<180:raise ValueError(f'short table {i} {date}')
-    key.write_bytes(gzip.compress(json.dumps(rows).encode(),1))
+    store.put(date,i,gzip.compress(json.dumps(rows).encode(),1))
     return rows
 
 def anon(name,date,start,symbol=None):
