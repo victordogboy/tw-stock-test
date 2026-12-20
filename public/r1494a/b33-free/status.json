@@ -1,6 +1,6 @@
 {
   "status": "BASELINE",
-  "as_of": "2026-12-20T23:30:56.480037+08:00",
+  "as_of": "2026-12-20T23:41:25.257603+08:00",
   "next_close": "2026-12-21",
   "shared_start": "2026-12-18",
   "limits": "prior close estimate",
@@ -13,5 +13,42 @@
     "positions": true,
     "pnl": true
   },
-  "differences": {}
+  "differences": {},
+  "coverage": {
+    "TWSE": {
+      "first": "2026-07-28",
+      "last": "2026-12-18",
+      "days": 99
+    },
+    "TPEx": {
+      "first": "2026-07-28",
+      "last": "2026-12-18",
+      "days": 99
+    },
+    "TWSE_flow": {
+      "first": "2026-10-12",
+      "last": "2026-12-18",
+      "days": 48
+    },
+    "TPEx_flow": {
+      "first": "2026-10-12",
+      "last": "2026-12-18",
+      "days": 48
+    },
+    "TWSE_margin": {
+      "first": "2026-11-02",
+      "last": "2026-12-18",
+      "days": 35
+    },
+    "TPEx_margin": {
+      "first": "2026-11-02",
+      "last": "2026-12-18",
+      "days": 35
+    },
+    "TAIFEX": {
+      "first": "2026-11-20",
+      "last": "2026-12-18",
+      "days": 21
+    }
+  }
 }

@@ -1,0 +1,16 @@
+{
+  "2026-12-18": {
+    "trade": "2026-12-21",
+    "status": "BASELINE",
+    "checks": {
+      "selection": true,
+      "fills": true,
+      "positions": true,
+      "pnl": true
+    },
+    "orders": 0,
+    "fills": 2,
+    "equity": 2976141.529325,
+    "positions": "2313:3693;3374:2649;5457:9070;8046:1373"
+  }
+}
