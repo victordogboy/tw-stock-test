@@ -1,0 +1,17 @@
+{
+  "status": "BASELINE",
+  "as_of": "2026-12-20T23:30:56.480037+08:00",
+  "next_close": "2026-12-21",
+  "shared_start": "2026-12-18",
+  "limits": "prior close estimate",
+  "signal": "2026-12-18",
+  "trade": "2026-12-21",
+  "original_signal": "2026-12-18",
+  "checks": {
+    "selection": true,
+    "fills": true,
+    "positions": true,
+    "pnl": true
+  },
+  "differences": {}
+}
