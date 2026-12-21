@@ -18,7 +18,9 @@ def reset_coverage():
 def coverage():
     result={}
     for name, days in _seen.items():
-        result[name]=dict(first=min(days), last=max(days), days=len(days), rows=sum(days.values()))
+        # Successful empty event queries are valid (no split/reduction occurred).
+        result[name]=dict(first=min(days,default=None), last=max(days,default=None),
+                          days=len(days), rows=sum(days.values()), empty=not bool(days))
     return result
 def fetch(dataset,date,code=None,start=None,allow_empty=False):
     token=os.environ.get("FINMIND_TOKEN","").strip()

@@ -89,17 +89,33 @@ def daily():
     path = PUBLIC / "account.json"
     previous = json.loads(path.read_text())
     now = dt.datetime.now(dt.timezone(dt.timedelta(hours=8)))
+    status_path = PUBLIC / "status.json"
+    prior = json.loads(status_path.read_text()) if status_path.exists() else {}
     reset_coverage()
-    report = dict(as_of=now.isoformat(), status="READY", signal=previous["signal_date"],
+    report = dict(as_of=now.isoformat(), status="UNVERIFIED", signal=previous["signal_date"],
                   trade=previous["trade_date"], target_close=previous["trade_date"],
                   coverage={}, source="FinMind")
     try:
         pair = next_pair(previous, now)
         if pair is None:
             print("B33 waiting for close", previous["trade_date"])
-            prior_status = PUBLIC / "status.json"
-            if prior_status.exists():
-                report["coverage"] = json.loads(prior_status.read_text()).get("coverage", {})
+            if (prior.get("status") == "READY" and prior.get("signal") == previous["signal_date"]
+                    and prior.get("trade") == previous["trade_date"]):
+                # A no-op is a check, not a new source download.
+                report = dict(prior, last_checked_at=now.isoformat(),
+                              next_close=previous["trade_date"])
+            else:
+                verified = json.loads((PUBLIC / "coverage.json").read_text())
+                if (previous.get("full_replay") is not True or verified.get("ready") is not True
+                        or (verified.get("signal"), verified.get("trade"))
+                        != (previous["signal_date"], previous["trade_date"])):
+                    raise ValueError("published coverage does not match account")
+                report.update(status="READY", target_close=previous["signal_date"],
+                              next_close=previous["trade_date"],
+                              benchmark_days=verified.get("benchmark_days"),
+                              coverage_basis="verified_replay_only",
+                              as_of=prior.get("as_of"), last_checked_at=now.isoformat())
+                report.pop("error",None)
             return
         signal, trade = pair
         report.update(target_close=signal, target_trade=trade)
@@ -110,20 +126,25 @@ def daily():
             market = Market(base, credit_seed=SEED)
             result = decide(market, signal, trade, previous)
             result.update(full_replay=True, benchmark_days=count)
-            save(path, result)
+            # Prepare complete coverage and success metadata before publishing the account.
+            actual_coverage=coverage()
+            report.update(status="READY", signal=signal, trade=trade, benchmark_days=count,
+                          coverage=actual_coverage, coverage_basis="actual_source_fetch",
+                          as_of=dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(),
+                          next_close=trade)
             save(PUBLIC / "coverage.json",
                  dict(signal=signal, trade=trade, benchmark_days=count, ready=True))
-            report.update(status="READY", signal=signal, trade=trade, benchmark_days=count)
+            save(path, result)
             print("B33", signal, trade, count, len(result["history"]))
     except Exception as e:
-        report.update(status="UNVERIFIED", error=type(e).__name__ + " " + str(e)[:180])
+        report.update(status="UNVERIFIED", error=type(e).__name__ + " " + str(e)[:180],
+                      as_of=dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat())
         print("B33 update failed:", report["error"], flush=True)
         raise
     finally:
         report["coverage"].update(coverage())
-        save(PUBLIC / "status.json", report)
+        save(status_path, report)
 
 
 if __name__ == "__main__":
     daily()
-

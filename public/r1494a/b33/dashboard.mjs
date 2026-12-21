@@ -1,3 +1,15 @@
+// A stale failure report must not invalidate a separately verified, newer account.
+// A failure for a not-yet-settled newer date is still shown as pending.
+export function paidReportForDisplay(account,report,verified){
+ const valid=account?.full_replay===true&&verified?.ready===true&&verified.signal===account.signal_date&&verified.trade===account.trade_date
+ if(!valid)return report
+ const same=report?.signal===account.signal_date&&report?.trade===account.trade_date
+ if(same&&report?.status==='READY')return report
+ if(report?.status==='UNVERIFIED'&&report.target_close>account.signal_date)return report
+ return {status:'READY',signal:account.signal_date,trade:account.trade_date,
+  target_close:account.signal_date,next_close:account.trade_date,coverage:same?report.coverage||{}:{},
+  coverage_basis:'verified_replay_only',status_pending:true}
+}
 export function estimate(o,d,bars=[]){
  if(!o||!d||!bars.length||!(o.shares>0))return ''
  const buy=o.side==='BUY',limit=+o.limit
@@ -487,10 +499,13 @@ export async function dashboard(main,sel){
    const state=report?.status==='UNVERIFIED'?'更新未完成':expired?'次日計畫待更新':account?'已有下一交易日計畫':'尚未取得'
    el(card,'strong',state).style.color=expired||report?.status==='UNVERIFIED'?'#952f14':'#135844'
    el(card,'p','帳本結算日 '+(account?.signal_date||'未取得')+' ｜ 計畫日 '+(account?.trade_date||'未取得'))
-   el(card,'p','最近更新 '+(report?.as_of?.slice(0,16).replace('T',' ')||'尚未回報')+' ｜ 目標結算日 '+(report?.target_close||report?.next_close||account?.trade_date||'—'),'muted')
+   el(card,'p',(name==='FinMind'?'最近更新 ':'最近核對 ')+(report?.as_of?.slice(0,16).replace('T',' ')||'尚未回報')+' ｜ 下次結算日 '+(account?.trade_date||'—'),'muted')
+   if(report?.last_checked_at)el(card,'small','最近檢查 '+report.last_checked_at.slice(0,16).replace('T',' '),'muted')
+   if(report?.status_pending)el(card,'p','帳本已通過重播；資料報告待同步。','muted')
+   if(report?.coverage_basis==='verified_replay_reconstructed')el(card,'p','資料日期範圍依成功重播紀錄重建；原始逐筆數量未保留。','muted')
    if(report?.error)el(card,'p','失敗原因：'+report.error).style.color='#952f14'
    if(report?.capture_missing?.length)el(card,'p','分 K 待補：'+report.capture_missing.join('、'))
-   const rows=Object.entries(report?.coverage||{}).map(([k,v])=>[dsNames[k]||k,v.first||'—',v.last||'—',v.days??'—'])
+   const rows=Object.entries(report?.coverage||{}).map(([k,v])=>[dsNames[k]||k,v.first||'—',v.last||(v.empty?'無事件':'—'),v.days??'—'])
    if(rows.length)table(card,['資料種類','起始日','最新取得日','日數'],rows)
    else el(card,'p','尚無本次資料取得紀錄；帳本日期不代表所有來源已更新。','muted')
    const link=el(card,'a','手動執行更新（GitHub Actions）')
@@ -509,8 +524,8 @@ export async function dashboard(main,sel){
   if(busy)return
   busy=true;button.disabled=true
   try{
-   const [original,shadow,report,trial,paid]=await Promise.all(['b33/account','b33-free/account','b33-free/status','b33-free/trial','b33/status'].map(f=>loadJSON(f).catch(()=>null)))
-   dbState={original,shadow,free:report,paid}
+   const [original,shadow,report,trial,paid,verified]=await Promise.all(['b33/account','b33-free/account','b33-free/status','b33-free/trial','b33/status','b33/coverage'].map(f=>loadJSON(f).catch(()=>null)))
+   dbState={original,shadow,free:report,paid:paidReportForDisplay(original,paid,verified)}
    compare(original,shadow,report,trial)
    const a=free?shadow:original
    if(!a)throw Error(sourceName+'帳本無法讀取')

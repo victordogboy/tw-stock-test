@@ -21,7 +21,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   replay:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # Compare published accounts even when a paid run fails a later reporting/deployment check.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

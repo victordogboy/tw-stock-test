@@ -1,11 +1,46 @@
 {
-  "as_of": "2026-12-21T23:55:32.246904+08:00",
-  "status": "UNVERIFIED",
-  "signal": "2026-12-18",
-  "trade": "2026-12-21",
+  "as_of": "2026-12-22T00:14:08.821815+08:00",
+  "last_checked_at": "2026-12-22T00:20:10+08:00",
+  "status": "READY",
+  "signal": "2026-12-21",
+  "trade": "2026-12-22",
   "target_close": "2026-12-21",
-  "coverage": {},
-  "source": "FinMind",
   "target_trade": "2026-12-22",
-  "error": "ValueError unavailable TaiwanStockPrice 2026-12-21 (HTTP 400)"
+  "next_close": "2026-12-22",
+  "source": "FinMind",
+  "benchmark_days": 21,
+  "coverage_basis": "verified_replay_reconstructed",
+  "verified_workflow_run": 50841533282,
+  "coverage": {
+    "TaiwanStockPrice": {
+      "first": "2026-07-29",
+      "last": "2026-12-21",
+      "days": 99
+    },
+    "TaiwanStockPrice:TAIEX": {
+      "first": "2026-07-29",
+      "last": "2026-12-21",
+      "days": 99
+    },
+    "TaiwanStockPriceLimit": {
+      "first": "2026-07-29",
+      "last": "2026-12-22",
+      "days": 100
+    },
+    "TaiwanStockInstitutionalInvestorsBuySell": {
+      "first": "2026-10-12",
+      "last": "2026-12-21",
+      "days": 49
+    },
+    "TaiwanStockMarginPurchaseShortSale": {
+      "first": "2026-11-02",
+      "last": "2026-12-21",
+      "days": 36
+    },
+    "TaiwanFuturesDaily": {
+      "first": "2026-11-20",
+      "last": "2026-12-21",
+      "days": 22
+    }
+  }
 }
