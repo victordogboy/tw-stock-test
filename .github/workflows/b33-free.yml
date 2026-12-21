@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '15 6 * * 1-5'
-    - cron: '47 12,15,18 * * 1-5'
+    - cron: '17 10,11,12,13,14,15,18 * * 1-5'
     - cron: '32 22 * * 0-4'
     - cron: '52 23 * * 0-4'
     - cron: '39 0 * * 1-5'
@@ -27,15 +27,21 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install numpy==2.3.5 pandas==2.2.3
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: .b33-local
-          key: b33-v1-${{ github.run_id }}
+          key: b33-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: b33-v1-
-      - run: python research/b33_free/shadow.py --capture
-      - if: github.event.schedule != '15 6 * * 1-5'
+      - name: Capture and replay based on actual Taipei time
         run: python research/b33_free/shadow.py
-      - run: |
+      - name: Persist free database even when replay needs retry
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .b33-local
+          key: b33-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - if: always()
+        run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           test -f public/r1494a/b33-free/status.json || exit 0
@@ -48,3 +54,4 @@ jobs:
             sleep 5
           done
           exit 1
+

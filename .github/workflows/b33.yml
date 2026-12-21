@@ -2,7 +2,7 @@ name: B33 daily minute replay
 on:
   workflow_dispatch:
   schedule:
-    - cron: '27 12,15,18 * * 1-5'
+    - cron: '7 10,11,12,13,14,15,18 * * 1-5'
     - cron: '12 22 * * 0-4'
     - cron: '42 23 * * 0-4'
     - cron: '19 0 * * 1-5'
@@ -29,10 +29,12 @@ jobs:
       - run: python research/b33/daily.py
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
-      - run: |
+      - if: always()
+        run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add public/r1494a/b33/account.json public/r1494a/b33/coverage.json
+          if test -f public/r1494a/b33/status.json; then git add public/r1494a/b33/status.json; fi
           git diff --cached --quiet && exit 0
           git commit -m 'B33 verified next-session account'
           for attempt in 1 2 3; do
@@ -63,3 +65,4 @@ jobs:
           }
           throw Error('B33 live account differs from verified replay')
           JS
+

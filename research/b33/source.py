@@ -1,5 +1,5 @@
 """Private FinMind input adapter. No source rows or secrets in logs."""
-import json,os,time,urllib.request,urllib.parse
+import json,os,time,urllib.request,urllib.parse,urllib.error
 from pathlib import Path
 import pandas as pd
 import numpy as np
@@ -11,21 +11,45 @@ SYMBOLS=set(SEED['contracts'])
 START='2026-12-16'
 ANCHOR=SEED['date']
 
+# Only aggregate date/row coverage is published, never the credential or raw paid rows.
+_seen={}
+def reset_coverage():
+    _seen.clear()
+def coverage():
+    result={}
+    for name, days in _seen.items():
+        result[name]=dict(first=min(days), last=max(days), days=len(days), rows=sum(days.values()))
+    return result
 def fetch(dataset,date,code=None,start=None,allow_empty=False):
+    token=os.environ.get("FINMIND_TOKEN","").strip()
+    if not token:
+        raise ValueError("FINMIND_TOKEN repository secret missing")
     query=dict(dataset=dataset,start_date=start or date,end_date=date)
     if code:query['data_id']=code
     request=urllib.request.Request('https://api.finmindtrade.com/api/v4/data?'+urllib.parse.urlencode(query),
-        headers={'Authorization':'Bearer '+os.environ['FINMIND_TOKEN']})
+        headers={'Authorization':'Bearer '+token})
+    reason='missing data'
     for delay in (1,3,6):
         try:
             with urllib.request.urlopen(request,timeout=35) as f:
                 body=json.load(f)
             if body['status']==200:
                 rows=[x for x in body['data'] if (start or date)<=x.get('date','')<=date]
-                if rows or allow_empty:return rows
-        except (OSError,KeyError,ValueError):pass
+                if rows or allow_empty:
+                    name=dataset+(":"+code if code=="TAIEX" else "")
+                    days=_seen.setdefault(name,{})
+                    counts={}
+                    for row in rows:counts[row['date']]=counts.get(row['date'],0)+1
+                    days.update(counts)
+                    return rows
+            else:
+                reason="API status "+str(body.get("status","unknown"))[:20]
+        except urllib.error.HTTPError as e:
+            reason="HTTP "+str(e.code)
+            if e.code in (401,403):break
+        except (OSError,KeyError,ValueError):reason="connection or invalid dataset"
         time.sleep(delay)
-    raise ValueError(f'unavailable {dataset} {date}')
+    raise ValueError(f'unavailable {dataset} {date} ({reason})')
 
 def stock(dataset,date):
     rows=pd.DataFrame(fetch(dataset,date))
@@ -93,3 +117,4 @@ def build(base,signal,trade):
         pd.concat(rows).to_csv(base/(name+'.csv.gz'),index=False)
     corporate(base,trade)
     return len(b)
+

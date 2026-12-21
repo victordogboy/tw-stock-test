@@ -29,6 +29,7 @@ def main():
         print('unavailable',missing)
         return
     report=dict(status='UNVERIFIED',as_of=now.isoformat(),next_close=signal,
+                target_close=signal, capture_missing=missing,
                 shared_start='2026-12-18',limits='prior close estimate')
     try:
         if signal<=cutoff or not ACCOUNT.exists():
@@ -56,6 +57,10 @@ def main():
                 count=source.build(base,signal,trade)
                 result=daily.decide(engine.Market(base,credit_seed=source.SEED),signal,trade,prev)
                 result.update(benchmark_days=count)
+                # Check the frozen snapshot before publishing the replacement account.
+                snapshot=OUT/'accounts'/(signal+'.json')
+                if snapshot.exists() and read(snapshot)!=result:
+                    raise ValueError('frozen account changed')
                 daily.save(ACCOUNT,result)
         free=read(ACCOUNT)
         day=free['signal_date']
@@ -88,5 +93,8 @@ def main():
         report.update(status='UNVERIFIED',error=type(e).__name__+' '+str(e)[:180])
     report['coverage']=store.coverage()
     daily.save(OUT/'status.json',report)
-    print(report['status'],report.get('error',''))
+    print(report['status'],report.get('error',''),flush=True)
+    if report['status']=='UNVERIFIED':
+        raise SystemExit(1)
 if __name__=='__main__':main()
+

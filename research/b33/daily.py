@@ -4,7 +4,7 @@ import json, tempfile, datetime as dt
 from pathlib import Path
 from dataclasses import replace
 import numpy as np
-from source import ROOT, START, SEED, build, fetch
+from source import ROOT, START, SEED, build, fetch, coverage, reset_coverage
 from engine import Market, Config, run
 from minutes import match
 
@@ -55,7 +55,8 @@ def decide(m, signal, trade, previous):
 
 
 def save(path, obj):
-    path.write_text(
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(
         json.dumps(
             obj,
             ensure_ascii=False,
@@ -65,6 +66,7 @@ def save(path, obj):
         )
         + "\n"
     )
+    temporary.replace(path)
 
 
 def next_pair(previous, now):
@@ -95,23 +97,41 @@ def daily():
     path = PUBLIC / "account.json"
     previous = json.loads(path.read_text())
     now = dt.datetime.now(dt.timezone(dt.timedelta(hours=8)))
-    pair = next_pair(previous, now)
-    if pair is None:
-        print("B33 waiting for close", previous["trade_date"])
-        return
-    signal, trade = pair
-    print("B33 replay", signal, trade, flush=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        base = Path(tmp)
-        count = build(base, signal, trade)
-        market = Market(base, credit_seed=SEED)
-        result = decide(market, signal, trade, previous)
-        result.update(full_replay=True, benchmark_days=count)
-        save(path, result)
-        save(PUBLIC / "coverage.json",
-             dict(signal=signal, trade=trade, benchmark_days=count, ready=True))
-        print("B33", signal, trade, count, len(result["history"]))
+    reset_coverage()
+    report = dict(as_of=now.isoformat(), status="READY", signal=previous["signal_date"],
+                  trade=previous["trade_date"], target_close=previous["trade_date"],
+                  coverage={}, source="FinMind")
+    try:
+        pair = next_pair(previous, now)
+        if pair is None:
+            print("B33 waiting for close", previous["trade_date"])
+            prior_status = PUBLIC / "status.json"
+            if prior_status.exists():
+                report["coverage"] = json.loads(prior_status.read_text()).get("coverage", {})
+            return
+        signal, trade = pair
+        report.update(target_close=signal, target_trade=trade)
+        print("B33 replay", signal, trade, flush=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            count = build(base, signal, trade)
+            market = Market(base, credit_seed=SEED)
+            result = decide(market, signal, trade, previous)
+            result.update(full_replay=True, benchmark_days=count)
+            save(path, result)
+            save(PUBLIC / "coverage.json",
+                 dict(signal=signal, trade=trade, benchmark_days=count, ready=True))
+            report.update(status="READY", signal=signal, trade=trade, benchmark_days=count)
+            print("B33", signal, trade, count, len(result["history"]))
+    except Exception as e:
+        report.update(status="UNVERIFIED", error=type(e).__name__ + " " + str(e)[:180])
+        print("B33 update failed:", report["error"], flush=True)
+        raise
+    finally:
+        report["coverage"].update(coverage())
+        save(PUBLIC / "status.json", report)
 
 
 if __name__ == "__main__":
     daily()
+
