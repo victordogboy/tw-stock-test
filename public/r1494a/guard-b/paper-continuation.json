@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "independent_integer_paper_continuation",
-  "signal_date": "2026-12-18",
-  "trade_date": "2026-12-21",
-  "source_sha256": "45166e988ffe592e3f188bcd3721e38bb76370650919c1fd3decea5ec8818b2f",
+  "signal_date": "2026-12-21",
+  "trade_date": "2026-12-22",
+  "source_sha256": "e928521f932596850c07cfb3112b3558f48ad4450d3c34d4f8fee7420d688bc8",
   "execution_ready": false,
   "orders_published": false,
   "status": "blocked",
