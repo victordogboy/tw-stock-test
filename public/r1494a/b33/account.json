@@ -1,10 +1,33 @@
 {
-  "signal_date": "2026-12-18",
-  "trade_date": "2026-12-21",
+  "signal_date": "2026-12-21",
+  "trade_date": "2026-12-22",
   "cash": 644036.5293250001,
-  "equity": 2976141.529325,
+  "equity": 2965920.529325,
   "market_on": false,
-  "orders": [],
+  "orders": [
+    {
+      "date": "2026-12-22",
+      "signal_date": "2026-12-21",
+      "symbol": "2313",
+      "side": "SELL",
+      "limit": 162.0,
+      "shares": 3693,
+      "reserved": 0.0,
+      "reason": "prior_close_exit",
+      "trigger": 0.0
+    },
+    {
+      "date": "2026-12-22",
+      "signal_date": "2026-12-21",
+      "symbol": "5457",
+      "side": "SELL",
+      "limit": 22.25,
+      "shares": 9070,
+      "reserved": 0.0,
+      "reason": "prior_close_exit",
+      "trigger": 0.0
+    }
+  ],
   "positions": "2313:3693;3374:2649;5457:9070;8046:1373",
   "fills": [
     {
@@ -160,10 +183,10 @@
       "status": "filled"
     }
   ],
-  "state": "盤前無委託",
-  "note": "2026-12-18 收盤訊號 · 已結算 3 個交易日 · 分 K 依收盤後完整資料核對",
+  "state": "盤前有委託",
+  "note": "2026-12-21 收盤訊號 · 已結算 4 個交易日 · 分 K 依收盤後完整資料核對",
   "initial": 3000000,
-  "settled_days": 3,
+  "settled_days": 4,
   "full_replay": true,
-  "benchmark_days": 20
+  "benchmark_days": 21
 }
