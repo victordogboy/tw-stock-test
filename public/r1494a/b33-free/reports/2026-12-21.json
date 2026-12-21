@@ -1,0 +1,12 @@
+{
+  "status": "WAITING",
+  "as_of": "2026-12-21T23:52:57.817897+08:00",
+  "next_close": "2026-12-22",
+  "target_close": "2026-12-21",
+  "capture_missing": [],
+  "shared_start": "2026-12-18",
+  "limits": "prior close estimate",
+  "signal": "2026-12-21",
+  "trade": "2026-12-22",
+  "original_signal": "2026-12-18"
+}
