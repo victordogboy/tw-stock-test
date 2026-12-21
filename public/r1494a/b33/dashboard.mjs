@@ -209,7 +209,7 @@ export async function dashboard(main,sel){
   if(state==='BASELINE')el(parity,'p','12/18 以前含當日共用起始紀錄，尚無獨立驗證日。','muted')
   trialBody.replaceChildren()
   if(report?.as_of)el(trialBody,'p','最近核對 '+report.as_of.slice(0,16).replace('T',' ')+'（台北）')
-  el(trialBody,'p','免費版使用交易所行情、Yahoo 台股分 K 與 FinMind 免費日曆及公司行動。參考價及漲跌停依前收估算，除權息日須特別核對。即時行情及歷史回測共用。')
+  el(trialBody,'p','免費版使用交易所行情及開休市日曆、Yahoo 台股分 K 與 FinMind 免費公司行動。參考價及漲跌停依前收估算，除權息日須特別核對。即時行情及歷史回測共用。')
   el(trialBody,'p','獨立一致日中有 '+matches.filter(([,v])=>v.fills>0).length+' 日有成交。無成交日不代表已驗證撮合。')
   if(state==='DIFF'){
    for(const [field,values] of Object.entries({...report.differences,...diff})){

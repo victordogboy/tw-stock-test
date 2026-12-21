@@ -3,6 +3,7 @@ from pathlib import Path
 from dataclasses import asdict
 import store
 from feed import exposure,CACHE,source,daily,engine,fetch,bars,TZ,anon
+from exchange_schedule import next_session
 OUT=Path('public/r1494a/b33-free')
 BASE=Path(__file__).with_name('start.json')
 ORIGINAL=OUT.parent/'b33/account.json'
@@ -35,10 +36,7 @@ def main():
         if signal<=cutoff or not ACCOUNT.exists():
             bootstrap=not ACCOUNT.exists() and signal>cutoff
             if bootstrap:signal='2026-12-18'
-            end=(dt.date.fromisoformat(signal)+dt.timedelta(days=25)).isoformat()
-            days=sorted({x['date'] for x in anon('TaiwanStockTradingDate',end,signal) if x['date']>=signal})
-            if len(days)<2 or days[0]!=signal:raise ValueError('calendar')
-            trade=days[1]
+            trade=next_session(signal)
             pinned={(x['date'],x['symbol'],x['side']):x for x in prev['history']}
             def execute(o,bar,up,down,fraction):
                 if o.date<prev['trade_date']:

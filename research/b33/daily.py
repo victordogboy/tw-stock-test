@@ -7,6 +7,7 @@ import numpy as np
 from source import ROOT, START, SEED, build, fetch, coverage, reset_coverage
 from engine import Market, Config, run
 from minutes import match
+from exchange_schedule import next_session
 
 PUBLIC = Path("public/r1494a/b33")
 
@@ -75,20 +76,11 @@ def next_pair(previous, now):
     last = now.date() - dt.timedelta(days=int(now.hour < 18))
     if signal > last.isoformat():
         return None
-    end = (dt.date.fromisoformat(signal) + dt.timedelta(days=28)).isoformat()
+    trade = next_session(signal)
     shared = json.loads(Path("public/r1494a/c26/data/forward-status.json").read_text())
     verified = (shared.get("private_storage_verified") and
                 shared.get("private_storage_as_of") == shared.get("full_market_last_verified") == signal)
-    try:
-        dates = sorted(set(r["date"] for r in fetch("TaiwanStockTradingDate", end, start=signal)))
-        if len(dates) < 2 or dates[0] != signal:
-            raise ValueError("exchange calendar incomplete")
-        trade = dates[1]
-    except ValueError:
-        if not verified:
-            raise
-        trade = shared["next_exchange_trade_date"]
-    if not signal < trade <= end or (verified and trade != shared["next_exchange_trade_date"]):
+    if verified and trade != shared["next_exchange_trade_date"]:
         raise ValueError("exchange calendar conflict")
     return signal, trade
 
