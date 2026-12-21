@@ -1,6 +1,10 @@
 name: B33 free daily parity
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["B33 daily minute replay"]
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '15 6 * * 1-5'
     - cron: '17 10,11,12,13,14,15,18 * * 1-5'
@@ -17,6 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   replay:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
