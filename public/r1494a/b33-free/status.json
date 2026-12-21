@@ -1,14 +1,21 @@
 {
   "status": "MATCH",
-  "as_of": "2026-12-22T00:20:10+08:00",
+  "as_of": "2026-12-22T00:20:52.553767+08:00",
   "next_close": "2026-12-22",
-  "target_close": "2026-12-21",
+  "target_close": "2026-12-22",
   "capture_missing": [],
   "shared_start": "2026-12-18",
   "limits": "prior close estimate",
   "signal": "2026-12-21",
   "trade": "2026-12-22",
   "original_signal": "2026-12-21",
+  "checks": {
+    "selection": true,
+    "fills": true,
+    "positions": true,
+    "pnl": true
+  },
+  "differences": {},
   "coverage": {
     "TWSE": {
       "first": "2026-07-28",
@@ -45,12 +52,5 @@
       "last": "2026-12-21",
       "days": 22
     }
-  },
-  "checks": {
-    "selection": true,
-    "fills": true,
-    "positions": true,
-    "pnl": true
-  },
-  "differences": {}
+  }
 }
