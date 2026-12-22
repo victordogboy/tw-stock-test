@@ -1,9 +1,11 @@
 {
   "status": "MATCH",
-  "as_of": "2026-12-22T12:23:46.428327+08:00",
+  "as_of": "2026-12-22T14:53:03.632643+08:00",
   "next_close": "2026-12-22",
   "target_close": "2026-12-22",
-  "capture_missing": [],
+  "capture_missing": [
+    "2313"
+  ],
   "shared_start": "2026-12-18",
   "limits": "prior close estimate",
   "signal": "2026-12-21",
