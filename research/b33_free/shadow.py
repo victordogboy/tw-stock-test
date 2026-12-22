@@ -44,7 +44,14 @@ def main():
                     if any(row[k]!=v for k,v in asdict(o).items()):raise ValueError('pinned plan differs '+o.date)
                     return row['fill_shares'],row['fill_price'],row['status']
                 f=CACHE/(o.date+'-'+o.symbol+'-minutes.json')
-                q=read(f) if f.exists() else bars(o.symbol,o.date)
+                try:
+                    q=read(f) if f.exists() else bars(o.symbol,o.date)
+                except ValueError as exc:
+                    if not str(exc).startswith('minute unavailable '):raise
+                    n,px,status=engine.fill(o,bar,up,down,fraction)
+                    if status=='invalid_or_missing_bar':raise
+                    report.setdefault('daily_fallback',[]).append(dict(date=o.date,symbol=o.symbol,side=o.side,shares=n,price=px,status=status))
+                    return n,px,status
                 return daily.match(o,bar,up,down,fraction,q,lots=True)
             exposure.update(x['symbol'] for x in prev['history'] if x['fill_shares'])
             exposure.update(x['symbol'] for x in prev['orders'])
@@ -69,6 +76,8 @@ def main():
         if not snapshot.exists():daily.save(snapshot,free)
         try:orig=read(ORIGINAL)
         except (OSError,ValueError):orig={}
+        if report.get('daily_fallback'):
+            report['execution_basis']='OHLC_ESTIMATE'
         report.update(signal=day,trade=free['trade_date'],original_signal=orig.get('signal_date'),
                       next_close=free['trade_date'])
         if (orig.get('signal_date'),orig.get('trade_date'))!=(free['signal_date'],free['trade_date']):
@@ -77,6 +86,8 @@ def main():
             c=checks(orig,free)
             report.update(status=('BASELINE' if free['signal_date']=='2026-12-18' else 'MATCH') if all(c.values()) else 'DIFF',checks=c)
             report['differences']={k:[orig[k],free[k]] for k in 'market_on orders history fills positions cash equity initial'.split() if orig[k]!=free[k]}
+        if report.get('daily_fallback'):
+            report['status']='ESTIMATED'
         log=OUT/'trial.json'
         trial=read(log) if log.exists() else {}
         if report['status']!='WAITING' or day not in trial:
