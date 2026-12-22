@@ -1,8 +1,8 @@
 {
   "lock_id": "A89_C30_RISK23_buffer250_partial_2019",
   "anchor": "2026-11-20",
-  "signal_date": "2026-12-21",
-  "trade_date": "2026-12-22",
+  "signal_date": "2026-12-22",
+  "trade_date": "2026-12-23",
   "replayed_dates": [
     "2026-11-23",
     "2026-11-24",
@@ -24,7 +24,8 @@
     "2026-12-16",
     "2026-12-17",
     "2026-12-18",
-    "2026-12-21"
+    "2026-12-21",
+    "2026-12-22"
   ],
   "readiness": "verified_replay",
   "no_execution_prices": true,
@@ -36,8 +37,8 @@
     "active": false
   },
   "position_count": 3,
-  "nav": 25.141634764577503,
-  "cash": 17.598014469813453,
+  "nav": 25.463461113383648,
+  "cash": 17.72909375639097,
   "reversal": {
     "warning": false,
     "used": false,
@@ -67,7 +68,7 @@
     {
       "code": "3529",
       "sleeve": "core",
-      "standing_stop": 2860.0,
+      "standing_stop": 3015.0,
       "take_mode": "strategy_exit",
       "atr_stop_enabled": true,
       "atr_stop_active": false
@@ -75,7 +76,7 @@
     {
       "code": "6245",
       "sleeve": "core",
-      "standing_stop": 115.5,
+      "standing_stop": 120.0,
       "take_mode": "strategy_exit",
       "atr_stop_enabled": true,
       "atr_stop_active": false
@@ -90,7 +91,7 @@
       "method": "HOLD",
       "prior": 172.5,
       "level": null,
-      "stop": 163.5,
+      "stop": 163.0,
       "take": null,
       "fallback": "CONTINUE_HOLDING",
       "reason": "",
@@ -106,14 +107,14 @@
       "sleeve": "core",
       "category": "SELL_OR_HOLD",
       "method": "HOLD",
-      "prior": 3815.0,
+      "prior": 4025.0,
       "level": null,
-      "stop": 3430.0,
+      "stop": 3620.0,
       "take": null,
       "fallback": "CONTINUE_HOLDING",
       "reason": "",
       "protection": {
-        "standing_stop": 2860.0,
+        "standing_stop": 3015.0,
         "take_mode": "strategy_exit",
         "atr_stop_enabled": true,
         "atr_stop_active": false
@@ -124,14 +125,14 @@
       "sleeve": "core",
       "category": "SELL_OR_HOLD",
       "method": "HOLD",
-      "prior": 154.0,
+      "prior": 160.0,
       "level": null,
-      "stop": 138.5,
+      "stop": 144.0,
       "take": null,
       "fallback": "CONTINUE_HOLDING",
       "reason": "",
       "protection": {
-        "standing_stop": 115.5,
+        "standing_stop": 120.0,
         "take_mode": "strategy_exit",
         "atr_stop_enabled": true,
         "atr_stop_active": false
@@ -710,6 +711,46 @@
         }
       ],
       "benchmark": 2.637679176513853
+    },
+    {
+      "date": "2026-12-22",
+      "nav": 25.463461113383648,
+      "cash": 17.72909375639097,
+      "core": 7.734367356992677,
+      "side": 0.0,
+      "coreCount": 3,
+      "sideCount": 0,
+      "target": 0.3,
+      "holdings": [
+        {
+          "code": "2412",
+          "sleeve": "core",
+          "q": 0.004013599960031961,
+          "entry": 169.74196124999997,
+          "p": 172.5,
+          "start": "2026-12-11",
+          "last": "2026-12-11"
+        },
+        {
+          "code": "3529",
+          "sleeve": "core",
+          "q": 0.0009341735286146814,
+          "entry": 3504.3383228489174,
+          "p": 4025.0,
+          "start": "2026-12-16",
+          "last": "2026-12-17"
+        },
+        {
+          "code": "6245",
+          "sleeve": "core",
+          "q": 0.020512330695081696,
+          "entry": 116.52075776347158,
+          "p": 160.0,
+          "start": "2026-12-16",
+          "last": "2026-12-17"
+        }
+      ],
+      "benchmark": 2.58073513344675
     }
   ],
   "orders": [
@@ -1210,39 +1251,84 @@
       "realized": 1.624842042409247,
       "reason": "portfolio_reduce",
       "filled": true
+    },
+    {
+      "date": "2026-12-22",
+      "signal": "2026-12-21",
+      "code": "3529",
+      "side": "SELL",
+      "sleeve": "core",
+      "type": "MARKET_OPEN",
+      "level": null,
+      "price": 3895.0,
+      "quantity": 2.040861056259627e-05,
+      "notional": 0.0794915381413124,
+      "realized": 11.147944095577136,
+      "reason": "portfolio_reduce",
+      "filled": true
+    },
+    {
+      "date": "2026-12-22",
+      "signal": "2026-12-21",
+      "code": "6245",
+      "side": "SELL",
+      "sleeve": "core",
+      "type": "MARKET_OPEN",
+      "level": null,
+      "price": 159.0,
+      "quantity": 0.0002965913345754,
+      "notional": 0.0471580221974951,
+      "realized": 36.45637314061938,
+      "reason": "portfolio_reduce",
+      "filled": true
+    },
+    {
+      "date": "2026-12-22",
+      "signal": "2026-12-21",
+      "code": "2412",
+      "side": "SELL",
+      "sleeve": "core",
+      "type": "MARKET_OPEN",
+      "level": null,
+      "price": 174.0,
+      "quantity": 2.880839495664979e-05,
+      "notional": 0.005012660722457,
+      "realized": 2.50853632103889,
+      "reason": "portfolio_reduce",
+      "filled": true
     }
   ],
   "holdings": [
     {
       "variant": "[[[\"liquidity\",0.0,5,5,0.015,\"full\",0.034375,24,0.125,false,1.15,0.75],\"market_down\",20,0.35,0.35,0.0,0.0],\"original\",0.55,0.9,0.5,0.1,0.0,0.0]",
-      "date": "2026-12-21",
+      "date": "2026-12-22",
       "code": "2412",
-      "core_value": 0.6973154412355353,
+      "core_value": 0.6923459931055133,
       "side_value": 0.0,
-      "nav": 25.141634764577503,
-      "cash": 17.598014469813453,
+      "nav": 25.463461113383648,
+      "cash": 17.72909375639097,
       "price": 172.5
     },
     {
       "variant": "[[[\"liquidity\",0.0,5,5,0.015,\"full\",0.034375,24,0.125,false,1.15,0.75],\"market_down\",20,0.35,0.35,0.0,0.0],\"original\",0.55,0.9,0.5,0.1,0.0,0.0]",
-      "date": "2026-12-21",
+      "date": "2026-12-22",
       "code": "3529",
-      "core_value": 3.641730860961314,
+      "core_value": 3.7600484526740927,
       "side_value": 0.0,
-      "nav": 25.141634764577503,
-      "cash": 17.598014469813453,
-      "price": 3815.0
+      "nav": 25.463461113383648,
+      "cash": 17.72909375639097,
+      "price": 4025.0
     },
     {
       "variant": "[[[\"liquidity\",0.0,5,5,0.015,\"full\",0.034375,24,0.125,false,1.15,0.75],\"market_down\",20,0.35,0.35,0.0,0.0],\"original\",0.55,0.9,0.5,0.1,0.0,0.0]",
-      "date": "2026-12-21",
+      "date": "2026-12-22",
       "code": "6245",
-      "core_value": 3.2045739925671994,
+      "core_value": 3.2819729112130713,
       "side_value": 0.0,
-      "nav": 25.141634764577503,
-      "cash": 17.598014469813453,
-      "price": 154.0
+      "nav": 25.463461113383648,
+      "cash": 17.72909375639097,
+      "price": 160.0
     }
   ],
-  "recorded_at": "2026-12-21T16:46:09.204223+00:00"
+  "recorded_at": "2026-12-22T12:57:30.793778+00:00"
 }
