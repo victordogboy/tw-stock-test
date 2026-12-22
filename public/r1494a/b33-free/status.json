@@ -1,12 +1,25 @@
 {
-  "status": "UNVERIFIED",
-  "as_of": "2026-12-23T01:17:27.316199+08:00",
-  "next_close": "2026-12-22",
+  "status": "ESTIMATED",
+  "as_of": "2026-12-23T01:19:10.483203+08:00",
+  "next_close": "2026-12-23",
   "target_close": "2026-12-22",
   "capture_missing": [],
   "shared_start": "2026-12-18",
   "limits": "prior close estimate",
-  "error": "ValueError minute unavailable 2026-12-22 2313",
+  "daily_fallback": [
+    {
+      "date": "2026-12-22",
+      "symbol": "2313",
+      "side": "SELL",
+      "shares": 3693,
+      "price": 178.0,
+      "status": "filled"
+    }
+  ],
+  "execution_basis": "OHLC_ESTIMATE",
+  "signal": "2026-12-22",
+  "trade": "2026-12-23",
+  "original_signal": "2026-12-21",
   "coverage": {
     "TWSE": {
       "first": "2026-07-28",
