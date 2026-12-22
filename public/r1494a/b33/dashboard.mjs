@@ -181,7 +181,7 @@ export async function dashboard(main,sel){
  const details=el(box,'details')
  el(details,'summary','查看試跑紀錄與資料範圍')
  const trialBody=el(details,'div')
- const labels={BASELINE:'共用起點',MATCH:'完全一致',DIFF:'有差異',WAITING:'等待同日帳本',UNVERIFIED:'未通過驗證'}
+ const labels={ESTIMATED:'日K估算成交（非完整分K驗證）',BASELINE:'共用起點',MATCH:'完全一致',DIFF:'有差異',WAITING:'等待同日帳本',UNVERIFIED:'未通過驗證'}
  const sections={selection:'選股',fills:'成交',positions:'持股',pnl:'損益'}
  const loadJSON=async path=>{
   const r=await fetch('./'+path+'.json?rev='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(15000)})
@@ -190,7 +190,7 @@ export async function dashboard(main,sel){
  }
  function compare(a,b,report,log){
   const compatible=report&&a&&b&&report.original_signal===a.signal_date&&a.signal_date===b.signal_date&&a.trade_date===b.trade_date&&report.signal===b.signal_date&&report.trade===b.trade_date
-  let state=!report||report.status==='UNVERIFIED'?'UNVERIFIED':!compatible?'WAITING':report.status
+  let state=!report||report.status==='UNVERIFIED'?'UNVERIFIED':report.status==='ESTIMATED'?'ESTIMATED':!compatible?'WAITING':report.status
   const liveChecks={}
   const diff={}
   if(compatible&&['MATCH','DIFF','BASELINE'].includes(state)){
@@ -218,6 +218,7 @@ export async function dashboard(main,sel){
   el(parity,'small','FinMind '+(a?.trade_date||'未取得')+' ／ 免費 '+(b?.trade_date||'未取得')+' · 計畫日','muted')
   if(state==='DIFF')el(parity,'p','兩版結果不同，請先核對下方差異。')
   if(report?.error)el(parity,'p','免費更新失敗 · '+report.error)
+  if(state==='ESTIMATED')el(parity,'p','缺少分K，使用日K估算成交；本日不計入完全一致驗證。','muted')
   if(state==='BASELINE')el(parity,'p','12/18 以前含當日共用起始紀錄，尚無獨立驗證日。','muted')
   trialBody.replaceChildren()
   if(report?.as_of)el(trialBody,'p','最近核對 '+report.as_of.slice(0,16).replace('T',' ')+'（台北）')
@@ -529,7 +530,7 @@ export async function dashboard(main,sel){
    compare(original,shadow,report,trial)
    const a=free?shadow:original
    if(!a)throw Error(sourceName+'帳本無法讀取')
-   if(free&&(!report||!['MATCH','BASELINE','DIFF','WAITING'].includes(report.status)||report.signal!==a.signal_date||report.trade!==a.trade_date)&&!(a.trade_date+'T13:30'<=new Date(Date.now()+28800000).toISOString().slice(0,16)))throw Error('免費資料未驗證或日期不符')
+   if(free&&(!report||!['MATCH','BASELINE','DIFF','WAITING','ESTIMATED'].includes(report.status)||report.signal!==a.signal_date||report.trade!==a.trade_date)&&!(a.trade_date+'T13:30'<=new Date(Date.now()+28800000).toISOString().slice(0,16)))throw Error('免費資料未驗證或日期不符')
    
    if((!free&&!a.full_replay)||!/^\d{4}-\d{2}-\d{2}$/.test(a.trade_date)||!(a.signal_date<a.trade_date)||!Array.isArray(a.orders)||!Array.isArray(a.fills)||a.trade_date<p?.trade_date)throw Error('帳本日期或驗證狀態異常')
    if(!h){
