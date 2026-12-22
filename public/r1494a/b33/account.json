@@ -1,34 +1,34 @@
 {
-  "signal_date": "2026-12-21",
-  "trade_date": "2026-12-22",
+  "signal_date": "2026-12-22",
+  "trade_date": "2026-12-23",
   "cash": 644036.5293250001,
-  "equity": 2965920.529325,
+  "equity": 2903986.921455,
   "market_on": false,
   "orders": [
     {
-      "date": "2026-12-22",
-      "signal_date": "2026-12-21",
-      "symbol": "2313",
+      "date": "2026-12-23",
+      "signal_date": "2026-12-22",
+      "symbol": "3374",
       "side": "SELL",
-      "limit": 162.0,
-      "shares": 3693,
+      "limit": 237.5,
+      "shares": 2649,
       "reserved": 0.0,
       "reason": "prior_close_exit",
       "trigger": 0.0
     },
     {
-      "date": "2026-12-22",
-      "signal_date": "2026-12-21",
-      "symbol": "5457",
+      "date": "2026-12-23",
+      "signal_date": "2026-12-22",
+      "symbol": "8046",
       "side": "SELL",
-      "limit": 22.25,
-      "shares": 9070,
+      "limit": 445.0,
+      "shares": 1373,
       "reserved": 0.0,
       "reason": "prior_close_exit",
       "trigger": 0.0
     }
   ],
-  "positions": "2313:3693;3374:2649;5457:9070;8046:1373",
+  "positions": "3374:2649;8046:1373",
   "fills": [
     {
       "date": "2026-12-17",
@@ -88,6 +88,36 @@
       "fill_shares": 2649,
       "fill_price": 283.3682521706304,
       "fee": 1069.6655624999999,
+      "status": "filled"
+    },
+    {
+      "date": "2026-12-22",
+      "signal_date": "2026-12-21",
+      "symbol": "2313",
+      "side": "SELL",
+      "limit": 162.0,
+      "shares": 3693,
+      "reserved": 0.0,
+      "reason": "prior_close_exit",
+      "trigger": 0.0,
+      "fill_shares": 3693,
+      "fill_price": 178.0,
+      "fee": 2912.07822,
+      "status": "filled"
+    },
+    {
+      "date": "2026-12-22",
+      "signal_date": "2026-12-21",
+      "symbol": "5457",
+      "side": "SELL",
+      "limit": 22.25,
+      "shares": 9070,
+      "reserved": 0.0,
+      "reason": "prior_close_exit",
+      "trigger": 0.0,
+      "fill_shares": 9070,
+      "fill_price": 25.3864388092613,
+      "fee": 1020.02965,
       "status": "filled"
     }
   ],
@@ -181,12 +211,52 @@
       "fill_price": 283.3682521706304,
       "fee": 1069.6655624999999,
       "status": "filled"
+    },
+    {
+      "date": "2026-12-22",
+      "signal_date": "2026-12-21",
+      "symbol": "2313",
+      "side": "SELL",
+      "limit": 162.0,
+      "shares": 3693,
+      "reserved": 0.0,
+      "reason": "prior_close_exit",
+      "trigger": 0.0,
+      "fill_shares": 3693,
+      "fill_price": 178.0,
+      "fee": 2912.07822,
+      "status": "filled"
+    },
+    {
+      "date": "2026-12-22",
+      "signal_date": "2026-12-21",
+      "symbol": "5457",
+      "side": "SELL",
+      "limit": 22.25,
+      "shares": 9070,
+      "reserved": 0.0,
+      "reason": "prior_close_exit",
+      "trigger": 0.0,
+      "fill_shares": 9070,
+      "fill_price": 25.3864388092613,
+      "fee": 1020.02965,
+      "status": "filled"
     }
   ],
   "state": "盤前有委託",
-  "note": "2026-12-21 收盤訊號 · 已結算 4 個交易日 · 分 K 依收盤後完整資料核對",
+  "note": "2026-12-22 收盤訊號 · 已結算 5 個交易日 · 分 K 依收盤後完整資料核對 · 含日K估算成交，非完整分K驗證",
   "initial": 3000000,
-  "settled_days": 4,
+  "settled_days": 5,
   "full_replay": true,
-  "benchmark_days": 21
+  "benchmark_days": 22,
+  "daily_fallback": [
+    {
+      "date": "2026-12-22",
+      "symbol": "2313",
+      "side": "SELL",
+      "shares": 3693,
+      "price": 178.0,
+      "status": "filled"
+    }
+  ]
 }

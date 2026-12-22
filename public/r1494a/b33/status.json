@@ -1,8 +1,8 @@
 {
-  "as_of": "2026-12-23T01:34:49.018985+08:00",
-  "status": "UNVERIFIED",
-  "signal": "2026-12-21",
-  "trade": "2026-12-22",
+  "as_of": "2026-12-23T01:42:31.291822+08:00",
+  "status": "READY",
+  "signal": "2026-12-22",
+  "trade": "2026-12-23",
   "target_close": "2026-12-22",
   "coverage": {
     "TaiwanStockPrice:TAIEX": {
@@ -72,11 +72,24 @@
       "first": "2026-12-22",
       "last": "2026-12-22",
       "days": 1,
-      "rows": 267,
+      "rows": 225,
       "empty": false
     }
   },
   "source": "FinMind",
   "target_trade": "2026-12-23",
-  "error": "ValueError regular-session volume outside reconciliation band"
+  "execution_basis": "OHLC_ESTIMATE",
+  "daily_fallback": [
+    {
+      "date": "2026-12-22",
+      "symbol": "2313",
+      "side": "SELL",
+      "shares": 3693,
+      "price": 178.0,
+      "status": "filled"
+    }
+  ],
+  "benchmark_days": 22,
+  "coverage_basis": "actual_source_fetch",
+  "next_close": "2026-12-23"
 }
