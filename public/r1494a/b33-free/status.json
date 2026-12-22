@@ -1,11 +1,9 @@
 {
   "status": "UNVERIFIED",
-  "as_of": "2026-12-22T21:54:35.913573+08:00",
+  "as_of": "2026-12-23T01:17:27.316199+08:00",
   "next_close": "2026-12-22",
   "target_close": "2026-12-22",
-  "capture_missing": [
-    "2313"
-  ],
+  "capture_missing": [],
   "shared_start": "2026-12-18",
   "limits": "prior close estimate",
   "error": "ValueError minute unavailable 2026-12-22 2313",
