@@ -5,15 +5,35 @@ from pathlib import Path
 from dataclasses import replace
 import numpy as np
 from source import ROOT, START, SEED, build, fetch, coverage, reset_coverage
-from engine import Market, Config, run
+from engine import Market, Config, run, fill
 from minutes import match
 from exchange_schedule import next_session
 
 PUBLIC = Path("public/r1494a/b33")
 
 
+_fallback = []
+_pinned = {}
+
+
 def execute(order, bar, up, down, fraction):
-    minutes = fetch("TaiwanStockKBar", order.date, order.symbol)
+    key = (order.date, order.symbol, order.side)
+    if key in _pinned:
+        row = _pinned[key]
+        from dataclasses import asdict
+        if any(row[k] != v for k, v in asdict(order).items()):
+            raise ValueError('pinned plan differs')
+        return row['fill_shares'], row['fill_price'], row['status']
+    try:
+        minutes = fetch('TaiwanStockKBar', order.date, order.symbol)
+    except ValueError as exc:
+        if not str(exc).startswith('unavailable TaiwanStockKBar '):
+            raise
+        n, px, status = fill(order, bar, up, down, fraction)
+        if status == 'invalid_or_missing_bar':
+            raise
+        _fallback.append(dict(date=order.date, symbol=order.symbol, side=order.side, shares=n, price=px, status=status))
+        return n, px, status
     return match(order, bar, up, down, fraction, minutes, lots=True)
 
 
@@ -92,6 +112,9 @@ def daily():
     status_path = PUBLIC / "status.json"
     prior = json.loads(status_path.read_text()) if status_path.exists() else {}
     reset_coverage()
+    _fallback.clear()
+    _pinned.clear()
+    _pinned.update({(o['date'],o['symbol'],o['side']):o for o in previous.get('history',[]) if o['date']<previous['trade_date']})
     report = dict(as_of=now.isoformat(), status="UNVERIFIED", signal=previous["signal_date"],
                   trade=previous["trade_date"], target_close=previous["trade_date"],
                   coverage={}, source="FinMind")
@@ -125,7 +148,11 @@ def daily():
             count = build(base, signal, trade)
             market = Market(base, credit_seed=SEED)
             result = decide(market, signal, trade, previous)
-            result.update(full_replay=True, benchmark_days=count)
+            estimates = previous.get('daily_fallback', []) + _fallback
+            result.update(full_replay=True, benchmark_days=count, daily_fallback=estimates)
+            if estimates:
+                result['note'] += ' · 含日K估算成交，非完整分K驗證'
+                report.update(execution_basis='OHLC_ESTIMATE', daily_fallback=estimates)
             # Prepare complete coverage and success metadata before publishing the account.
             actual_coverage=coverage()
             report.update(status="READY", signal=signal, trade=trade, benchmark_days=count,
