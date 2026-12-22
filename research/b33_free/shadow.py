@@ -76,7 +76,12 @@ def main():
         if not snapshot.exists():daily.save(snapshot,free)
         try:orig=read(ORIGINAL)
         except (OSError,ValueError):orig={}
-        if report.get('daily_fallback'):
+        archived=OUT/'reports'/(day+'.json')
+        if not report.get('daily_fallback') and archived.exists():
+            old=read(archived)
+            if old.get('signal')==day and old.get('trade')==free['trade_date']:
+                report['daily_fallback']=old.get('daily_fallback',[])
+        if report.get('daily_fallback') or orig.get('daily_fallback'):
             report['execution_basis']='OHLC_ESTIMATE'
         report.update(signal=day,trade=free['trade_date'],original_signal=orig.get('signal_date'),
                       next_close=free['trade_date'])
@@ -86,7 +91,7 @@ def main():
             c=checks(orig,free)
             report.update(status=('BASELINE' if free['signal_date']=='2026-12-18' else 'MATCH') if all(c.values()) else 'DIFF',checks=c)
             report['differences']={k:[orig[k],free[k]] for k in 'market_on orders history fills positions cash equity initial'.split() if orig[k]!=free[k]}
-        if report.get('daily_fallback'):
+        if report.get('execution_basis')=='OHLC_ESTIMATE':
             report['status']='ESTIMATED'
         log=OUT/'trial.json'
         trial=read(log) if log.exists() else {}
