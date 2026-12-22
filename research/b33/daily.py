@@ -26,15 +26,15 @@ def execute(order, bar, up, down, fraction):
         return row['fill_shares'], row['fill_price'], row['status']
     try:
         minutes = fetch('TaiwanStockKBar', order.date, order.symbol)
+        return match(order, bar, up, down, fraction, minutes, lots=True)
     except ValueError as exc:
-        if not str(exc).startswith('unavailable TaiwanStockKBar '):
+        if not (str(exc).startswith('unavailable TaiwanStockKBar ') or str(exc) == 'regular-session volume outside reconciliation band'):
             raise
         n, px, status = fill(order, bar, up, down, fraction)
         if status == 'invalid_or_missing_bar':
             raise
         _fallback.append(dict(date=order.date, symbol=order.symbol, side=order.side, shares=n, price=px, status=status))
         return n, px, status
-    return match(order, bar, up, down, fraction, minutes, lots=True)
 
 
 def decide(m, signal, trade, previous):
