@@ -6,11 +6,8 @@ on:
     types: [completed]
     branches: [main]
   schedule:
-    - cron: '15 6 * * 1-5'
-    - cron: '17 10,11,12,13,14,15,18 * * 1-5'
-    - cron: '32 22 * * 0-4'
-    - cron: '52 23 * * 0-4'
-    - cron: '39 0 * * 1-5'
+    - cron: '17 * * * *'
+    - cron: '35,50 5,6 * * 1-5'
   push:
     branches: [main]
     paths: ['research/b33_free/**', '.github/workflows/b33-free.yml']
