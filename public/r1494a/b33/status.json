@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-23T19:30:34.338631+08:00",
+  "as_of": "2026-12-24T00:48:58.673125+08:00",
   "status": "UNVERIFIED",
   "signal": "2026-12-22",
   "trade": "2026-12-23",
@@ -14,9 +14,9 @@
     },
     "TaiwanStockPriceLimit": {
       "first": "2026-07-29",
-      "last": "2026-12-23",
-      "days": 101,
-      "rows": 291084,
+      "last": "2026-12-24",
+      "days": 102,
+      "rows": 293959,
       "empty": false
     },
     "TaiwanStockPrice": {
@@ -28,16 +28,16 @@
     },
     "TaiwanStockInstitutionalInvestorsBuySell": {
       "first": "2026-10-12",
-      "last": "2026-12-22",
-      "days": 50,
-      "rows": 5420519,
+      "last": "2026-12-23",
+      "days": 51,
+      "rows": 5515454,
       "empty": false
     },
     "TaiwanStockMarginPurchaseShortSale": {
       "first": "2026-11-02",
-      "last": "2026-12-22",
-      "days": 37,
-      "rows": 82782,
+      "last": "2026-12-23",
+      "days": 38,
+      "rows": 85034,
       "empty": false
     },
     "TaiwanFuturesDaily": {
@@ -46,9 +46,37 @@
       "days": 24,
       "rows": 56682,
       "empty": false
+    },
+    "TaiwanStockSplitPrice": {
+      "first": null,
+      "last": null,
+      "days": 0,
+      "rows": 0,
+      "empty": true
+    },
+    "TaiwanStockCapitalReductionReferencePrice": {
+      "first": "2026-12-18",
+      "last": "2026-12-21",
+      "days": 2,
+      "rows": 2,
+      "empty": false
+    },
+    "TaiwanStockDividend": {
+      "first": null,
+      "last": null,
+      "days": 0,
+      "rows": 0,
+      "empty": true
+    },
+    "TaiwanStockKBar": {
+      "first": "2026-12-23",
+      "last": "2026-12-23",
+      "days": 1,
+      "rows": 216,
+      "empty": false
     }
   },
   "source": "FinMind",
   "target_trade": "2026-12-24",
-  "error": "ValueError unavailable TaiwanStockMarginPurchaseShortSale 2026-12-23 (missing data)"
+  "error": "ValueError incomplete or mixed minute session"
 }
