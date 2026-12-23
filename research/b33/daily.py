@@ -28,7 +28,7 @@ def execute(order, bar, up, down, fraction):
         minutes = fetch('TaiwanStockKBar', order.date, order.symbol)
         return match(order, bar, up, down, fraction, minutes, lots=True)
     except ValueError as exc:
-        if not (str(exc).startswith('unavailable TaiwanStockKBar ') or str(exc) == 'regular-session volume outside reconciliation band'):
+        if not (str(exc).startswith('unavailable TaiwanStockKBar ') or str(exc) in ('incomplete or mixed minute session','invalid minute bar','regular-session volume outside reconciliation band','share volume mismatch','minute and day totals differ')):
             raise
         n, px, status = fill(order, bar, up, down, fraction)
         if status == 'invalid_or_missing_bar':
