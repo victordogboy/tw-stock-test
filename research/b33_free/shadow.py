@@ -46,13 +46,13 @@ def main():
                 f=CACHE/(o.date+'-'+o.symbol+'-minutes.json')
                 try:
                     q=read(f) if f.exists() else bars(o.symbol,o.date)
+                    return daily.match(o,bar,up,down,fraction,q,lots=True)
                 except ValueError as exc:
-                    if not str(exc).startswith('minute unavailable '):raise
+                    if not (str(exc).startswith('minute unavailable ') or str(exc) in ('incomplete or mixed minute session','invalid minute bar','regular-session volume outside reconciliation band','share volume mismatch','minute and day totals differ')):raise
                     n,px,status=engine.fill(o,bar,up,down,fraction)
                     if status=='invalid_or_missing_bar':raise
                     report.setdefault('daily_fallback',[]).append(dict(date=o.date,symbol=o.symbol,side=o.side,shares=n,price=px,status=status))
                     return n,px,status
-                return daily.match(o,bar,up,down,fraction,q,lots=True)
             exposure.update(x['symbol'] for x in prev['history'] if x['fill_shares'])
             exposure.update(x['symbol'] for x in prev['orders'])
             source.fetch=fetch
