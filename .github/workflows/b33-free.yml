@@ -7,6 +7,7 @@ on:
     branches: [main]
   schedule:
     - cron: '17 * * * *'
+    - cron: '27,47 10-23,0-1 * * *'
     - cron: '35,50 5,6 * * 1-5'
   push:
     branches: [main]
