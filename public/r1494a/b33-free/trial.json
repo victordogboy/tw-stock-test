@@ -44,7 +44,12 @@
   "2026-12-23": {
     "trade": "2026-12-24",
     "status": "ESTIMATED",
-    "checks": {},
+    "checks": {
+      "selection": true,
+      "fills": true,
+      "positions": true,
+      "pnl": true
+    },
     "orders": 0,
     "fills": 2,
     "equity": 2886357.34697,

@@ -1,8 +1,8 @@
 {
   "status": "ESTIMATED",
-  "as_of": "2026-12-24T01:01:43.032055+08:00",
+  "as_of": "2026-12-24T01:13:08.566854+08:00",
   "next_close": "2026-12-24",
-  "target_close": "2026-12-23",
+  "target_close": "2026-12-24",
   "capture_missing": [],
   "shared_start": "2026-12-18",
   "limits": "prior close estimate",
@@ -19,5 +19,12 @@
   "execution_basis": "OHLC_ESTIMATE",
   "signal": "2026-12-23",
   "trade": "2026-12-24",
-  "original_signal": "2026-12-22"
+  "original_signal": "2026-12-23",
+  "checks": {
+    "selection": true,
+    "fills": true,
+    "positions": true,
+    "pnl": true
+  },
+  "differences": {}
 }
