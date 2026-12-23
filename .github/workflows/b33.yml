@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '7 * * * *'
+    - cron: '27,47 10-23,0-1 * * *'
   push:
     branches: [main]
     paths: ['research/b33/**', '.github/workflows/b33.yml']
