@@ -3,11 +3,11 @@
   "model": "Guard10-B",
   "scope": "virtual_source_allocation_audit",
   "status": "blocked",
-  "signal_date": "2026-12-22",
-  "trade_date": "2026-12-23",
-  "source_sha256": "fec6bd9c2cc1b82fc65e315b29a929747f093004b994a277d1825d47fe8cc454",
+  "signal_date": "2026-12-23",
+  "trade_date": "2026-12-24",
+  "source_sha256": "c414cf10045089a954757542f680bd5207e2bad1ea7d5f4292ca5973f1b76ad9",
   "execution_ready": false,
   "orders_published": false,
   "physical_account_verified": false,
-  "reason": "virtual allocation 2026-12-22: unverified source"
+  "reason": "virtual allocation 2026-12-23: unverified source"
 }
