@@ -99,5 +99,6 @@
   ],
   "benchmark_days": 23,
   "coverage_basis": "actual_source_fetch",
-  "next_close": "2026-12-24"
+  "next_close": "2026-12-24",
+  "last_checked_at": "2026-12-24T02:55:01.979286+08:00"
 }
