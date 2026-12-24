@@ -1,42 +1,22 @@
 {
-  "status": "ESTIMATED",
-  "as_of": "2026-12-24T14:02:27.187489+08:00",
+  "status": "UNVERIFIED",
+  "as_of": "2026-12-24T20:43:29.842747+08:00",
   "next_close": "2026-12-24",
   "target_close": "2026-12-24",
   "capture_missing": [],
   "shared_start": "2026-12-18",
   "limits": "prior close estimate",
-  "daily_fallback": [
-    {
-      "date": "2026-12-23",
-      "symbol": "8046",
-      "side": "SELL",
-      "shares": 1373,
-      "price": 488.5,
-      "status": "filled"
-    }
-  ],
-  "execution_basis": "OHLC_ESTIMATE",
-  "signal": "2026-12-23",
-  "trade": "2026-12-24",
-  "original_signal": "2026-12-23",
-  "checks": {
-    "selection": true,
-    "fills": true,
-    "positions": true,
-    "pnl": true
-  },
-  "differences": {},
+  "error": "ValueError date mismatch 2026-12-24 4",
   "coverage": {
     "TWSE": {
       "first": "2026-07-28",
-      "last": "2026-12-23",
-      "days": 102
+      "last": "2026-12-24",
+      "days": 103
     },
     "TPEx": {
       "first": "2026-07-28",
-      "last": "2026-12-23",
-      "days": 102
+      "last": "2026-12-24",
+      "days": 103
     },
     "TWSE_flow": {
       "first": "2026-10-12",
@@ -60,8 +40,8 @@
     },
     "TAIFEX": {
       "first": "2026-11-20",
-      "last": "2026-12-23",
-      "days": 24
+      "last": "2026-12-24",
+      "days": 25
     }
   }
 }
