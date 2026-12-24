@@ -47,7 +47,8 @@
     "2026-12-18",
     "2026-12-21",
     "2026-12-22",
-    "2026-12-23"
+    "2026-12-23",
+    "2026-12-24"
   ],
   "boundary_feature_comparisons": {
     "P": {
@@ -117,13 +118,13 @@
     "ending_positions": {}
   },
   "forward_order_rows": 40,
-  "last_date": "2026-12-23",
+  "last_date": "2026-12-24",
   "source_after_boundary": true,
   "halted_stock_policy": "3714: no OHLC/no execution; last known mark for valuation only",
   "independent_forward_factors": {
     "peer_max_abs_error": 0.0,
-    "F5_T5_max_abs_error": 1.4880501553182768e-08,
-    "days": 41,
+    "F5_T5_max_abs_error": 1.4894648070473693e-08,
+    "days": 42,
     "stocks": 233,
     "passed": true
   }
