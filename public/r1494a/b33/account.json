@@ -1,7 +1,7 @@
 {
-  "signal_date": "2026-12-23",
-  "trade_date": "2026-12-24",
-  "cash": 1527713.421455,
+  "signal_date": "2026-12-24",
+  "trade_date": "2026-12-28",
+  "cash": 2886357.34697,
   "equity": 2886357.34697,
   "market_on": false,
   "orders": [],
@@ -281,11 +281,11 @@
     }
   ],
   "state": "盤前無委託",
-  "note": "2026-12-23 收盤訊號 · 已結算 6 個交易日 · 分 K 依收盤後完整資料核對 · 含日K估算成交，非完整分K驗證",
+  "note": "2026-12-24 收盤訊號 · 已結算 7 個交易日 · 分 K 依收盤後完整資料核對 · 含日K估算成交，非完整分K驗證",
   "initial": 3000000,
-  "settled_days": 6,
+  "settled_days": 7,
   "full_replay": true,
-  "benchmark_days": 23,
+  "benchmark_days": 24,
   "daily_fallback": [
     {
       "date": "2026-12-22",

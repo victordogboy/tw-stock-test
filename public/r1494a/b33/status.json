@@ -1,50 +1,50 @@
 {
-  "as_of": "2026-12-24T01:11:16.876483+08:00",
+  "as_of": "2026-12-24T21:49:14.415344+08:00",
   "status": "READY",
-  "signal": "2026-12-23",
-  "trade": "2026-12-24",
-  "target_close": "2026-12-23",
+  "signal": "2026-12-24",
+  "trade": "2026-12-28",
+  "target_close": "2026-12-24",
   "coverage": {
     "TaiwanStockPrice:TAIEX": {
       "first": "2026-07-29",
-      "last": "2026-12-23",
-      "days": 101,
-      "rows": 101,
+      "last": "2026-12-24",
+      "days": 102,
+      "rows": 102,
       "empty": false
     },
     "TaiwanStockPriceLimit": {
       "first": "2026-07-29",
-      "last": "2026-12-24",
-      "days": 102,
-      "rows": 293959,
+      "last": "2026-12-28",
+      "days": 103,
+      "rows": 296836,
       "empty": false
     },
     "TaiwanStockPrice": {
       "first": "2026-07-29",
-      "last": "2026-12-23",
-      "days": 101,
-      "rows": 5077029,
+      "last": "2026-12-24",
+      "days": 102,
+      "rows": 5133868,
       "empty": false
     },
     "TaiwanStockInstitutionalInvestorsBuySell": {
       "first": "2026-10-12",
-      "last": "2026-12-23",
-      "days": 51,
-      "rows": 5515454,
+      "last": "2026-12-24",
+      "days": 52,
+      "rows": 5601108,
       "empty": false
     },
     "TaiwanStockMarginPurchaseShortSale": {
       "first": "2026-11-02",
-      "last": "2026-12-23",
-      "days": 38,
-      "rows": 85034,
+      "last": "2026-12-24",
+      "days": 39,
+      "rows": 87286,
       "empty": false
     },
     "TaiwanFuturesDaily": {
       "first": "2026-11-20",
-      "last": "2026-12-23",
-      "days": 24,
-      "rows": 56682,
+      "last": "2026-12-24",
+      "days": 25,
+      "rows": 58981,
       "empty": false
     },
     "TaiwanStockSplitPrice": {
@@ -67,17 +67,10 @@
       "days": 0,
       "rows": 0,
       "empty": true
-    },
-    "TaiwanStockKBar": {
-      "first": "2026-12-23",
-      "last": "2026-12-23",
-      "days": 1,
-      "rows": 216,
-      "empty": false
     }
   },
   "source": "FinMind",
-  "target_trade": "2026-12-24",
+  "target_trade": "2026-12-28",
   "execution_basis": "OHLC_ESTIMATE",
   "daily_fallback": [
     {
@@ -97,8 +90,7 @@
       "status": "filled"
     }
   ],
-  "benchmark_days": 23,
+  "benchmark_days": 24,
   "coverage_basis": "actual_source_fetch",
-  "next_close": "2026-12-24",
-  "last_checked_at": "2026-12-24T13:48:29.885362+08:00"
+  "next_close": "2026-12-28"
 }
