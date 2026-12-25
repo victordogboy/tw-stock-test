@@ -5,7 +5,7 @@
   "status": "blocked",
   "signal_date": "2026-12-24",
   "trade_date": "2026-12-28",
-  "source_sha256": "3392037a97da4ba24c3dea7b6d33ce5f4340d095e5e5ca4011dbc9231dfdd035",
+  "source_sha256": "4ae8a16ed4611a44faa6e65465ee4b2e42d4a6a543cf8e73ee680cf1742209ec",
   "execution_ready": false,
   "orders_published": false,
   "reason": "Guard B action plan: original_reversal_policy_undefined",
