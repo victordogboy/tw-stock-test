@@ -1,7 +1,7 @@
 {
   "lock_id": "C26-EVENT-CORR-LOCK-20261112",
   "archive_as_of": "2026-10-27",
-  "checked_at": "2026-12-25T13:34:16.715Z",
+  "checked_at": "2026-12-25T19:45:11.958Z",
   "requested_through": "2026-12-25",
   "next_exchange_trade_date": "2026-12-28",
   "full_market_last_verified": "2026-12-24",
@@ -274,39 +274,51 @@
     },
     {
       "date": "2026-12-21",
-      "state": "available",
+      "state": "cached",
       "price_valid": 233,
       "missing_count": 0,
-      "invalid_count": 0,
-      "institutional_codes": 233,
-      "source_errors": []
+      "refresh_errors": [
+        "TaiwanStockPrice 2026-12-21 HTTP 400",
+        "TaiwanStockInstitutionalInvestorsBuySell 2026-12-21 HTTP 400",
+        "TaiwanStockMarginPurchaseShortSale 2026-12-21 HTTP 400",
+        "TaiwanStockSecuritiesLending 2026-12-21 HTTP 400"
+      ]
     },
     {
       "date": "2026-12-22",
-      "state": "available",
+      "state": "cached",
       "price_valid": 233,
       "missing_count": 0,
-      "invalid_count": 0,
-      "institutional_codes": 233,
-      "source_errors": []
+      "refresh_errors": [
+        "TaiwanStockPrice 2026-12-22 HTTP 400",
+        "TaiwanStockInstitutionalInvestorsBuySell 2026-12-22 HTTP 400",
+        "TaiwanStockMarginPurchaseShortSale 2026-12-22 HTTP 400",
+        "TaiwanStockSecuritiesLending 2026-12-22 HTTP 400"
+      ]
     },
     {
       "date": "2026-12-23",
-      "state": "available",
+      "state": "cached",
       "price_valid": 233,
       "missing_count": 0,
-      "invalid_count": 0,
-      "institutional_codes": 233,
-      "source_errors": []
+      "refresh_errors": [
+        "TaiwanStockPrice 2026-12-23 HTTP 400",
+        "TaiwanStockInstitutionalInvestorsBuySell 2026-12-23 HTTP 400",
+        "TaiwanStockMarginPurchaseShortSale 2026-12-23 HTTP 400",
+        "TaiwanStockSecuritiesLending 2026-12-23 HTTP 400"
+      ]
     },
     {
       "date": "2026-12-24",
-      "state": "available",
+      "state": "cached",
       "price_valid": 233,
       "missing_count": 0,
-      "invalid_count": 0,
-      "institutional_codes": 233,
-      "source_errors": []
+      "refresh_errors": [
+        "TaiwanStockPrice 2026-12-24 HTTP 400",
+        "TaiwanStockInstitutionalInvestorsBuySell 2026-12-24 HTTP 400",
+        "TaiwanStockMarginPurchaseShortSale 2026-12-24 HTTP 400",
+        "TaiwanStockSecuritiesLending 2026-12-24 HTTP 400"
+      ]
     }
   ],
   "universe_count": 233,
