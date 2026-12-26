@@ -4,7 +4,7 @@
   "scope": "conditional_integer_continuation",
   "market_as_of": "2026-12-24",
   "trade_date": "2026-12-28",
-  "source_sha256": "4ae8a16ed4611a44faa6e65465ee4b2e42d4a6a543cf8e73ee680cf1742209ec",
+  "source_sha256": "e81027676c972ff50ff8f7f088a536e6c64c89aa1f7c64332abe78a35afd31ef",
   "execution_ready": false,
   "orders_published": false,
   "physical_account_verified": false,
