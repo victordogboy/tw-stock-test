@@ -4,7 +4,7 @@
   "scope": "partial_holding_risk_observation",
   "signal_date": "2026-12-24",
   "trade_date": "2026-12-28",
-  "source_sha256": "e81027676c972ff50ff8f7f088a536e6c64c89aa1f7c64332abe78a35afd31ef",
+  "source_sha256": "8cd4b0a28b949099e20ccd3d5d8c5dcb46201a7ebca257d7bc5eaa6e9698b13b",
   "execution_ready": false,
   "orders_published": false,
   "production_policy_changed": false,
