@@ -1,4 +1,4 @@
-import {records} from './records.mjs'
+import {records,targetLots} from './records.mjs?v=ledger2'
 export async function dashboard(main,sel){
  const hero=sel.closest('.row')
  main.replaceChildren(hero)
@@ -34,7 +34,7 @@ export async function dashboard(main,sel){
  el(info,'p','現股使用 P27_C32 系列，2026/12/28 空手起算。按日 K 模擬回放，未接券商。無正式參考價時使用前收估算，除權息可能有差異。')
  el(info,'p','期貨使用 V8-S5 日盤，預設 300 萬、100% 規模及起始 0 口。依試算欄位重算，未自動讀取券商部位或季調撥。非自動交易。')
  for(const [label,url] of [['TWSE 價量、法人、融資','https://www.twse.com.tw/'],['TPEx 上櫃','https://www.tpex.org.tw/'],['FinMind 期貨、指數','https://finmindtrade.com/'],['Yahoo 美股、VIX','https://finance.yahoo.com/'],['TAIFEX 契約','https://www.taifex.com.tw/']]) el(info,'a',label).href=url
- const show=records(main,el,[grid,prefs,ref,info])
+ const show=records(main,el,[grid,prefs,ref,info],top)
  const fmt=n=>Number(n).toLocaleString('zh-TW',{maximumFractionDigits:2})
  async function refresh(){
  btn.disabled=true
@@ -47,7 +47,7 @@ export async function dashboard(main,sel){
  if(localStorage.getItem('dual-nav')===null)nav.value=Math.round(current.total)
  if(localStorage.getItem('dual-pos')===null)pos.value=current.tmf.q
  }
- show(book)
+ show(book,d)
  btn.disabled=false
  grid.replaceChildren()
  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'})
@@ -63,20 +63,18 @@ export async function dashboard(main,sel){
  for(const o of s.orders)el(a,'div',o.symbol+'　'+(o.side==='BUY'?'買入':'賣出')+' '+fmt(o.shares)+' 股　限價 '+fmt(o.limit),'du-item')
  el(a,'small','加權 '+fmt(s.index)+' · '+s.source+' · 價量 '+s.count+'/251')
  el(a,'small','模擬淨值 '+fmt(s.equity)+' 元 · '+s.updated.slice(5,16).replace('T',' '))
- if(s.audit?.exits)el(a,'small','歷史回放 '+d.cut+' 賣出 '+(s.audit.exits.join('、')||'無')+' · 次日委託 '+s.audit.orders+' 筆')
+ if(s.audit?.exits)el(a,'small','原版複利回放 '+d.cut+' 賣出 '+(s.audit.exits.join('、')||'無')+' · 次日委託 '+s.audit.orders+' 筆')
  if(s.estimate)el(a,'small','前收估算，待核對開盤參考價','warn')
  el(a,'small','買入上限 +2.5% · 開盤超過 +9% 禁買')
  }else el(a,'strong','待補資料','warn')
- el(b,'b','08:48　V8-S5 · 微台日盤')
+ el(b,'b','08:48　V8-S5 · 微台日盤 · 上線追蹤')
  const v=nav.valueAsNumber,p=pos.valueAsNumber
+ if(!current&&localStorage.getItem('dual-pos')===null){el(b,'strong','追蹤帳本未載入，無法核對部位','warn');return}
  if(t&&v>0&&v<=1e11&&Number.isSafeInteger(p)&&Math.abs(p)<1e6){
- const cap=Math.floor(2.5*v/(10*t.price))
- let q=Math.sign(t.weight)*Math.min(cap,Math.floor(Math.abs(t.weight)*.02*v/(10*Math.max(t.atr5,t.atr20,1))))
- if(Math.abs(p)<=cap && Math.sign(q)===Math.sign(p) && Math.abs(q-p)<Math.max(2,Math.abs(q)*.3)-1e-8)q=p
- while(q&&Math.abs(q)*t.price*10>2.5*Math.max(1,v-(2+t.price*.0001)*Math.abs(q-p)*10))q-=Math.sign(q)
+ const q=targetLots(t,v,p)
  t.target=q;t.stop=q?t.price-Math.sign(q)*2.5*t.atr20:null
  el(b,'strong',t.target?(t.target>0?'目標做多 ':'目標做空 ')+Math.abs(t.target)+' 口':'目標空手 · 0 口')
- el(b,'div',q===p?'維持部位':('目標差額 '+(q>p?'買進 ':'賣出 ')+Math.abs(q-p)+' 口'))
+ el(b,'div',q===p?(p?'維持部位':'期初或前次結算空手 · 無須調整'):('目標差額 '+(q>p?'買進 ':'賣出 ')+Math.abs(q-p)+' 口'))
  el(b,'div','參考 '+fmt(t.price)+' ｜ '+(t.stop?'停損參考 '+fmt(t.stop):'無停損單'))
  el(b,'small','ATR5 '+fmt(t.atr5)+' · ATR20 '+fmt(t.atr20)+' · VIX 比 '+t.vix.toFixed(3))
  el(b,'small','多分 '+t.long.toFixed(3)+' · 空分 '+t.short.toFixed(3)+' · 權重 '+t.weight.toFixed(3))

@@ -1,8 +1,15 @@
+export function targetLots(t,v,p){
+ const cap=Math.floor(2.5*v/(10*t.price))
+ let q=Math.sign(t.weight)*Math.min(cap,Math.floor(Math.abs(t.weight)*.02*v/(10*Math.max(t.atr5,t.atr20,1))))
+ if(Math.abs(p)<=cap && Math.sign(q)===Math.sign(p) && Math.abs(q-p)<Math.max(2,Math.abs(q)*.3)-1e-8)q=p
+ while(q&&Math.abs(q)*t.price*10>2.5*Math.max(1,v-(2+t.price*.0001)*Math.abs(q-p)*10))q-=Math.sign(q)
+ return q
+}
 const f=(n,d=2)=>n==null?'—':Number(n).toLocaleString('zh-TW',{maximumFractionDigits:d})
 const money=n=>f(n,0)
 const pct=n=>(n>0?'+':'')+f(n*100)+'%'
 const reasons={locked_up:'整日漲停',locked_down:'整日跌停',partial:'成交量上限',volume_cap:'成交量上限',not_traded_through:'未穿過限價',gap_limit_cancel:'跳空超過 9%',outside_limits:'超出漲跌停範圍',invalid_or_missing_bar:'行情缺漏或異常',partial_board:'整張限制',below_1_lot:'不足一張'}
-export function records(main,el,home){
+export function records(main,el,home,top){
  const nav=el(main,'nav','','du-tabs'),body=el(main,'div','','du-record')
  main.insertBefore(nav,home[0])
  el(main,'style',`
@@ -24,6 +31,9 @@ export function records(main,el,home){
  @media(max-width:670px){.du-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.du-record .du-note{padding:12px}}
  `)
  const desc=main.querySelector('#heroDescription'),liveTitle=desc?.textContent
+ let signal
+ const picker=el(main,'div','','du-record')
+ main.insertBefore(picker,home[0])
  const direct=new URLSearchParams(location.search).get('history')==='year'
  let tab=direct?2:0,data,quotes={},limit=20,mode=direct?'year':'live',tape,simulation,loading=false,error='',filter='全部'
  let capital=Number(localStorage.getItem('dual-year-capital')||3000000)
@@ -45,6 +55,9 @@ export function records(main,el,home){
  }
  function switchMode(m){
   mode=m;limit=20;filter='全部'
+  const url=new URL(location.href)
+  if(m==='year')url.searchParams.set('history','year');else url.searchParams.delete('history')
+  history.replaceState(null,'',url)
   if(mode==='year'&&!simulation&&!loading)simulate();else render()
  }
  el(main,'style',`
@@ -73,12 +86,15 @@ export function records(main,el,home){
  function list(rows,fn){rows.slice(0,limit).forEach(fn);if(rows.length>limit)el(body,'button','再顯示 20 筆').onclick=()=>{limit+=20;render()}}
  function render(){
  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===tab)))
- home.forEach(n=>n.hidden=tab!==0)
- body.replaceChildren()
- if(desc)desc.textContent=tab&&mode==='year'?'固定本金歷史模擬 · 與上線帳本分開':liveTitle
- if(!tab)return
  const hist=mode==='year'
- choose(body,[['live','上線追蹤'],['year','固定本金 · 近一年']],mode,switchMode)
+ home.forEach(n=>n.hidden=hist||tab!==0)
+ if(top)top.hidden=hist
+ buttons[1].textContent=hist?'期末持倉':'目前持倉'
+ picker.replaceChildren()
+ choose(picker,[['live','上線追蹤'],['year','固定本金 · 近一年']],mode,switchMode)
+ body.replaceChildren()
+ if(desc)desc.textContent=hist?'固定本金歷史模擬 · 與上線帳本分開':liveTitle
+ if(!tab&&!hist)return
  if(hist){
   const setup=card('2025/12/29 — 2026/12/24　｜　240 日')
   const form=el(setup,'form','','mode'),label=el(form,'label','本金（元）'),input=el(form,'input')
@@ -91,6 +107,26 @@ export function records(main,el,home){
  }
  if(!hist&&!data){empty('帳本尚未載入，請按更新重試');return}
  const {days,base,plans}=hist?simulation:data,last=days.at(-1)||base,rows=[base,...days]
+ if(hist&&(tab===0||tab===1)){
+  const archived={"date":"2026-12-28","cut":"2026-12-24","tx":{"price":38306.0,"weight":0.0,"atr5":1294.8,"atr20":1416.2,"asof":["2026-12-24","2026-12-24","2026-12-24"]},"stock":{"market":false,"orders":[],"audit":{"positions":"","orders":0,"market":false,"exits":["3374"],"anchor":"2313:164485;3374:105969;5457:34805;8046:38363"}}}
+  const next=signal?.date===archived.date?signal:archived
+  const t=next.tx,day=next.date,from=last.tmf.q
+  const leg=n=>n?(n>0?'多 ':'空 ')+Math.abs(n)+' 口':'空手 0 口'
+  const b=card(last.date+' 收盤 · 固定本金模擬')
+  pair(b,'微台期末部位'+(from?' TMF '+last.tmf.month:''),leg(from))
+  if(next.cut===last.date&&day>last.date&&t&&!next.txError&&t.asof?.length===3&&t.asof.every(x=>x===last.date)&&Number.isFinite(t.weight)&&t.price>0&&t.atr20>0&&t.atr5>0){
+   const target=targetLots(t,capital,from),delta=target-from
+   pair(b,day+' 盤前目標',leg(target))
+   pair(b,'模擬差額',delta?(target===0?(from>0?'賣出平多 ':'買回平空 '):(delta>0?'買入 ':'賣出 '))+Math.abs(delta)+' 口':(from?'維持部位':'維持空手'))
+   el(b,'small','沿用期末持倉試算，差額未計入歷史成交。上線追蹤另從 0 口起算，不會繼承模擬部位。')
+   if(!last.holds.length&&next.stock?.audit?.orders===0&&!next.stockError&&!next.stock.market&&next.stock.orders.length===0)pair(b,'現股 · 空手','盤前 0 筆委託')
+  }else el(b,'small','此歷史快照沒有相鄰且已核對的盤前訊號，請切換至上線追蹤查看最新盤前策略。')
+  if(tab===0){
+   el(b,'small','本頁僅對照期末與下一交易日，未連接券商。')
+   const link=el(b,'button','查看上線追蹤');link.style.float='none';link.onclick=()=>switchMode('live')
+   return
+  }
+ }
  const panel=card((hist?'期末淨值　':'雙引擎模擬帳戶　')+money(last.total)+' 元')
  if(hist){
   pair(panel,'損益／報酬率',money(last.total-capital)+' 元 ／ '+pct(last.total/capital-1),last.total-capital)
@@ -186,7 +222,8 @@ export function records(main,el,home){
  el(body,'small','盤後日線模擬，非券商成交。微台按日盤開盤價代理，含日內停損與換月，未模擬夜盤。每口成本估 2 點加成交金額 0.01%，保證金按名目 7.5% 估算。固定分戶，不自動調撥。')
  }
  if(direct)simulate();else render()
- return async book=>{
+ return async (book,latest)=>{
+ signal=latest
  data=book;quotes={};render()
  const holds=book?.days.at(-1)?.holds||[]
  if(holds.length)try{
