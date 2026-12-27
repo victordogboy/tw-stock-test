@@ -1,3 +1,4 @@
+import {records} from './records.mjs'
 export async function dashboard(main,sel){
  const hero=sel.closest('.row')
  main.replaceChildren(hero)
@@ -22,6 +23,7 @@ export async function dashboard(main,sel){
  }
  const nav=field('總淨值（元）','nav',3000000),pos=field('目前微台口數（空單填負數）','pos',0)
  el(prefs,'small','只存本機，請手動更新。此試算不含換月，現股仍為獨立模擬帳本。')
+ el(prefs,'button','恢復模擬帳本').onclick=()=>{for(const key of ['dual-nav','dual-pos'])localStorage.removeItem(key);refresh()}
  const ref=el(main,'details','','du-note')
  el(ref,'summary','12/28 · Gemini 原始訊號（使用者提供）')
  el(ref,'p','2026/12/24 加權 38,040.02 · B33 v2.1 濾網關閉，3374 已出清，持股 0 檔，委託 0 筆。')
@@ -32,11 +34,20 @@ export async function dashboard(main,sel){
  el(info,'p','現股使用 P27_C32 系列，2026/12/28 空手起算。按日 K 模擬回放，未接券商。無正式參考價時使用前收估算，除權息可能有差異。')
  el(info,'p','期貨使用 V8-S5 日盤，預設 300 萬、100% 規模及起始 0 口。依試算欄位重算，未自動讀取券商部位或季調撥。非自動交易。')
  for(const [label,url] of [['TWSE 價量、法人、融資','https://www.twse.com.tw/'],['TPEx 上櫃','https://www.tpex.org.tw/'],['FinMind 期貨、指數','https://finmindtrade.com/'],['Yahoo 美股、VIX','https://finance.yahoo.com/'],['TAIFEX 契約','https://www.taifex.com.tw/']]) el(info,'a',label).href=url
+ const show=records(main,el,[grid,prefs,ref,info])
  const fmt=n=>Number(n).toLocaleString('zh-TW',{maximumFractionDigits:2})
  async function refresh(){
  btn.disabled=true
  let d={}
  try{const r=await fetch('./dual/latest.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(12000)});if(r.ok)d=await r.json()}catch{}
+ let book
+ try{const r=await fetch('./dual/book.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(12000)});if(r.ok)book=await r.json()}catch{}
+ const current=book?.days.at(-1)||book?.base
+ if(current){
+ if(localStorage.getItem('dual-nav')===null)nav.value=Math.round(current.total)
+ if(localStorage.getItem('dual-pos')===null)pos.value=current.tmf.q
+ }
+ show(book)
  btn.disabled=false
  grid.replaceChildren()
  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'})
@@ -71,6 +82,7 @@ export async function dashboard(main,sel){
  el(b,'small','多分 '+t.long.toFixed(3)+' · 空分 '+t.short.toFixed(3)+' · 權重 '+t.weight.toFixed(3))
  el(b,'small','美股交易日 '+(t.macro?t.us:'待核對')+' · 更新 '+t.updated.slice(5,16).replace('T',' '))
  }else el(b,'strong',t?'請檢查試算欄位':'待補資料','warn')
+ if(localStorage.getItem('dual-nav')!==null||localStorage.getItem('dual-pos')!==null)el(b,'small','本機試算 · 不改動歷史帳本，系統目標 '+book?.plans[d.date]?.tx?.target+' 口','warn')
  el(b,'small','總資產 100% 規模 · 已有 '+p+' 口 · '+fmt(v)+' 元')
  for(const [box,err] of [[a,d.stockError],[b,d.txError]])if(err||stale)el(box,'small',stale?'無最新交易日驗證，請勿依此下單':'本次更新失敗，等待重試','warn')
  }

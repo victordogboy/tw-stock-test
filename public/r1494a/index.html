@@ -111,7 +111,7 @@ $('#strategy').onchange=()=>{const chosen=$('#strategy').value;if(['Dual','B33',
 (async()=>{try{
 const chosenStrategy=(typeof location!=='undefined'?new URLSearchParams(location.search).get('strategy'):null)||localStorage.getItem('r1494a-strategy');
 if(chosenStrategy==='Dual'){
- const {dashboard}=await import('./dual/view.mjs?v=1');
+ const {dashboard}=await import('./dual/view.mjs?v=2');
  await dashboard(document.querySelector('main.wrap'),document.getElementById('strategy'));return;
 }
 if(chosenStrategy==='B33'){
