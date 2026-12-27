@@ -1,0 +1,61 @@
+export async function dashboard(main,sel){
+ const hero=sel.closest('.row')
+ main.replaceChildren(hero)
+ document.title='B33＋TX｜雙引擎盤前'
+ document.querySelector('.brand b').textContent='B33＋TX'
+ hero.querySelector('h1').textContent='雙引擎盤前'
+ hero.querySelector('#heroDescription').textContent='模擬本金 300 萬 · 現股 210 萬／期貨 90 萬'
+ sel.value='Dual'
+ sel.onchange=()=>{localStorage.setItem('r1494a-strategy',sel.value);location.assign('?strategy='+encodeURIComponent(sel.value))}
+ const el=(p,tag,txt='',cl='')=>{const n=document.createElement(tag);n.textContent=txt;n.className=cl;p.append(n);return n}
+ el(main,'style',`.du{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}.du section,.du-note{background:white;padding:16px;border:1px solid #dbe4df;border-radius:14px;margin:8px 0}.du strong{display:block;font-size:23px;color:#135c48;margin:7px 0}.du small,.du-note small{display:block;font-size:13px;color:#53655e}.du .warn,.du-note .warn{color:#934609}.du-item{border-top:1px solid #ddd;padding:8px 0;font-weight:bold}.du-note summary{cursor:pointer;font-weight:bold}.du-note a{color:#146049;margin-right:12px}.du-note button{float:right}`)
+ const top=el(main,'div','','du-note'),btn=el(top,'button','更新'),date=el(top,'b'),status=el(top,'small')
+ const grid=el(main,'div','','du')
+ const ref=el(main,'details','','du-note')
+ el(ref,'summary','12/28 · Gemini 原始訊號（使用者提供）')
+ el(ref,'p','2026/12/24 加權 38,040.02 · B33 v2.1 濾網關閉，3374 已出清，持股 0 檔，委託 0 筆。')
+ el(ref,'p','08:48 目標 0 口 TMF · 無停損單。參考 38,306 · ATR5 1,294.8 · ATR20 1,416.2 · VIX 比 0.792 · 多分 0.007 · 空分 −0.212。')
+ el(ref,'small','以上為固定歷史對照，未經本站 v2.1 原始引擎驗證。','warn')
+ const info=el(main,'details','','du-note')
+ el(info,'summary','資料來源與計算限制')
+ el(info,'p','現股使用 P27_C32 v2 參考模型，2026/12/28 空手起算。按日 K 模擬回放，未接券商。無正式參考價時使用前收估算，除權息可能有差異。')
+ el(info,'p','期貨使用 V8-S5 日盤，按 300 萬、100% 規模及起始 0 口估算。未帶入實際部位或季調撥。非自動交易。')
+ for(const [label,url] of [['TWSE 價量、法人、融資','https://www.twse.com.tw/'],['TPEx 上櫃','https://www.tpex.org.tw/'],['FinMind 期貨、指數','https://finmindtrade.com/'],['Yahoo 美股、VIX','https://finance.yahoo.com/'],['TAIFEX 契約','https://www.taifex.com.tw/']]) el(info,'a',label).href=url
+ const fmt=n=>Number(n).toLocaleString('zh-TW',{maximumFractionDigits:2})
+ async function refresh(){
+ btn.disabled=true
+ let d={}
+ try{const r=await fetch('./dual/latest.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(12000)});if(r.ok)d=await r.json()}catch{}
+ btn.disabled=false
+ grid.replaceChildren()
+ const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'})
+ const stale=!d.date||d.date<today
+ date.textContent=d.date?(stale?'歷史訊號 · ':'交易日 · ')+d.date:'等待首次更新'
+ status.textContent=d.time?'台股截至 '+d.cut+' ｜ 檢查 '+d.time.slice(5,16).replace('T',' '):'自動資料尚未取得'
+ ref.open=(!d.stock||!d.tx)&&today==='2026-12-28'
+ const a=el(grid,'section'),b=el(grid,'section'),s=d.stock,t=d.tx
+ el(a,'b','09:00　B33 v2 · 現股參考')
+ if(s){
+ el(a,'strong',s.orders.length?'委託 '+s.orders.length+' 筆':s.positions?'持有 · 無新委託':'空手 · 0 筆委託')
+ el(a,'div','持股 '+(s.positions||'無')+' ｜ 大盤濾網'+(s.market?'開啟':'關閉'))
+ for(const o of s.orders)el(a,'div',o.symbol+'　'+(o.side==='BUY'?'買入':'賣出')+' '+fmt(o.shares)+' 股　限價 '+fmt(o.limit),'du-item')
+ el(a,'small','加權 '+fmt(s.index)+' · '+s.source+' · 價量 '+s.count+'/251')
+ el(a,'small','模擬淨值 '+fmt(s.equity)+' 元 · '+s.updated.slice(5,16).replace('T',' '))
+ if(s.estimate)el(a,'small','前收估算，待核對開盤參考價','warn')
+ el(a,'small','買入上限 +2.5% · 開盤超過 +9% 禁買')
+ }else el(a,'strong','待補資料','warn')
+ el(b,'b','08:48　V8-S5 · 微台日盤')
+ if(t){
+ el(b,'strong',t.target?(t.target>0?'目標做多 ':'目標做空 ')+Math.abs(t.target)+' 口':'目標空手 · 0 口')
+ el(b,'div','參考 '+fmt(t.price)+' ｜ '+(t.stop?'停損參考 '+fmt(t.stop):'無停損單'))
+ el(b,'small','ATR5 '+fmt(t.atr5)+' · ATR20 '+fmt(t.atr20)+' · VIX 比 '+t.vix.toFixed(3))
+ el(b,'small','多分 '+t.long.toFixed(3)+' · 空分 '+t.short.toFixed(3)+' · 權重 '+t.weight.toFixed(3))
+ el(b,'small','美股資料 '+t.us+' · 更新 '+t.updated.slice(5,16).replace('T',' '))
+ }else el(b,'strong','待補資料','warn')
+ el(b,'small','總資產 100% 規模 · 假設目前 0 口')
+ for(const [box,err] of [[a,d.stockError],[b,d.txError]])if(err||stale)el(box,'small',stale?'無最新交易日驗證，請勿依此下單':'本次更新失敗，等待重試','warn')
+ }
+ btn.onclick=refresh
+ await refresh()
+ setInterval(refresh,300000)
+}
