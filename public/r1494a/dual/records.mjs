@@ -126,6 +126,8 @@ export function records(main,el,home,top){
   const series=[['雙引擎','total','#0d634d'],['TAIEX','benchmark','#786aa4']]
  const b=card('累積報酬率'),legend=el(b,'div','','legend'),plot=el(b,'div')
  const enabled=series.map(([name,key,color])=>{const l=el(legend,'label');l.style.color=color;const c=el(l,'input');c.type='checkbox';c.checked=true;c.onchange=draw;el(l,'b',name);return c})
+ let moveCursor
+ const x=j=>60+312*j/days.length
  function draw(){
  plot.replaceChildren()
  if(!days.length){el(plot,'p','第一個收盤日結算後開始繪圖。');return}
@@ -135,22 +137,31 @@ export function records(main,el,home,top){
  if(hi===lo)hi=lo+1
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
  svg.setAttribute('viewBox','0 0 380 205');plot.append(svg)
- const add=(tag,attrs,txt='')=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);n.textContent=txt;svg.append(n)}
+ const add=(tag,attrs,txt='')=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);n.textContent=txt;svg.append(n);return n}
  const y=v=>14+155*(hi-v)/(hi-lo)
  for(let i=0;i<5;i++){const v=lo+(hi-lo)*i/4;add('line',{x1:60,x2:372,y1:y(v),y2:y(v),stroke:'#dce8e1'});add('text',{x:55,y:y(v)+4,'text-anchor':'end','font-size':11},f(v,2)+'%')}
- lines.forEach((v,i)=>{if(enabled[i].checked)add('polyline',{points:v.map((p,j)=>(60+312*j/days.length)+','+y(p)).join(' '),stroke:series[i][2],'stroke-width':2,fill:'none'})})
+ lines.forEach((v,i)=>{if(enabled[i].checked)add('polyline',{points:v.map((p,j)=>x(j)+','+y(p)).join(' '),stroke:series[i][2],'stroke-width':2,fill:'none'})})
  add('text',{x:60,y:193,'font-size':11},base.date);add('text',{x:372,y:193,'text-anchor':'end','font-size':11},last.date)
+ const guide=add('line',{y1:14,y2:169,stroke:'#465c57','stroke-width':1.2,'stroke-dasharray':'4 3'})
+ const dots=series.map(([,key,color],i)=>enabled[i].checked?add('circle',{r:3.3,fill:color,stroke:'white','stroke-width':1.2}):null)
+ moveCursor=j=>{
+  guide.setAttribute('x1',x(j));guide.setAttribute('x2',x(j))
+  dots.forEach((dot,i)=>{if(dot){dot.setAttribute('cx',x(j));dot.setAttribute('cy',y(lines[i][j]))}})
  }
- draw()
+ moveCursor(slider.valueAsNumber)
+ }
  const daily=el(b,'div'),slider=el(b,'input')
  slider.type='range';slider.min=0;slider.max=rows.length-1;slider.value=slider.max
  slider.setAttribute('aria-label','選擇每日淨值日期');slider.style='width:100%;accent-color:#125742'
  slider.oninput=()=>{
   const row=rows[slider.valueAsNumber]
+  moveCursor(slider.valueAsNumber)
+  slider.setAttribute('aria-valuetext',row.date)
   daily.replaceChildren()
   pair(daily,row.date+' 雙引擎',money(row.total)+' 元')
   pair(daily,'TAIEX',money(row.benchmark)+' 元')
  }
+ draw()
  slider.oninput()
  }
  function riskPanel(b,d){
