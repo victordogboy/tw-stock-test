@@ -117,6 +117,7 @@ function costBasis(orders,events){
 export async function dashboard(main,sel){
  const hero=sel.closest('.row')
  main.replaceChildren(hero);main.classList.add('b33')
+ const yearLink=el(main,'a','B33＋微台 ｜ 固定本金近一年歷史交易 →');yearLink.href='?strategy=Dual&history=year';yearLink.style='display:block;background:#125742;color:white;padding:12px;margin:10px 0;text-decoration:none;border-radius:10px;text-align:center;font-weight:600'
  document.title='B33｜策略監控台';document.querySelector('.brand b').textContent='B33'
  hero.querySelector('h1').textContent='B33 動能與反彈策略'
  hero.querySelector('#heroDescription').textContent='233 檔 · 最多 4 檔 · 無 BTC · 往返成本 0.5855%'

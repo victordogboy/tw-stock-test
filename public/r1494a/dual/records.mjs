@@ -23,7 +23,46 @@ export function records(main,el,home){
  .du-record [hidden],main.wrap>[hidden]{display:none!important}
  @media(max-width:670px){.du-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.du-record .du-note{padding:12px}}
  `)
- let tab=0,data,quotes={},limit=20
+ const desc=main.querySelector('#heroDescription'),liveTitle=desc?.textContent
+ const direct=new URLSearchParams(location.search).get('history')==='year'
+ let tab=direct?2:0,data,quotes={},limit=20,mode=direct?'year':'live',tape,simulation,loading=false,error='',filter='全部'
+ let capital=Number(localStorage.getItem('dual-year-capital')||3000000)
+ async function simulate(){
+  loading=true;simulation=null;error='';render()
+  try{
+   const {replay}=await import('./year.mjs')
+   if(!tape){
+    const r=await fetch(new URL('./year.bin',import.meta.url),{signal:AbortSignal.timeout(30000)})
+    if(!r.ok)throw Error('無法下載歷史資料')
+    tape=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()
+    if(tape[1].length!==240||tape[1].at(-1)[0]!=='2026-12-24'){tape=null;throw Error('歷史區間不完整')}
+   }
+   simulation=replay(tape,capital)
+   if(capital===3000000&&Math.abs(simulation.days.at(-1).total-5200298.64817)>.01){simulation=null;throw Error('帳本核對失敗')}
+   localStorage.setItem('dual-year-capital',capital)
+  }catch(e){error=e.message}
+  loading=false;render()
+ }
+ function switchMode(m){
+  mode=m;limit=20;filter='全部'
+  if(mode==='year'&&!simulation&&!loading)simulate();else render()
+ }
+ el(main,'style',`
+ .du-record .mode{display:flex;gap:5px;margin:10px 0;flex-wrap:wrap}
+ .du-record .mode button{float:none;flex:1 1 auto;background:#edf3f0;color:#24483d;border:0;border-radius:8px;padding:10px 7px;font-size:14px}
+ .du-record .mode button[aria-pressed=true],.du-record .mode .go{color:white;background:#125742}
+ .du-record .mode input{width:130px;min-width:0;flex:2;padding:8px;border:1px solid #adc2bc;border-radius:8px;font-size:16px}
+ .du-record .mode label{align-self:center}
+ `)
+ function choose(b,items,current,change){
+  const line=el(b,'div','','mode')
+  for(const [k,name] of items){const btn=el(line,'button',name);btn.setAttribute('aria-pressed',String(k===current));btn.onclick=()=>change(k)}
+ }
+ const shortcut=el(main,'button','近一年固定本金試算 →')
+ shortcut.style='background:#125742;color:white;border:none;border-radius:9px;padding:12px;width:100%'
+ main.insertBefore(shortcut,home[0]);home.push(shortcut)
+ shortcut.onclick=()=>{tab=2;switchMode('year')}
+
  const buttons=['盤前策略','目前持倉','歷史交易','未成交紀錄','績效曲線','每日帳本'].map((x,i)=>{
  const btn=el(nav,'button',x);btn.onclick=()=>{tab=i;limit=20;render()};return btn})
  function pair(b,k,v,delta){
@@ -36,18 +75,47 @@ export function records(main,el,home){
  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===tab)))
  home.forEach(n=>n.hidden=tab!==0)
  body.replaceChildren()
+ if(desc)desc.textContent=tab&&mode==='year'?'固定本金歷史模擬 · 與上線帳本分開':liveTitle
  if(!tab)return
- if(!data){empty('帳本尚未載入，請按更新重試');return}
- const {days,base,plans}=data,last=days.at(-1)||base,rows=[base,...days]
- const panel=card('雙引擎模擬帳戶　'+money(last.total)+' 元')
- el(panel,'small','2026/12/28 空手起算 · '+(days.length?'已結算至 '+last.date:'期初資產，尚未收盤結算'))
+ const hist=mode==='year'
+ choose(body,[['live','上線追蹤'],['year','固定本金 · 近一年']],mode,switchMode)
+ if(hist){
+  const setup=card('2025/12/29 — 2026/12/24　｜　240 日')
+  const form=el(setup,'form','','mode'),label=el(form,'label','本金（元）'),input=el(form,'input')
+  input.id=label.htmlFor='year-capital';input.type='number';input.min=1;input.step=1;input.required=true;input.value=capital
+  el(form,'button','重算','go').disabled=loading
+  form.onsubmit=e=>{e.preventDefault();capital=Number(input.value);limit=20;simulate()}
+  el(setup,'small','空手起算 · 現股 70%／期貨 30% · 微台按總本金計算。獲利不放大配置，持倉與虧損延續，不補錢。')
+  if(loading){empty('正在重播…');return}
+  if(!simulation){empty(error||'等待載入');return}
+ }
+ if(!hist&&!data){empty('帳本尚未載入，請按更新重試');return}
+ const {days,base,plans}=hist?simulation:data,last=days.at(-1)||base,rows=[base,...days]
+ const panel=card((hist?'期末淨值　':'雙引擎模擬帳戶　')+money(last.total)+' 元')
+ if(hist){
+  pair(panel,'損益／報酬率',money(last.total-capital)+' 元 ／ '+pct(last.total/capital-1),last.total-capital)
+  pair(panel,'現股／微台損益',money(last.stock-base.stock)+' ／ '+money(last.future-base.future))
+  pair(panel,'最大回撤',pct(Math.min(...days.map(x=>x.dd))))
+  const info=el(panel,'details');el(info,'summary','原帳本對照與模擬假設 ▾')
+  const orig=days.flatMap(d=>d.original),matches=days.reduce((n,d)=>n+d.original.filter(([s,k])=>d.fills.some(o=>o.symbol===s&&o.side===k)).length,0)
+  pair(info,'原版現股成交／同日同股同方向',orig.length+' ／ '+matches+' 筆')
+  el(info,'small','原版從 2016 年複利延續，期初已有 4 個名額占用。固定版空手開始，減碼上限、成交量限制與交割款會改變後續交易。')
+  el(info,'small','截至 12/21 使用封存帳本，12/22 至 24 續算。最後三天沿用 12/21 契約資格，最後兩天以前收估漲跌停，這三日無新買單。')
+  el(info,'small','V8-S5 日盤獨立重播，使用 FinMind 期貨與融資、Yahoo 跨市場資料。TMF 日盤開盤價模擬成交，未含夜盤或實際保證金追繳。此區間為歷史快照。')
+  if(tab===2){
+   const monthly=el(panel,'details');el(monthly,'summary','每月損益 ▾')
+   const byMonth=new Map(days.map(x=>[x.date.slice(0,7),x.total]))
+   let start=capital
+   for(const [k,v] of byMonth){pair(monthly,k,money(v-start)+' 元',v-start);start=v}
+  }
+ }else el(panel,'small','2026/12/28 空手起算 · '+(days.length?'已結算至 '+last.date:'期初資產，尚未收盤結算'))
  const pending=Object.keys(plans).filter(d=>!days.length||d>last.date).sort().at(-1)
  if(pending){const x=plans[pending];el(panel,'small',pending+' 盤前 ｜ 現股 '+(x.stock?x.stock.orders.length+' 筆':'待補')+' · 微台目標 '+(x.tx?x.tx.target+' 口':'待補')+' · 未列入成交')}
  if(tab===1){
  pair(panel,'現股淨值／期貨權益',money(last.stock)+' ／ '+money(last.future))
  if(!last.holds.length&&!last.tmf.q)empty('現股與微台皆空手')
  for(const h of last.holds){
- const b=card(h.symbol+'　'+f(h.q)+' 股'),live=quotes[h.symbol],price=live?.price||h.mark
+ const b=card(h.symbol+'　'+f(h.q)+' 股'),live=!hist&&quotes[h.symbol],price=live?.price||h.mark
  pair(b,'平均成本（含買費）',h.cost?f(h.cost,4):'待核對')
  pair(b,live?'最新成交價':'帳本收盤價',f(price))
  if(live)el(b,'small',live.source_time)
@@ -59,13 +127,19 @@ export function records(main,el,home){
  if(last.stale)el(panel,'small','部分持股缺乏當日收盤價，沿用前次報價','warn')
  }else if(tab===2||tab===3){
  const filled=tab===2
- const events=days.flatMap(d=>d[filled?'fills':'miss'].map(o=>({...o,date:d.date}))).reverse()
+ if(hist&&filled)choose(panel,['全部','現股','微台','原版現股'].map(x=>[x,x]),filter,x=>{filter=x;limit=20;render()})
+ const events=hist&&filled&&filter==='原版現股'?days.flatMap(d=>d.original.map(([symbol,side,fill_shares,fill_price])=>({date:d.date,symbol,side,fill_shares,fill_price,orig:true}))).reverse():days.flatMap(d=>d[filled?'fills':'miss'].map(o=>({...o,date:d.date}))).reverse().filter(x=>!hist||!filled||filter==='全部'||(filter==='微台')===x.symbol.startsWith('TMF'))
  pair(panel,filled?'已成交紀錄':'含部分成交餘量',events.length+' 筆')
  if(!events.length)empty(filled?'尚無模擬成交':'尚無未成交委託')
  list(events,o=>{
  const tx=o.symbol.startsWith('TMF'),unit=tx?' 口':' 股',b=card(o.date+'　'+o.symbol+'　'+(o.side==='BUY'?'買入':'賣出'))
  if(filled){
  pair(b,tx?o.reason:'成交價 × 股數',f(o.fill_price)+' × '+f(o.fill_shares)+unit)
+ if(o.orig){el(b,'small','原版複利現股帳本');return}
+ if(hist&&!tx){
+  const match=days.find(d=>d.date===o.date).original.find(([s,k])=>s===o.symbol&&k===o.side)
+  pair(b,o.reason+' · 原版同向',match?f(match[3])+' × '+money(match[2])+' 股':'無')
+ }
  pair(b,tx?'估計交易成本':'手續費與交易稅',f(o.fee)+' 元')
  pair(b,tx?'平倉損益扣本筆費用':'已實現損益',o.pnl==null?'—':f(o.pnl)+' 元',o.pnl)
  }else{
@@ -105,12 +179,13 @@ export function records(main,el,home){
  pair(b,'當日損益',money(initial?0:d.total-rows[rows.indexOf(d)-1].total))
  pair(b,'累積報酬／回撤',pct(d.total/base.total-1)+' ／ '+pct(d.dd))
  pair(b,'加權指數',f(d.benchmark))
+ if(hist){pair(b,'持股',d.holds.map(x=>x.symbol+' × '+money(x.q)+(x.locked?'（待撥 '+x.locked+'）':'')).join('、')||'空手');pair(b,'微台',d.tmf.q+' 口')}
  }
  list([...days].reverse(),d=>ledger(d));ledger(base,true)
  }
  el(body,'small','盤後日線模擬，非券商成交。微台按日盤開盤價代理，含日內停損與換月，未模擬夜盤。每口成本估 2 點加成交金額 0.01%，保證金按名目 7.5% 估算。固定分戶，不自動調撥。')
  }
- render()
+ if(direct)simulate();else render()
  return async book=>{
  data=book;quotes={};render()
  const holds=book?.days.at(-1)?.holds||[]
