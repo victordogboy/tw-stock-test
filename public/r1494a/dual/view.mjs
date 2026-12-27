@@ -1,4 +1,4 @@
-import {records,targetLots} from './records.mjs?v=ledger2'
+import {records,targetLots} from './records.mjs?v=risk3'
 export async function dashboard(main,sel){
  const hero=sel.closest('.row')
  main.replaceChildren(hero)
@@ -78,6 +78,10 @@ export async function dashboard(main,sel){
  el(b,'div','參考 '+fmt(t.price)+' ｜ '+(t.stop?'停損參考 '+fmt(t.stop):'無停損單'))
  el(b,'small','ATR5 '+fmt(t.atr5)+' · ATR20 '+fmt(t.atr20)+' · VIX 比 '+t.vix.toFixed(3))
  el(b,'small','多分 '+t.long.toFixed(3)+' · 空分 '+t.short.toFixed(3)+' · 權重 '+t.weight.toFixed(3))
+ const gate=t.us_gate?.slice(11,16)
+ el(b,'small','conservative_2100 · 台股籌碼 21:00／美股與匯率紐約 17:00')
+ el(b,'small','跨市場資料列 '+(t.macro||'待確認')+(gate?' · 台灣切點 '+gate:''))
+ if(t.provisional??(t.macro&&t.updated.slice(0,10)===d.date&&t.updated.slice(11,16)<'05:00'))el(b,'small','切點前暫算，待晨間更新後再核對','warn')
  el(b,'small','美股交易日 '+(t.macro?t.us:'待核對')+' · 更新 '+t.updated.slice(5,16).replace('T',' '))
  }else el(b,'strong',t?'請檢查試算欄位':'待補資料','warn')
  if(localStorage.getItem('dual-nav')!==null||localStorage.getItem('dual-pos')!==null)el(b,'small','本機試算 · 不改動歷史帳本，系統目標 '+book?.plans[d.date]?.tx?.target+' 口','warn')

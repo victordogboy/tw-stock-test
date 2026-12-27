@@ -27,6 +27,7 @@ function futures(prev,capital,[w,a5,a20,ref,month,open,low,high,close,old],fills
  }
  t.month=month
  adjust(q,open,'日盤調整')
+ const risk={high,low,open,qty:q,openingEquity:balance}
  let exit=close
  const sl=ref-Math.sign(q)*2.5*a20
  if((q>0&&low<=sl)||(q<0&&high>=sl)){
@@ -35,7 +36,7 @@ function futures(prev,capital,[w,a5,a20,ref,month,open,low,high,close,old],fills
  }
  balance+=q*10*(exit-open)
  t.mark=close
- return {tmf:t,future:balance,margin:Math.abs(t.q)*close*.75}
+ return {risk,tmf:t,future:balance,margin:Math.abs(t.q)*close*.75}
 }
 export function replay([benchmark,tape],capital){
  if(!Number.isSafeInteger(capital)||capital<=0)throw Error('請輸入正整數本金')

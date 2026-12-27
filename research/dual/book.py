@@ -13,20 +13,32 @@ def freeze(book,signal):
         if s and not signal.get(leg+'Error') and s['updated'][:16]<day+'T08:48':
             plan[leg]={k:s[k] for k in (['orders','market','estimate','updated'] if leg=='stock' else ['target','stop','updated','price'])}
 
-def futures(day,prev,signal,getbars):
+def futures(day,prev,signal,getbars,risk=None):
     pos=prev['tmf'].copy()
     cash=prev['future']
     trades=[]
     target=signal['target'] if signal else pos['q']
-    if not pos['q'] and not target:return pos,cash,trades
-    quotes={str(r['contract_date']):r for r in getbars(day) if r['date']==day and r['trading_session']=='position' and len(str(r['contract_date']))==6 and str(r['contract_date']).isdigit()}
-    def bar(month):
-        r=quotes[month]
-        if not (0<r['min']<=min(r['open'],r['close'])<=max(r['open'],r['close'])<=r['max'] and r['volume']>0):raise ValueError('invalid TMF')
-        return r
-    d=date.fromisoformat(day)
-    # Switch at the first day session on or after the third Wednesday.
-    front=min(k for k in quotes if k>d.strftime('%Y%m') or (k==d.strftime('%Y%m') and d.day<15+(2-d.replace(day=15).weekday())%7))
+    def market():
+        quotes={str(r['contract_date']):r for r in getbars(day) if r['date']==day and r['trading_session']=='position' and len(str(r['contract_date']))==6 and str(r['contract_date']).isdigit()}
+        def bar(month):
+            r=quotes[month]
+            if not (0<r['min']<=min(r['open'],r['close'])<=max(r['open'],r['close'])<=r['max'] and r['volume']>0):raise ValueError('invalid TMF')
+            return r
+        d=date.fromisoformat(day)
+        # Switch at the first day session on or after the third Wednesday.
+        front=min(k for k in quotes if k>d.strftime('%Y%m') or (k==d.strftime('%Y%m') and d.day<15+(2-d.replace(day=15).weekday())%7))
+        return bar,front
+    if not pos['q'] and not target:
+        if risk is not None:
+            try:
+                bar,front=market()
+                r=bar(front)
+                risk.update(high=r['max'],low=r['min'],open=r['open'],qty=0,openingEquity=cash)
+            except Exception:
+                # Optional reference quotes cannot block settlement of a flat book.
+                risk['missing']=True
+        return pos,cash,trades
+    bar,front=market()
     def change(q,px,reason):
         nonlocal cash
         n=pos['q'];delta=q-n
@@ -46,6 +58,8 @@ def futures(day,prev,signal,getbars):
     pos['month']=front
     r=bar(front);op=r['open']
     change(target,op,'日盤調整')
+    if risk is not None:
+        risk.update(high=r['max'],low=r['min'],open=op,qty=target,openingEquity=cash)
     exit_px=r['close']
     stop=signal.get('stop') if signal else None
     if stop and ((target>0 and r['min']<=stop) or (target<0 and r['max']>=stop)):
@@ -61,7 +75,8 @@ def close_day(book,row,orders,marks,index,getbars):
     plan=book['plans'].get(day,{})
     if not all(k in plan for k in ['stock','tx']):raise ValueError('missing archived plan '+day)
     if book['days'] and day<=prev['date']:raise ValueError('duplicate close')
-    tmf,cash,trades=futures(day,prev,plan['tx'],getbars)
+    risk={}
+    tmf,cash,trades=futures(day,prev,plan['tx'],getbars,risk)
     costs={r['symbol']:[r['q'],r['q']*r['cost']] for r in prev['holds']}
     fills=[];miss=[]
     for o in orders:
@@ -84,4 +99,4 @@ def close_day(book,row,orders,marks,index,getbars):
         holds.append(dict(symbol=s,q=n,cost=val/n if q==n and val else 0,mark=marks[s]))
     total=row['equity']+cash
     peak=max([3000000,total]+[x['total'] for x in book['days']])
-    book['days'].append(dict(date=day,stock=row['equity'],cash=row['cash'],due=row['receivable'],future=cash,total=total,dd=total/peak-1,benchmark=index,margin=abs(tmf['q'])*tmf['mark']*.75,holds=holds,tmf=tmf,fills=fills+trades,miss=miss,stale=row['stale_held_quotes'],stockOrders=orders))
+    book['days'].append(dict(date=day,stock=row['equity'],cash=row['cash'],due=row['receivable'],future=cash,total=total,dd=total/peak-1,benchmark=index,margin=abs(tmf['q'])*tmf['mark']*.75,holds=holds,tmf=tmf,fills=fills+trades,miss=miss,stale=row['stale_held_quotes'],risk=risk,stockOrders=orders))

@@ -16,3 +16,15 @@ assert h['days'][-1]['fills'][0]['pnl']==980 and h['days'][-1]['future']==899800
 assert book.futures(d,h['base'],{'target':-1,'stop':30060},bar)[1]==899299.94
 assert book.futures(d,h['base'],{'target':0},bar)[2]==[]
 print('OK')
+
+assert r['risk']==dict(high=30100,low=29900,open=30000,qty=2,openingEquity=899900)
+risk={}
+pos,eq,_=book.futures(d,h['base'],{'target':-1,'stop':30060},bar,risk)
+assert pos['q']==0 and risk['qty']==-1 and risk['high']==30100 and risk['openingEquity']==899950
+
+risk={}
+book.futures(d,h['base'],{'target':0},bar,risk)
+assert risk['qty']==0 and risk['low']==29900
+risk={}
+book.futures(d,h['base'],{'target':0},lambda day:[],risk)
+assert risk['missing']

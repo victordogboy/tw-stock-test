@@ -108,8 +108,8 @@ def stock(base):
 def futures():
     prior=history['days'][-1] if history['days'] else history['base']
     if cut>=start and prior['date']!=cut or cut==start and not history['days']:raise ValueError('pending close')
-    sys.argv=['tx','--date',trade,'--session','day','--nav',str(prior['total']),'--pos',str(prior['tmf']['q']*.05)]
-    t=tx.main()
+    sys.argv=['tx','--date',trade,'--session','day','--schedule','conservative_2100','--nav',str(prior['total']),'--pos',str(prior['tmf']['q']*.05)]
+    t=tx.main(as_of=now)
     if t["asof"]!=[cut]*3 or t["us"]<(dt.date.fromisoformat(cut)-dt.timedelta(days=3)).isoformat() or t["us"]>=trade:raise ValueError('cutoff mismatch')
     return t
 if __name__=='__main__':

@@ -117,7 +117,7 @@ def latest_causal(df: pd.DataFrame, date_col: str, tz_name: str, pub_hm: str, ex
     return valid.iloc[-1]
 
 
-def main():
+def main(*, as_of=None):
     ap = argparse.ArgumentParser(description="TX V8-S5 Daily Signal Calculator (Manual / Paper-Trading SOP)")
     ap.add_argument("--nav", type=float, required=True, help="Current account equity in TWD (e.g. 3000000)")
     ap.add_argument("--pos", type=float, default=0.0, help="Current TX-equivalent position (e.g. 0.25 = 1 MTX, 0.05 = 1 TMF)")
@@ -137,7 +137,11 @@ def main():
     exec_hm = "08:48:00" if args.session == "day" else "15:15:00"
     exec_utc = pd.Timestamp(f"{exec_date} {exec_hm}", tz="Asia/Taipei").tz_convert("UTC")
 
-    exec_utc=min(exec_utc,now_tw.tz_convert("UTC"))
+    # Original script uses the execution instant. Live callers must cap it at observation time.
+    scheduled = exec_utc
+    if as_of is not None:
+        exec_utc = min(scheduled, pd.Timestamp(as_of).tz_convert("UTC"))
+    us_gate = (pd.Timestamp(exec_date) - pd.Timedelta(days=1) + pd.Timedelta(hours=17)).tz_localize("America/New_York").tz_convert("Asia/Taipei")
     start_d = (pd.Timestamp(exec_date) - pd.Timedelta(days=200)).strftime("%Y-%m-%d")
     end_d = (pd.Timestamp(exec_date) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
 
@@ -272,4 +276,4 @@ def main():
 
     if not np.isfinite([px, af, row_px["atr5"], row_mg["margin_z20"],row_vov["vov_z60"],row_ch["retail_eq"],row_ch["tx_for_z20"],long_s,short_s,vix_ts,*[row_us[k] for k in ("sox_r5_z","spx_r1_z","fx_r5_z","hyg_r5_z","iwm_spy_r5","rsp_spy_r5","eem_spy_r5")]]).all():
         raise ValueError("incomplete factors")
-    return dict(price=px,atr5=float(row_px["atr5"]),atr20=af,vix=vix_ts,long=float(long_s),short=float(short_s),unlock=bool(cond_s),weight=float(w),target=int(round(q/.05)),stop=float(sl_px) if q else None,asof=[str(x["trade_date"]) for x in (row_px,row_ch,row_mg)],us=str(row_us["us_session"]),macro=str(row_us["date"]))
+    return dict(schedule=args.schedule,us_gate=us_gate.isoformat(timespec="minutes"),provisional=bool(exec_utc<=us_gate),cutoff=exec_utc.isoformat(),price=px,atr5=float(row_px["atr5"]),atr20=af,vix=vix_ts,long=float(long_s),short=float(short_s),unlock=bool(cond_s),weight=float(w),target=int(round(q/.05)),stop=float(sl_px) if q else None,asof=[str(x["trade_date"]) for x in (row_px,row_ch,row_mg)],us=str(row_us["us_session"]),macro=str(row_us["date"]))
