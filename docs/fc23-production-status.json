@@ -1,6 +1,6 @@
 {
-  "checked_at": "2026-12-27T16:25:16.841Z",
-  "commit": "9722045bb209cbae7b0a2169bfac9a7fb39e6d81",
+  "checked_at": "2026-12-27T16:37:03.092Z",
+  "commit": "03bb50b18cd6574513b5eff97d08da436db92dc0",
   "production_url": "https://tw-stock-api.victordogboy.workers.dev/r1494a/",
   "deployed": true,
   "rules_http": 200,
@@ -12,8 +12,8 @@
   "market_date": "2026-12-24",
   "checked_through": "2026-12-24",
   "sync_status": "blocked",
-  "update_progress": "上櫃日線取得失敗：上櫃日線連線逾時；上櫃日線重新導向異常；tpex 回傳日期 20261224 與請求 2026-12-25 不符；上櫃日線未回傳有效JSON；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 296 檔（1101,1102,1210,1216,1301,1303,1312,1314）；Yahoo 須有同日實際成交金額才能補 OHLC",
-  "update_error": "上櫃日線取得失敗：上櫃日線連線逾時；上櫃日線重新導向異常；tpex 回傳日期 20261224 與請求 2026-12-25 不符；上櫃日線未回傳有效JSON；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 296 檔（1101,1102,1210,1216,1301,1303,1312,1314）；Yahoo 須有同日實際成交金額才能補 OHLC",
+  "update_progress": "上櫃日線取得失敗：上櫃日線重新導向異常；上櫃日線連線逾時；上櫃日線 HTTP 525；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 296 檔（1101,1102,1210,1216,1301,1303,1312,1314）；Yahoo 須有同日實際成交金額才能補 OHLC",
+  "update_error": "上櫃日線取得失敗：上櫃日線重新導向異常；上櫃日線連線逾時；上櫃日線 HTTP 525；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 296 檔（1101,1102,1210,1216,1301,1303,1312,1314）；Yahoo 須有同日實際成交金額才能補 OHLC",
   "latest_snapshot_date": "2026-12-24",
   "new_snapshots": 42,
   "new_orders": 85,
@@ -80,6 +80,6 @@
   "after_market_date": "2026-12-24",
   "after_checked_through": "2026-12-24",
   "after_sync_status": "blocked",
-  "after_progress": "正在抓取官方日線、三大法人與融資券",
-  "after_error": "上櫃日線取得失敗：上櫃日線連線逾時；上櫃日線重新導向異常；tpex 回傳日期 20261224 與請求 2026-12-25 不符；上櫃日線未回傳有效JSON；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 296 檔（1101,1102,1210,1216,1301,1303,1312,1314）；Yahoo 須有同日實際成交金額才能補 OHLC"
+  "after_progress": "上櫃日線取得失敗：上櫃日線重新導向異常；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 296 檔（1101,1102,1210,1216,1301,1303,1312,1314）；Yahoo 須有同日實際成交金額才能補 OHLC",
+  "after_error": "上櫃日線取得失敗：上櫃日線重新導向異常；FinMind 全市場備援缺少 Actions Secret FINMIND_TOKEN；日線缺漏 296 檔（1101,1102,1210,1216,1301,1303,1312,1314）；Yahoo 須有同日實際成交金額才能補 OHLC"
 }
