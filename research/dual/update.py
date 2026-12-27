@@ -3,7 +3,7 @@ import json,sys,datetime as dt,tempfile,os,math,traceback
 from pathlib import Path
 from dataclasses import replace
 import pandas as pd
-import model,tx
+import model,tx,book
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT.parent/'b33_free'))
 import feed,source,store
@@ -16,6 +16,8 @@ trade=next_session(cut)
 start='2026-12-28'
 contracts=json.loads((ROOT/'contracts.json').read_text())
 symbols=set(contracts)
+archive=out.with_name('book.json')
+history=book.initial() if not archive.exists() else json.loads(archive.read_text())
 def stock(base):
     feed.urls[0]=feed.urls[0].replace('type=ALL&','type=ALLBUT0999&')
     feed.urls[2]=feed.urls[2].replace('selectType=ALL&','selectType=ALLBUT0999&')
@@ -84,7 +86,18 @@ def stock(base):
     cfg=json.loads((ROOT/'config.json').read_text())
     c=model.Config(**{k:v for k,v in cfg.items() if k in model.Config.__dataclass_fields__})
     m=model.Market(base)
-    plan=model.run(m,replace(c,start=start,end=trade,initial=2100000),preopen=True)
+    settled={r['date']:r for r in history['days']}
+    frozen={d:(v['stock']['orders'],settled.get(d,{}).get('stockOrders')) for d,v in history['plans'].items() if 'stock' in v}
+    plan=model.run(m,replace(c,start=start,end=trade,initial=2100000),preopen=True,frozen=frozen)
+    bench={r['date']:r['close'] for r in indices}
+    for row in plan['ledger']:
+        d=row['date']
+        if d in settled:
+            if abs(row['equity']-settled[d]['stock'])>.01:raise ValueError('historical drift '+d)
+            continue
+        i=m.dates.index(d)
+        marks={s:float(pd.Series(m.m['close'][:i+1,m.index[s]]).dropna().iloc[-1]) for s in [x.split(':')[0] for x in row['positions'].split(';') if x]}
+        book.close_day(history,row,[o for o in plan['history'] if o['date']==d],marks,bench[d],lambda date:source.fetch('TaiwanFuturesDaily',date,'TMF'))
     audit={}
     if trade=='2026-12-28':
         try:
@@ -93,14 +106,18 @@ def stock(base):
         except Exception: print('Control replay unavailable')
     return dict(version='2.1',audit=audit,market=plan['market_on'],orders=plan['orders'],positions=plan['positions'],equity=plan['equity'],count=len(matched),index=indices[-1]['close'],source=idx_source,estimate=estimated)
 def futures():
-    sys.argv=['tx','--date',trade,'--session','day','--nav','3000000','--pos','0']
+    prior=history['days'][-1] if history['days'] else history['base']
+    if cut>=start and prior['date']!=cut or cut==start and not history['days']:raise ValueError('pending close')
+    sys.argv=['tx','--date',trade,'--session','day','--nav',str(prior['total']),'--pos',str(prior['tmf']['q']*.05)]
     t=tx.main()
     if t["asof"]!=[cut]*3 or t["us"]<(dt.date.fromisoformat(cut)-dt.timedelta(days=3)).isoformat() or t["us"]>=trade:raise ValueError('cutoff mismatch')
     return t
 if __name__=='__main__':
     old=json.loads(out.read_text()) if out.exists() else {}
+    if old and old['date'] not in history['plans']:book.freeze(history,old)
+    if old and old['date']==trade and now.isoformat()[:16]>=trade+'T08:48':sys.exit(0)
     result=dict(date=trade,cut=cut,time=now.isoformat(timespec='minutes'))
-    for key,fn in [('tx',futures),('stock',stock)]:
+    for key,fn in [('stock',stock),('tx',futures)]:
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 result[key]=dict(**(fn(Path(tmp)) if key=='stock' else fn()),updated=now.isoformat(timespec='minutes'))
@@ -108,4 +125,6 @@ if __name__=='__main__':
             print(key,type(ex).__name__,[(x.name,x.lineno) for x in traceback.extract_tb(ex.__traceback__)][-8:])
             if old.get('date')==trade and old.get(key) and (key!='tx' or 'macro' in old[key]):result[key]=old[key]
             result[key+'Error']=True
+    book.freeze(history,result)
+    archive.write_text(json.dumps(history,ensure_ascii=False,allow_nan=False,default=lambda x:x.item(),indent=1))
     out.write_text(json.dumps(result,ensure_ascii=False,allow_nan=False,default=lambda x:x.item()))

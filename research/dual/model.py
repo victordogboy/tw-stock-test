@@ -640,7 +640,7 @@ def downside_limits(daily_returns, c):
     return np.where(indicator.to_numpy() > c.threshold, c.multiplier, 1.0)
 
 
-def run(m, c, write=None, *, preopen=False, execute=fill, opening=None):
+def run(m, c, write=None, *, preopen=False, execute=fill, opening=None, frozen=None):
     sy = m.symbols
     n = len(sy)
     qty = np.zeros(n, dtype=np.int64)
@@ -856,17 +856,27 @@ def run(m, c, write=None, *, preopen=False, execute=fill, opening=None):
                 fills=[x for x in orders_log if x["fill_shares"] > 0],
                 ledger=ledger, history=orders_log,
             )
+        saved = None
+        if frozen is not None:
+            if date not in frozen:raise ValueError("missing preopen "+date)
+            records,saved=frozen[date]
+            olist=[Order(**r) for r in records]
         reserved = sum(o.reserved for o in olist)
+        assert reserved<=cash+1e-6
         start_cash = cash
         cash -= reserved
         before = qty.copy()
-        for o in olist:
+        for order_index,o in enumerate(olist):
             j = m.index[o.symbol]
             bar = [
                 a[k][i, j] for k in ["open", "high", "low", "close", "volume_shares"]
             ]
             board_only = c.force_board_buy or (bool(c.odd_lot_start_date) and date < c.odd_lot_start_date)
-            if execute is fill:
+            if saved is not None:
+                event=saved[order_index]
+                assert event['symbol']==o.symbol and event['side']==o.side
+                q,px,status=event['fill_shares'],event['fill_price'],event['status']
+            elif execute is fill:
                 q, px, status = fill(
                     o, bar, a["limit_up"][i, j], a["limit_down"][i, j], c.volume_fraction,
                     ref=a["reference_price"][i, j], gap_buy_limit=c.gap_buy_limit, board_buy=board_only,
