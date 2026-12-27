@@ -102,6 +102,7 @@ def fetch_yahoo_us(range_str: str = "6mo") -> pd.DataFrame:
     for s in dfs[1:]:
         out = pd.merge(out, s, on="date", how="outer")
     out = out.sort_values("date").reset_index(drop=True)
+    out['us_session']=out['date'].where(out['SPX_close'].notna() & (pd.to_datetime(out.date).dt.weekday<5)).ffill()
     for c in tickers:
         out[c] = pd.to_numeric(out[c], errors="coerce").ffill()
     return out
@@ -136,6 +137,7 @@ def main():
     exec_hm = "08:48:00" if args.session == "day" else "15:15:00"
     exec_utc = pd.Timestamp(f"{exec_date} {exec_hm}", tz="Asia/Taipei").tz_convert("UTC")
 
+    exec_utc=min(exec_utc,now_tw.tz_convert("UTC"))
     start_d = (pd.Timestamp(exec_date) - pd.Timedelta(days=200)).strftime("%Y-%m-%d")
     end_d = (pd.Timestamp(exec_date) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
 
@@ -270,4 +272,4 @@ def main():
 
     if not np.isfinite([px, af, row_px["atr5"], row_mg["margin_z20"],row_vov["vov_z60"],row_ch["retail_eq"],row_ch["tx_for_z20"],long_s,short_s,vix_ts,*[row_us[k] for k in ("sox_r5_z","spx_r1_z","fx_r5_z","hyg_r5_z","iwm_spy_r5","rsp_spy_r5","eem_spy_r5")]]).all():
         raise ValueError("incomplete factors")
-    return dict(price=px,atr5=float(row_px["atr5"]),atr20=af,vix=vix_ts,long=float(long_s),short=float(short_s),unlock=bool(cond_s),weight=float(w),target=int(round(q/.05)),stop=float(sl_px) if q else None,asof=[str(x["trade_date"]) for x in (row_px,row_ch,row_mg)],us=str(row_us["date"]))
+    return dict(price=px,atr5=float(row_px["atr5"]),atr20=af,vix=vix_ts,long=float(long_s),short=float(short_s),unlock=bool(cond_s),weight=float(w),target=int(round(q/.05)),stop=float(sl_px) if q else None,asof=[str(x["trade_date"]) for x in (row_px,row_ch,row_mg)],us=str(row_us["us_session"]),macro=str(row_us["date"]))

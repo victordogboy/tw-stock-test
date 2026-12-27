@@ -154,6 +154,13 @@ def fill(order, bar, up, down, volume_fraction, ref=None, gap_buy_limit=None, bo
             float(px) if q else 0.0,
             "partial_board" if q else "below_1_lot",
         )
+    if board_buy and order.side == "SELL" and q < order.shares and q % 1000:
+        q = (q // 1000) * 1000
+        return (
+            q,
+            float(px) if q else 0.0,
+            "partial_board" if q else "below_1_lot",
+        )
     return (
         q,
         float(px),
@@ -496,6 +503,9 @@ def plan(
             q = max(q, int(qty[j]) - int(nav * c.position_cap * scale / ref[j]))
         if trim and np.isfinite(ref[j]) and ref[j] > 0:
             q = max(q, int(qty[j]) - int(nav * c.concentration_cap / ref[j]))
+        board_only_sell = c.force_board_buy or (bool(c.odd_lot_start_date) and date < c.odd_lot_start_date)
+        if board_only_sell and 0 < q < int(qty[j]):
+            q = (q // 1000) * 1000
         if q:
             orders.append(
                 Order(

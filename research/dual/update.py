@@ -24,7 +24,7 @@ def stock(base):
     if len(dates)<85: raise ValueError('warmup cache incomplete')
     price=[]; chips=[]; margins=[]; limits=[]; indices=[]; last={}
     for d in dates+[trade]:
-        if d>=start:
+        if d>='2026-12-22':
             try:
                 lim=[r for r in source.fetch('TaiwanStockPriceLimit',d) if str(r['stock_id']) in symbols]
                 if len(lim)<245:raise ValueError('limits')
@@ -83,8 +83,15 @@ def stock(base):
     source.corporate(base,trade)
     cfg=json.loads((ROOT/'config.json').read_text())
     c=model.Config(**{k:v for k,v in cfg.items() if k in model.Config.__dataclass_fields__})
-    plan=model.run(model.Market(base),replace(c,start=start,end=trade,initial=2100000),preopen=True)
-    return dict(market=plan['market_on'],orders=plan['orders'],positions=plan['positions'],equity=plan['equity'],count=len(matched),index=indices[-1]['close'],source=idx_source,estimate=estimated)
+    m=model.Market(base)
+    plan=model.run(m,replace(c,start=start,end=trade,initial=2100000),preopen=True)
+    audit={}
+    if trade=='2026-12-28':
+        try:
+            reference=model.run(m,replace(c,start='2026-12-17',end=trade),preopen=True,opening=json.loads((ROOT/'opening.json').read_text()))
+            audit=dict(positions=reference['positions'],orders=len(reference['orders']),market=reference['market_on'],exits=[o['symbol'] for o in reference['fills'] if o['date']==cut and o['side']=='SELL'],anchor=next(x['positions'] for x in reference['ledger'] if x['date']=='2026-12-21'))
+        except Exception: print('Control replay unavailable')
+    return dict(version='2.1',audit=audit,market=plan['market_on'],orders=plan['orders'],positions=plan['positions'],equity=plan['equity'],count=len(matched),index=indices[-1]['close'],source=idx_source,estimate=estimated)
 def futures():
     sys.argv=['tx','--date',trade,'--session','day','--nav','3000000','--pos','0']
     t=tx.main()
@@ -99,6 +106,6 @@ if __name__=='__main__':
                 result[key]=dict(**(fn(Path(tmp)) if key=='stock' else fn()),updated=now.isoformat(timespec='minutes'))
         except Exception as ex:
             print(key,type(ex).__name__,[(x.name,x.lineno) for x in traceback.extract_tb(ex.__traceback__)][-8:])
-            if old.get('date')==trade and old.get(key):result[key]=old[key]
+            if old.get('date')==trade and old.get(key) and (key!='tx' or 'macro' in old[key]):result[key]=old[key]
             result[key+'Error']=True
     out.write_text(json.dumps(result,ensure_ascii=False,allow_nan=False,default=lambda x:x.item()))
