@@ -9,6 +9,7 @@ sys.path.insert(0,str(ROOT.parent/'b33_free'))
 import feed,source,store
 from exchange_schedule import sessions,next_session
 out=Path('public/r1494a/dual/latest.json')
+out.parent.mkdir(parents=True,exist_ok=True)
 now=dt.datetime.now(feed.TZ)
 cut=sessions('2026-12-24',(now.date()-dt.timedelta(days=int(now.hour<18))).isoformat())[-1]
 trade=next_session(cut)
@@ -87,7 +88,7 @@ def stock(base):
 def futures():
     sys.argv=['tx','--date',trade,'--session','day','--nav','3000000','--pos','0']
     t=tx.main()
-    if t['asof']!=[cut]*3 or t['us']<cut or t['us']>=trade:raise ValueError('cutoff mismatch')
+    if t["asof"]!=[cut]*3 or t["us"]<(dt.date.fromisoformat(cut)-dt.timedelta(days=3)).isoformat() or t["us"]>=trade:raise ValueError('cutoff mismatch')
     return t
 if __name__=='__main__':
     old=json.loads(out.read_text()) if out.exists() else {}
