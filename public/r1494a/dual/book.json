@@ -1,0 +1,37 @@
+{
+ "plans": {
+  "2026-12-28": {
+   "stock": {
+    "orders": [],
+    "market": false,
+    "estimate": true,
+    "updated": "2026-12-28T00:35+08:00"
+   },
+   "tx": {
+    "target": 0,
+    "stop": null,
+    "updated": "2026-12-28T00:35+08:00",
+    "price": 38306.0
+   }
+  }
+ },
+ "days": [],
+ "base": {
+  "date": "2026-12-28",
+  "stock": 2100000,
+  "cash": 2100000,
+  "due": 0,
+  "future": 900000,
+  "total": 3000000,
+  "dd": 0,
+  "benchmark": 38040.02,
+  "margin": 0,
+  "holds": [],
+  "tmf": {
+   "q": 0,
+   "cost": 0,
+   "mark": 0,
+   "month": ""
+  }
+ }
+}
