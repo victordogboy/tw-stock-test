@@ -1,11 +1,11 @@
 {
   "lock_id": "C26-EVENT-CORR-LOCK-20261112",
   "archive_as_of": "2026-10-27",
-  "checked_at": "2026-12-28T07:58:58.426Z",
-  "requested_through": "2026-12-27",
-  "next_exchange_trade_date": "2026-12-28",
+  "checked_at": "2026-12-28T12:35:28.884Z",
+  "requested_through": "2026-12-28",
+  "next_exchange_trade_date": "2026-12-29",
   "full_market_last_verified": "2026-12-24",
-  "staged_trade_dates": 42,
+  "staged_trade_dates": 43,
   "available_trade_dates": 42,
   "days": [
     {
@@ -288,13 +288,7 @@
       "date": "2026-12-23",
       "state": "cached",
       "price_valid": 233,
-      "missing_count": 0,
-      "refresh_errors": [
-        "TaiwanStockPrice 2026-12-23 HTTP 400",
-        "TaiwanStockInstitutionalInvestorsBuySell 2026-12-23 HTTP 400",
-        "TaiwanStockMarginPurchaseShortSale 2026-12-23 HTTP 400",
-        "TaiwanStockSecuritiesLending 2026-12-23 HTTP 400"
-      ]
+      "missing_count": 0
     },
     {
       "date": "2026-12-24",
@@ -307,15 +301,29 @@
         "TaiwanStockMarginPurchaseShortSale 2026-12-24 HTTP 400",
         "TaiwanStockSecuritiesLending 2026-12-24 HTTP 400"
       ]
+    },
+    {
+      "date": "2026-12-28",
+      "state": "partial",
+      "price_valid": 0,
+      "missing_count": 0,
+      "invalid_count": 0,
+      "institutional_codes": 0,
+      "source_errors": [
+        "TaiwanStockPrice 2026-12-28 HTTP 400",
+        "TaiwanStockInstitutionalInvestorsBuySell 2026-12-28 HTTP 400",
+        "TaiwanStockMarginPurchaseShortSale 2026-12-28 HTTP 400",
+        "TaiwanStockSecuritiesLending 2026-12-28 HTTP 400"
+      ]
     }
   ],
   "universe_count": 233,
-  "sha256_gzip": "8cd4b0a28b949099e20ccd3d5d8c5dcb46201a7ebca257d7bc5eaa6e9698b13b",
-  "bytes_gzip": 3737602,
+  "sha256_gzip": "0e9aa86e6ab6397c3316205fdc43a504dfb34a9dcf1a0f2ecead1d7386b8f4ee",
+  "bytes_gzip": 3737824,
   "source": "FinMind TaiwanStockPrice + Institutional + Margin + SecuritiesLending",
   "secret_exposed": false,
   "public_raw_data": false,
-  "raw_storage": "Cloudflare private Durable Object",
+  "raw_storage": "private CI workspace (ephemeral)",
   "checkpoint_ohlc_parity": {
     "date": "2026-10-27",
     "pass": true,
@@ -324,11 +332,9 @@
     "failed_codes": []
   },
   "latest_missing_codes": [],
-  "state": "source_staged",
+  "state": "source_partial",
   "exact_c26_feature_parity": "NOT_VERIFIED",
   "frozen_c26_portfolio_replay": "NOT_IMPLEMENTED",
   "live_plan_readiness": "BLOCKED",
-  "warning": "僅公開FinMind資料涵蓋率；原始日K與法人資料不公開。C26最新訊號尚未通過凍結引擎重播。",
-  "private_storage_verified": true,
-  "private_storage_as_of": "2026-12-24"
+  "warning": "僅公開FinMind資料涵蓋率；原始日K與法人資料不公開。C26最新訊號尚未通過凍結引擎重播。"
 }
