@@ -1,0 +1,13 @@
+{
+  "status": "ESTIMATED",
+  "as_of": "2026-12-28T22:44:26.446202+08:00",
+  "next_close": "2026-12-29",
+  "target_close": "2026-12-28",
+  "capture_missing": [],
+  "shared_start": "2026-12-18",
+  "limits": "prior close estimate",
+  "execution_basis": "OHLC_ESTIMATE",
+  "signal": "2026-12-28",
+  "trade": "2026-12-29",
+  "original_signal": "2026-12-24"
+}

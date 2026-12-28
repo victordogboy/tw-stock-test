@@ -1,58 +1,50 @@
 {
   "status": "ESTIMATED",
-  "as_of": "2026-12-28T16:54:25.900014+08:00",
-  "next_close": "2026-12-28",
+  "as_of": "2026-12-28T22:44:26.446202+08:00",
+  "next_close": "2026-12-29",
   "target_close": "2026-12-28",
   "capture_missing": [],
   "shared_start": "2026-12-18",
   "limits": "prior close estimate",
-  "daily_fallback": [],
   "execution_basis": "OHLC_ESTIMATE",
-  "signal": "2026-12-24",
-  "trade": "2026-12-28",
+  "signal": "2026-12-28",
+  "trade": "2026-12-29",
   "original_signal": "2026-12-24",
-  "checks": {
-    "selection": true,
-    "fills": true,
-    "positions": true,
-    "pnl": true
-  },
-  "differences": {},
   "coverage": {
     "TWSE": {
       "first": "2026-07-28",
-      "last": "2026-12-24",
-      "days": 103
+      "last": "2026-12-28",
+      "days": 104
     },
     "TPEx": {
       "first": "2026-07-28",
-      "last": "2026-12-24",
-      "days": 103
+      "last": "2026-12-28",
+      "days": 104
     },
     "TWSE_flow": {
       "first": "2026-10-12",
-      "last": "2026-12-24",
-      "days": 52
+      "last": "2026-12-28",
+      "days": 53
     },
     "TPEx_flow": {
       "first": "2026-10-12",
-      "last": "2026-12-24",
-      "days": 52
+      "last": "2026-12-28",
+      "days": 53
     },
     "TWSE_margin": {
       "first": "2026-11-02",
-      "last": "2026-12-24",
-      "days": 39
+      "last": "2026-12-28",
+      "days": 40
     },
     "TPEx_margin": {
       "first": "2026-11-02",
-      "last": "2026-12-24",
-      "days": 39
+      "last": "2026-12-28",
+      "days": 40
     },
     "TAIFEX": {
       "first": "2026-11-20",
-      "last": "2026-12-24",
-      "days": 25
+      "last": "2026-12-28",
+      "days": 26
     }
   }
 }
