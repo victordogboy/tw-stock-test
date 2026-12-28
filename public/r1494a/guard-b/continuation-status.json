@@ -4,7 +4,7 @@
   "status": "stale_checkpoint_blocked",
   "anchor": "2026-11-20",
   "market_as_of": "2026-12-24",
-  "market_next_session": "2026-12-28",
+  "market_next_session": "2026-12-29",
   "guard_checkpoint_as_of": "2026-12-04",
   "guard_checkpoint_trade_date": "2026-12-07",
   "missing_replay_sessions": [
@@ -216,7 +216,10 @@
     ]
   },
   "issues": [
+    "private_market_cache_not_verified",
     "guard_checkpoint_not_current",
+    "shared_source_not_current",
+    "shared_source_replay_not_verified",
     "candidate_priority_not_reconciled",
     "dynamic_universe_not_revalidated",
     "independent_guard_engine_missing",
