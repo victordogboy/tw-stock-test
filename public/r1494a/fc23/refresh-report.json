@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T21:40:00.301Z",
+  "generated_at": "2026-12-28T23:52:26.370Z",
   "verified": false,
   "partial_verified": true,
   "fc23_date": "2026-12-24",
@@ -9,7 +9,7 @@
   "last_error": {
     "date": "2026-12-28",
     "message": "官方資料來源回應 HTTP 400",
-    "at": "2026-12-28T21:39:59.952Z"
+    "at": "2026-12-28T23:52:26.007Z"
   },
   "snapshot_count": 42,
   "order_count": 85
