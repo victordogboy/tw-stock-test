@@ -4,14 +4,14 @@
   "scope": "conditional_action_plan",
   "status": "blocked",
   "signal_date": "2026-12-24",
-  "trade_date": "2026-12-29",
-  "source_sha256": "0e9aa86e6ab6397c3316205fdc43a504dfb34a9dcf1a0f2ecead1d7386b8f4ee",
+  "trade_date": "2026-12-30",
+  "source_sha256": "1d69dd5358f314fbb43b79b36756558e1b75833b39e2d018401777d358f1a007",
   "execution_ready": false,
   "orders_published": false,
   "reason": "Guard B action plan: data not current",
   "integer_blocker": {
     "reason": "integer continuation 2026-12-11: unverified source",
-    "trade_date": "2026-12-29"
+    "trade_date": "2026-12-30"
   },
   "blocker": null,
   "last_verified_replay": {
