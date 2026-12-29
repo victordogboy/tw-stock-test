@@ -14,7 +14,15 @@
     "price": 38306.0
    }
   },
-  "2026-12-29": {}
+  "2026-12-29": {},
+  "2026-12-30": {
+   "stock": {
+    "orders": [],
+    "market": false,
+    "estimate": true,
+    "updated": "2026-12-30T02:15+08:00"
+   }
+  }
  },
  "days": [
   {
@@ -45,6 +53,30 @@
     "openingEquity": 900000
    },
    "stockOrders": []
+  },
+  {
+   "date": "2026-12-29",
+   "stock": 2100000.0,
+   "cash": 2100000,
+   "due": 0,
+   "future": 900000,
+   "total": 3000000.0,
+   "dd": 0.0,
+   "benchmark": 38774.44,
+   "margin": 0.0,
+   "holds": [],
+   "tmf": {
+    "q": 0,
+    "cost": 0,
+    "mark": 0,
+    "month": ""
+   },
+   "fills": [],
+   "miss": [],
+   "stale": 0,
+   "risk": {},
+   "stockOrders": [],
+   "noSignal": true
   }
  ],
  "base": {
