@@ -57,6 +57,7 @@ export async function dashboard(main,sel){
  ref.open=(!d.stock||!d.tx)&&today==='2026-12-28'
  const a=el(grid,'section'),b=el(grid,'section'),s=d.stock,t=d.tx
  el(a,'b','09:00　B33 v'+(s?.version||'2')+' · 現股模擬')
+ if(s?.lateReplay)el(a,'strong','逾時補算 · 未列入盤前委託','warn')
  if(s){
  el(a,'strong',s.orders.length?'委託 '+s.orders.length+' 筆':s.positions?'持有 · 無新委託':'空手 · 0 筆委託')
  el(a,'div','持股 '+(s.positions||'無')+' ｜ 大盤濾網'+(s.market?'開啟':'關閉'))
@@ -68,6 +69,8 @@ export async function dashboard(main,sel){
  el(a,'small','買入上限 +2.5% · 開盤超過 +9% 禁買')
  }else el(a,'strong','待補資料','warn')
  el(b,'b','08:48　V8-S5 · 微台日盤 · 上線追蹤')
+ if(t?.lateReplay)el(b,'strong','逾時補算 · 未列入盤前委託','warn')
+ if(t?.pendingClose){el(b,'strong','前日未結算 · 僅供核對，不產生委託','warn');return}
  const v=nav.valueAsNumber,p=pos.valueAsNumber
  if(!current&&localStorage.getItem('dual-pos')===null){el(b,'strong','追蹤帳本未載入，無法核對部位','warn');return}
  if(t&&v>0&&v<=1e11&&Number.isSafeInteger(p)&&Math.abs(p)<1e6){

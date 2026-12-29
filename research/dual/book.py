@@ -5,12 +5,23 @@ import math
 def initial():
     return dict(plans={},days=[],base=dict(date='2026-12-28',stock=2100000,cash=2100000,due=0,future=900000,total=3000000,dd=0,benchmark=38040.02,margin=0,holds=[],tmf=dict(q=0,cost=0,mark=0,month='')))
 
+def no_stock_exposure(h):
+    # Replay starts flat. Even a closed position may have outstanding entitlements.
+    return (not any(x.get('holds') or x.get('due') or x.get('stockOrders') or
+                    any(not f['symbol'].startswith('TMF') for f in x.get('fills',[]))
+                    for x in [h['base'],*h['days']])
+            and not any(p.get('stock',{}).get('orders') for p in h['plans'].values()))
+
+def eligible(s):
+    return not any(s.get(k) for k in ('pendingClose','provisional','lateReplay'))
+
 def freeze(book,signal):
+    if not eligible(signal):return
     day=signal['date']
     plan=book['plans'].setdefault(day,{})
     for leg in ['stock','tx']:
         s=signal.get(leg)
-        if s and not signal.get(leg+'Error') and s['updated'][:16]<day+'T08:48':
+        if s and eligible(s) and not signal.get(leg+'Error') and s['updated'][:16]<day+'T08:48':
             plan[leg]={k:s[k] for k in (['orders','market','estimate','updated'] if leg=='stock' else ['target','stop','updated','price'])}
 
 def futures(day,prev,signal,getbars,risk=None):
@@ -73,7 +84,7 @@ def close_day(book,row,orders,marks,index,getbars):
     day=row['date']
     prev=book['days'][-1] if book['days'] else book['base']
     plan=book['plans'].get(day,{})
-    if not all(k in plan for k in ['stock','tx']):raise ValueError('missing archived plan '+day)
+    if not eligible(plan) or not all(k in plan and eligible(plan[k]) for k in ['stock','tx']):raise ValueError('missing archived plan '+day)
     if book['days'] and day<=prev['date']:raise ValueError('duplicate close')
     risk={}
     tmf,cash,trades=futures(day,prev,plan['tx'],getbars,risk)

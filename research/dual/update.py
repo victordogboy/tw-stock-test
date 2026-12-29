@@ -82,12 +82,20 @@ def stock(base):
     for name,rows in [('chip',chips),('margin',margins),('limits',ll)]:pd.DataFrame(rows).to_csv(base/(name+'.csv.gz'),index=False)
     source.SYMBOLS=symbols
     source.START=start
-    source.corporate(base,trade)
+    skipped=book.no_stock_exposure(history)
+    # Use the adapter's empty schema only when no replayed date has stock exposure.
+    if skipped:source.START=trade
+    try:source.corporate(base,trade)
+    finally:source.START=start
     cfg=json.loads((ROOT/'config.json').read_text())
     c=model.Config(**{k:v for k,v in cfg.items() if k in model.Config.__dataclass_fields__})
     m=model.Market(base)
     settled={r['date']:r for r in history['days']}
     frozen={d:(v['stock']['orders'],settled.get(d,{}).get('stockOrders')) for d,v in history['plans'].items() if 'stock' in v}
+    # No archived instructions on 12/29: do not turn a late replay into fills.
+    missed='2026-12-29'
+    if cut>=missed and not history['plans'].get(missed) and (skipped or settled.get(missed,{}).get('noSignal')):
+        frozen[missed]=([],[])
     plan=model.run(m,replace(c,start=start,end=trade,initial=2100000),preopen=True,frozen=frozen)
     bench={r['date']:r['close'] for r in indices}
     for row in plan['ledger']:
@@ -97,6 +105,14 @@ def stock(base):
             continue
         i=m.dates.index(d)
         marks={s:float(pd.Series(m.m['close'][:i+1,m.index[s]]).dropna().iloc[-1]) for s in [x.split(':')[0] for x in row['positions'].split(';') if x]}
+        if d==missed and not history['plans'].get(d) and skipped:
+            prior=history['days'][-1]
+            if prior['date']!='2026-12-28' or prior['tmf']['q'] or row['positions']:raise ValueError('unresolved position')
+            from copy import deepcopy
+            carry=deepcopy(prior)
+            carry.update(date=d,benchmark=bench[d],fills=[],miss=[],stockOrders=[],risk={},noSignal=True)
+            history['days'].append(carry)
+            continue
         book.close_day(history,row,[o for o in plan['history'] if o['date']==d],marks,bench[d],lambda date:source.fetch('TaiwanFuturesDaily',date,'TMF'))
     audit={}
     if trade=='2026-12-28':
@@ -104,20 +120,25 @@ def stock(base):
             reference=model.run(m,replace(c,start='2026-12-17',end=trade),preopen=True,opening=json.loads((ROOT/'opening.json').read_text()))
             audit=dict(positions=reference['positions'],orders=len(reference['orders']),market=reference['market_on'],exits=[o['symbol'] for o in reference['fills'] if o['date']==cut and o['side']=='SELL'],anchor=next(x['positions'] for x in reference['ledger'] if x['date']=='2026-12-21'))
         except Exception: print('Control replay unavailable')
-    return dict(version='2.1',audit=audit,market=plan['market_on'],orders=plan['orders'],positions=plan['positions'],equity=plan['equity'],count=len(matched),index=indices[-1]['close'],source=idx_source,estimate=estimated)
+    return dict(corporateSkipped=skipped,version='2.1',audit=audit,market=plan['market_on'],orders=plan['orders'],positions=plan['positions'],equity=plan['equity'],count=len(matched),index=indices[-1]['close'],source=idx_source,estimate=estimated)
 def futures():
     prior=history['days'][-1] if history['days'] else history['base']
-    if cut>=start and prior['date']!=cut or cut==start and not history['days']:raise ValueError('pending close')
+    pending=cut>=start and (not history['days'] or prior['date']!=cut)
     sys.argv=['tx','--date',trade,'--session','day','--schedule','conservative_2100','--nav',str(prior['total']),'--pos',str(prior['tmf']['q']*.05)]
     t=tx.main(as_of=now)
     if t["asof"]!=[cut]*3 or t["us"]<(dt.date.fromisoformat(cut)-dt.timedelta(days=3)).isoformat() or t["us"]>=trade:raise ValueError('cutoff mismatch')
+    if pending:t['pendingClose']=True
     return t
 if __name__=='__main__':
     old=json.loads(out.read_text()) if out.exists() else {}
     if old and old['date'] not in history['plans']:book.freeze(history,old)
-    if old and old['date']==trade and now.isoformat()[:16]>=trade+'T08:48':sys.exit(0)
+    late=now.isoformat()[:16]>=trade+'T08:48'
+    if late and old.get('date')==trade and all(old.get(k) and not old.get(k+'Error') and book.eligible(old[k]) for k in ('stock','tx')):sys.exit(0)
     result=dict(date=trade,cut=cut,time=now.isoformat(timespec='minutes'))
     for key,fn in [('stock',stock),('tx',futures)]:
+        if late and old.get('date')==trade and old.get(key) and not old.get(key+'Error') and book.eligible(old[key]):
+            result[key]=old[key]
+            continue
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 result[key]=dict(**(fn(Path(tmp)) if key=='stock' else fn()),updated=now.isoformat(timespec='minutes'))
@@ -125,6 +146,10 @@ if __name__=='__main__':
             print(key,type(ex).__name__,[(x.name,x.lineno) for x in traceback.extract_tb(ex.__traceback__)][-8:])
             if old.get('date')==trade and old.get(key) and (key!='tx' or 'macro' in old[key]):result[key]=old[key]
             result[key+'Error']=True
+    finished=dt.datetime.now(feed.TZ)
+    if finished.isoformat()[:16]>=trade+'T08:48':
+        for key in ('stock','tx'):
+            if result.get(key) and result[key] is not old.get(key):result[key]['lateReplay']=True
     book.freeze(history,result)
     archive.write_text(json.dumps(history,ensure_ascii=False,allow_nan=False,default=lambda x:x.item(),indent=1))
     out.write_text(json.dumps(result,ensure_ascii=False,allow_nan=False,default=lambda x:x.item()))

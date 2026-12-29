@@ -28,3 +28,20 @@ assert risk['qty']==0 and risk['low']==29900
 risk={}
 book.futures(d,h['base'],{'target':0},lambda day:[],risk)
 assert risk['missing']
+trial=book.initial()
+assert book.no_stock_exposure(trial)
+trial['days']=[{'holds':[{'symbol':'2330'}]},{'holds':[]}]
+assert not book.no_stock_exposure(trial)
+trial=book.initial()
+trial['plans'][d]={'stock':{'orders':[{'side':'BUY'}]}}
+assert not book.no_stock_exposure(trial)
+for flag in ['pendingClose','provisional','lateReplay']:
+    s=dict(target=1,stop=None,price=30000,updated=d+'T08:00',**{flag:True})
+    book.freeze(trial,dict(date=d,tx=s))
+    assert 'tx' not in trial['plans'][d]
+    trial['plans'][d]['tx']=s
+    try:book.close_day(trial,{'date':d},[],{},0,bar)
+    except ValueError:pass
+    else:raise AssertionError(flag)
+    del trial['plans'][d]['tx']
+assert not trial['days']

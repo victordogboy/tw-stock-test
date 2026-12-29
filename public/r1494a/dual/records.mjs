@@ -259,7 +259,7 @@ export function records(main,el,home,top){
   }
  }else el(panel,'small','2026/12/28 空手起算 · '+(days.length?'已結算至 '+last.date:'期初資產，尚未收盤結算'))
  const pending=Object.keys(plans).filter(d=>!days.length||d>last.date).sort().at(-1)
- if(pending){const x=plans[pending];el(panel,'small',pending+' 盤前 ｜ 現股 '+(x.stock?x.stock.orders.length+' 筆':'待補')+' · 微台目標 '+(x.tx?x.tx.target+' 口':'待補')+' · 未列入成交')}
+ if(pending&&(plans[pending].stock||plans[pending].tx)){const x=plans[pending];el(panel,'small',pending+' 盤前 ｜ 現股 '+(x.stock?x.stock.orders.length+' 筆':'待補')+' · 微台目標 '+(x.tx?x.tx.target+' 口':'待補')+' · 未列入成交')}
  if(tab===1){
  pair(panel,'現股淨值／期貨權益',money(last.stock)+' ／ '+money(last.future))
  if(!last.holds.length&&!last.tmf.q)empty('現股與微台皆空手')
@@ -302,6 +302,7 @@ export function records(main,el,home,top){
  const ledger=(d,initial=false)=>{
  const b=el(body,'details','','du-note'),h=el(b,'summary')
  el(h,'b',d.date+(initial?' 期初':' 收盤')+' ▾');el(h,'b',money(d.total)+' 元')
+ if(d.noSignal)el(b,'small','未取得盤前訊號 · 空手延續，無模擬交易','warn')
  b.open=d===last
  for(const [k,key] of [['股票現金','cash'],['待收交割及股利','due'],['現股淨值','stock'],['期貨權益','future']])pair(b,k,money(d[key]))
  if(!initial)riskPanel(b,d)
