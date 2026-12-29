@@ -1,26 +1,22 @@
 {
-  "status": "ESTIMATED",
-  "as_of": "2026-12-29T11:48:10.008621+08:00",
+  "status": "UNVERIFIED",
+  "as_of": "2026-12-29T18:43:49.026945+08:00",
   "next_close": "2026-12-29",
   "target_close": "2026-12-29",
   "capture_missing": [],
   "shared_start": "2026-12-18",
   "limits": "prior close estimate",
-  "daily_fallback": [],
-  "execution_basis": "OHLC_ESTIMATE",
-  "signal": "2026-12-28",
-  "trade": "2026-12-29",
-  "original_signal": "2026-12-24",
+  "error": "ValueError date mismatch 2026-12-29 4",
   "coverage": {
     "TWSE": {
       "first": "2026-07-28",
-      "last": "2026-12-28",
-      "days": 104
+      "last": "2026-12-29",
+      "days": 105
     },
     "TPEx": {
       "first": "2026-07-28",
-      "last": "2026-12-28",
-      "days": 104
+      "last": "2026-12-29",
+      "days": 105
     },
     "TWSE_flow": {
       "first": "2026-10-12",
@@ -44,8 +40,8 @@
     },
     "TAIFEX": {
       "first": "2026-11-20",
-      "last": "2026-12-28",
-      "days": 26
+      "last": "2026-12-29",
+      "days": 27
     }
   }
 }
