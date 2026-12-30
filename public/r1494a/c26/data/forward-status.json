@@ -1,7 +1,7 @@
 {
   "lock_id": "C26-EVENT-CORR-LOCK-20261112",
   "archive_as_of": "2026-10-27",
-  "checked_at": "2026-12-29T23:36:35.212Z",
+  "checked_at": "2026-12-30T00:27:34.275Z",
   "requested_through": "2026-12-29",
   "next_exchange_trade_date": "2026-12-30",
   "full_market_last_verified": "2026-12-24",
@@ -321,7 +321,7 @@
         "TaiwanStockPrice 2026-12-29 HTTP 400",
         "TaiwanStockInstitutionalInvestorsBuySell 2026-12-29 HTTP 400",
         "TaiwanStockMarginPurchaseShortSale 2026-12-29 HTTP 400",
-        "TaiwanStockSecuritiesLending 2026-12-29 The operation was aborted due to timeout"
+        "TaiwanStockSecuritiesLending 2026-12-29 HTTP 400"
       ]
     }
   ],
