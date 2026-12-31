@@ -95,5 +95,14 @@
     "fills": 0,
     "equity": 2886357.34697,
     "positions": ""
+  },
+  "2026-12-31": {
+    "trade": "2027-01-04",
+    "status": "ESTIMATED",
+    "checks": {},
+    "orders": 0,
+    "fills": 0,
+    "equity": 2886357.34697,
+    "positions": ""
   }
 }

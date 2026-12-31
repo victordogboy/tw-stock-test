@@ -1,6 +1,6 @@
 {
-  "signal_date": "2026-12-30",
-  "trade_date": "2026-12-31",
+  "signal_date": "2026-12-31",
+  "trade_date": "2027-01-04",
   "cash": 2886357.34697,
   "equity": 2886357.34697,
   "market_on": false,
@@ -281,8 +281,8 @@
     }
   ],
   "state": "盤前無委託",
-  "note": "2026-12-30 收盤訊號 · 已結算 10 個交易日 · 分 K 依收盤後完整資料核對",
+  "note": "2026-12-31 收盤訊號 · 已結算 11 個交易日 · 分 K 依收盤後完整資料核對",
   "initial": 3000000,
-  "settled_days": 10,
-  "benchmark_days": 27
+  "settled_days": 11,
+  "benchmark_days": 28
 }
