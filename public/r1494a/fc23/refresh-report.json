@@ -1,15 +1,14 @@
 {
-  "generated_at": "2027-01-01T02:55:58.370Z",
+  "generated_at": "2027-01-01T19:00:51.460Z",
   "verified": false,
-  "partial_verified": true,
+  "partial_verified": false,
   "fc23_date": "2026-12-24",
-  "market_date": "2026-12-24",
-  "checked_through": "2026-12-27",
+  "market_date": "2026-12-28",
+  "checked_through": "2026-12-28",
   "sync_status": "blocked",
   "last_error": {
-    "date": "2026-12-28",
-    "message": "官方資料來源回應 HTTP 400",
-    "at": "2027-01-01T02:55:58.028Z"
+    "message": "FC23 無法重播 2026-12-25：共用行情缺少日線快照，不能跳日計算",
+    "at": "2027-01-01T19:00:51.409Z"
   },
   "snapshot_count": 42,
   "order_count": 85
