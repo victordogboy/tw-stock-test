@@ -4,7 +4,7 @@
   "scope": "opening_only_reconciled_physical_model",
   "signal_date": "2026-12-24",
   "trade_date": "2027-01-04",
-  "source_sha256": "ee195b54d659fbbd99a9230a0063f6eefc71d5058aae3cdfd384afd8eefb22df",
+  "source_sha256": "a34ad589c3a8a421efe02482d46849bff1cb70b090d1a3f69828a3644c177a22",
   "execution_ready": false,
   "orders_published": false,
   "independent_core_verified": false,
