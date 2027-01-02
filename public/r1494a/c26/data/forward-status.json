@@ -1,8 +1,8 @@
 {
   "lock_id": "C26-EVENT-CORR-LOCK-20261112",
   "archive_as_of": "2026-10-27",
-  "checked_at": "2027-01-02T11:20:54.780Z",
-  "requested_through": "2027-01-01",
+  "checked_at": "2027-01-02T12:33:59.417Z",
+  "requested_through": "2027-01-02",
   "next_exchange_trade_date": "2027-01-04",
   "full_market_last_verified": "2026-12-24",
   "staged_trade_dates": 46,
@@ -354,8 +354,8 @@
     }
   ],
   "universe_count": 233,
-  "sha256_gzip": "a34ad589c3a8a421efe02482d46849bff1cb70b090d1a3f69828a3644c177a22",
-  "bytes_gzip": 3737901,
+  "sha256_gzip": "b992714c14a9d2891786f6fdd65a67ed9fc400a0261ec7802dd230f7a253d262",
+  "bytes_gzip": 3737906,
   "source": "FinMind TaiwanStockPrice + Institutional + Margin + SecuritiesLending",
   "secret_exposed": false,
   "public_raw_data": false,
