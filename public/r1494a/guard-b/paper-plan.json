@@ -4,7 +4,7 @@
   "scope": "conditional_integer_paper_plan",
   "signal_date": "2026-12-24",
   "trade_date": "2027-01-04",
-  "source_sha256": "a34ad589c3a8a421efe02482d46849bff1cb70b090d1a3f69828a3644c177a22",
+  "source_sha256": "b992714c14a9d2891786f6fdd65a67ed9fc400a0261ec7802dd230f7a253d262",
   "execution_ready": false,
   "orders_published": false,
   "production_policy_changed": false,
